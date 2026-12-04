@@ -1,0 +1,62 @@
+.start-page {
+    width: 100vw;
+    height: 100vh;
+    background: var(--primary);
+    display: flex;
+    align-items: baseline;
+}
+
+.start-page .modal {
+    margin: 20vh auto;
+    width 500px;
+    padding: 30px;
+    background: var(--basic);
+    border-radius: 5px;
+    display: flex;
+    flex-direction: column;
+}
+
+.start-page .modal h2 {
+    font-size: 14px;
+    color: gray
+}
+
+.start-page .modal p {
+    font-size: 12px;
+    color: gray;
+    margin: -5px 0 15px auto;
+}
+
+.start-page .modal input {
+    margin-bottom: 15px;
+    border: unset;
+    border-bottom: 1px solid lightgray
+}
+
+.start-page input:disabled {
+    border-bottom: unset;
+    background: transparent;
+    color: lightgray;
+}
+
+.start-page .modal button {
+    background: #bd975b;
+    color: white;
+    box-shadow: 1px 1px 2px #000, 0px 0px 2px #000;
+}
+
+.start-page .modal button:disabled {
+    background: transparent;
+    border: unset;
+    box-shadow: unset;
+    color: lightgray
+}
+  
+.start-page .modal button:hover {
+    background: #9d7e4c;
+}
+
+  
+.start-page .modal button:disabled:hover {
+    background: transparent;
+}

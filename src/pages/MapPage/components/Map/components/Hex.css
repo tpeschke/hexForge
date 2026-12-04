@@ -1,0 +1,87 @@
+.container p {
+  margin: 0;
+}
+
+.container .hex {
+  width: var(--s);
+  aspect-ratio: 1 / cos(30deg);
+  corner-shape: bevel;
+  --_n: round(down, (100cqw + var(--g))/ (var(--s) + var(--g)));
+  --_m: round(down, (100cqw - (var(--s) - var(--g))/2)/ (var(--s) + var(--g)));
+  --_c: round(
+    down,
+    1 - mod((sibling-index() - 1 + var(--_m))/ (var(--_n) + var(--_m)), 1)
+  );
+  position: absolute;
+}
+
+.container .square {
+  width: 140px;
+  height: 133px;
+  position: absolute;
+}
+
+.container > .hex,
+.container > .square {
+  counter-increment: num;
+  display: grid;
+  place-content: center;
+  font: 20px system-ui, sans-serif;
+  box-sizing: border-box;
+  position: absolute;
+}
+
+.container > .hex.painting {
+  border: 1px solid #222;
+  border-radius: 25% / 50%;
+  overflow: hidden;
+}
+
+.container > .hex.painting:hover {
+  border: 3px solid var(--highlight);
+  z-index: 9;
+}
+
+.container > .hex p.hex-number {
+  position: absolute;
+  color: lightgray;
+  font-size: 10px;
+  bottom: 0px;
+  width: 100%;
+  text-align: center;
+  z-index: 10;
+}
+
+.container p.index {
+  color: lightgray;
+  z-index: 10;
+  text-shadow: 0px 0px 4px #000, 0px 0px 4px #000;
+}
+
+.inner-hex {
+  position: absolute;
+  top: 0px;
+  left: 0px;
+}
+
+.container .path-image {
+  width: 154px;
+  height: 133px;
+}
+
+.container .hex .path-dot,
+.container .square .path-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 5px;
+  position: relative;
+}
+
+.container .hex .path-dot .path-direction,
+.container .square .path-dot .path-direction {
+  position: absolute;
+  width: 5px;
+  height: 40px;
+  border-radius: 5px;
+  transform-origin: center;
+}

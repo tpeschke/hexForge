@@ -1,0 +1,118 @@
+@import url("https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=UnifrakturMaguntia&display=swap");
+
+:root {
+  --basic: whitesmoke;
+  --warn: #ab5a56;
+  --warn-hover: #814442;
+  --highlight: #bb9451;
+  --highlight-hover: #a07f46;
+  --primary: #6391b5;
+  --primary-hover: #4a6f8b;
+  --secondary: #383643;
+  --secondary-hover: #4f4c5f;
+}
+
+body {
+  margin: 0;
+  background: #222;
+  color: var(--basic);
+}
+
+button {
+  color: var(--basic);
+  background: var(--primary);
+  cursor: pointer;
+  border: unset;
+  border-radius: 5px;
+}
+
+button:hover {
+  background: var(--primary-hover);
+}
+
+button:disabled {
+  color: var(--basic);
+  background: var(--primary);
+}
+
+button:disabled:hover {
+  cursor: unset;
+  background: var(--primary);
+}
+
+button.delete {
+  background: var(--warn);
+  color: var(--basic);
+}
+
+button.delete:hover {
+  background: var(--warn-hover);
+}
+
+button.delete:disabled {
+  cursor: unset;
+  background: var(--warn-hover);
+}
+
+h1,
+button.h1,
+.label input.h1 {
+  font-family: "UnifrakturMaguntia", cursive;
+  font-size: 16px;
+  font-weight: unset;
+  margin: 0;
+}
+
+h2 {
+  font-size: 18px;
+}
+
+h2,
+button.h2,
+.label input.h2 {
+  font-family: "IM Fell English", serif;
+  font-weight: unset;
+  margin: 0;
+}
+
+.render-button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 5px 15px 15px;
+}
+
+.render-button button {
+  padding: 4px 16px;
+}
+
+.render-button > p {
+  margin: 0;
+}
+
+.render-button button:last-child {
+  background-color: var(--highlight);
+  color: var(--basic);
+  width: 225px;
+}
+
+.render-button button:last-child:hover {
+  background-color: var(--highlight-hover);
+}
+
+.shortcuts h2 {
+  text-align: center;
+}
+
+.shortcuts p {
+  margin: 5px 10px 5px;
+}
+
+.shortcuts > div {
+  display: flex;
+  justify-content: space-evenly;
+}
+
+.shortcuts > div > div {
+  width: 30%;
+}

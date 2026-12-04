@@ -1,0 +1,7 @@
+.overlap-area {
+    position: absolute;
+    width: 5px;
+    height: 5px;
+    bottom: 0px;
+    left: calc(50% - 2.5px);
+}

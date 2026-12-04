@@ -1,0 +1,10 @@
+.map {
+  overflow: hidden;
+}
+
+.container {
+  --s: 72px;
+  --g: calc(0px + var(--s) / 2);
+  position: relative;
+  counter-reset: num;
+}

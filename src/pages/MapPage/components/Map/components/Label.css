@@ -1,0 +1,156 @@
+.label {
+  position: absolute;
+  z-index: 10;
+  padding: 5px;
+}
+
+.label > div {
+  display: flex;
+  align-items: center;
+}
+
+.label h1 {
+  font-size: 22px;
+}
+
+.label h1.black {
+  text-shadow: 0px 0px 4px #fff, 0px 0px 4px #fff;
+}
+
+.label h1.white {
+  text-shadow: 0px 0px 4px #000, 0px 0px 4px #000;
+}
+
+.label h2 {
+  font-size: 16px;
+}
+
+.label h2.black {
+  text-shadow: 0px 0px 4px #fff, 0px 0px 4px #fff;
+}
+
+.label h2.white {
+  text-shadow: 0px 0px 4px #000, 0px 0px 4px #000;
+}
+
+.label input {
+  border: unset;
+  background: transparent;
+}
+
+.label input.black {
+  text-shadow: 0px 0px 4px #fff, 0px 0px 4px #fff;
+}
+
+.label input.white {
+  text-shadow: 0px 0px 4px #000, 0px 0px 4px #000;
+}
+
+.label input.h1 {
+  font-size: 22px !important;
+}
+
+.label input.h2 {
+  font-size: 16px;
+}
+
+.label input.black {
+  color: black;
+}
+
+.label input.white {
+  color: white;
+}
+
+.label:hover input.black {
+  border-bottom: 1px solid black;
+}
+
+.label:hover input.white {
+  border-bottom: 1px solid white;
+}
+
+.label p {
+  background: transparent;
+  padding: 2px;
+  margin: 0;
+  width: 15px;
+  height: 15px;
+  text-align: center;
+  border-radius: 15px;
+  cursor: grab;
+}
+
+.label:hover p.black {
+  background: black;
+}
+
+.label:hover p.white {
+  background: white;
+}
+
+.label:hover p.drag-circle {
+  background: var(--highlight);
+  box-shadow: 1px 1px 2px #000, 0px 0px 2px #000;
+}
+
+.label p.drag-circle:hover {
+  background: var(--highlight-hover);
+}
+
+.label button {
+  display: none;
+  box-shadow: unset;
+  border-top-left-radius: 0px;
+  border-top-right-radius: 0px;
+}
+
+.label:hover button {
+  display: unset;
+}
+
+.label button.h1:disabled,
+.label button.h1:disabled:hover,
+.label button.h2:disabled,
+.label button.h2:disabled:hover {
+  color: lightgray;
+  background: unset;
+}
+
+.label .edit-label-button-spacer {
+  margin-left: 19px;
+}
+
+.label .color-choice {
+  width: 15px;
+  height: 15px;
+  border-radius: 25px;
+}
+
+.label .color-choice.black:disabled,
+.label .color-choice.white:disabled {
+  border: 2px solid var(--primary);
+}
+
+.label .color-choice:hover {
+  border: 2px solid var(--primary-hover);
+}
+
+.label .color-choice.black {
+  margin-left: 15px;
+  background: black;
+}
+
+.label .color-choice.white {
+  margin-left: 3px;
+  background: white;
+}
+
+.label .color-choice.black:disabled:hover,
+.label .color-choice.white:disabled:hover {
+  border: 2px solid var(--primary);
+}
+
+.label button.delete {
+  margin-left: auto;
+}
