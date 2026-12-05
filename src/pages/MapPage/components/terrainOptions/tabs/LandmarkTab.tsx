@@ -1,4 +1,4 @@
-import { CITY, type LandmarkBackgrounds } from "../../../interfaces/HexInterfaces/landmark";
+import { CITY, RUINS, type LandmarkBackgrounds } from "../../../interfaces/HexInterfaces/landmark";
 
 interface LandmarkOption {
   landmark: LandmarkBackgrounds;
@@ -23,12 +23,12 @@ export default function LandmarkTab({
         label: "City",
       },
     ],
-    // [
-    //   {
-    //     landmark: RUINS,
-    //     label: "Ruins",
-    //   },
-    // ],
+    [
+      {
+        landmark: RUINS,
+        label: "Ruins",
+      },
+    ],
     // [
     //   {
     //     landmark: TOWER,

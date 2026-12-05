@@ -1,8 +1,9 @@
 import './Decor.css'
 import getRandom from "../../../../../../utilities/getRandom";
 import { useTintedImage } from "./utils/tintImage";
-import { cities, type LandmarkImage } from './images/landmarks';
+import { cities, ruins, type LandmarkImage } from './images/landmarks';
 import colorDictionary from './colors/colorDictionary';
+import type { LandmarkBackgrounds } from '../../../../../../interfaces/HexInterfaces/landmark';
 
 interface Landmark {
     hexIndex: number,
@@ -10,12 +11,19 @@ interface Landmark {
     isFlipped: boolean
 }
 
-export default (hexIndex: number): React.JSX.Element[] => {
-    return [<Landmark key={`hex-${hexIndex}-landmark`} {...getLandmarkObject(hexIndex)} />]
+export default (landmark: LandmarkBackgrounds, hexIndex: number): React.JSX.Element[] => {
+    return [<Landmark key={`hex-${hexIndex}-landmark`} {...getLandmarkObject(landmark, hexIndex)} />]
 }
 
-export function getLandmarkObject(hexIndex: number): Landmark {
-    const landmarkPieces = cities[getRandom(0, cities.length - 1)];
+export function getLandmarkObject(landmark: LandmarkBackgrounds, hexIndex: number): Landmark {
+    let landmarkPieces = [] as LandmarkImage[]
+
+    if (landmark === 'city') {
+        landmarkPieces = cities[getRandom(0, cities.length - 1)];
+    } else if (landmark === 'ruins') {
+        landmarkPieces = ruins[getRandom(0, ruins.length - 1)];
+    }
+
     const isFlipped = getRandom(0, 1) === 1;
 
     return {

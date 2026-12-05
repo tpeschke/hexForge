@@ -1,6 +1,5 @@
 import './Decor.css'
 import getRandom, { getRandomWeighted } from "../../../../../../utilities/getRandom";
-import { useOverlapsClasses } from "../utils/checkingCollision";
 import bushes from "./images/bushes";
 import { useTintedImage } from "./utils/tintImage";
 import colorDictionary from './colors/colorDictionary';
@@ -51,13 +50,7 @@ export function getBushObject(hexIndex: number, index: number | string, mainTop?
 }
 
 export function Bush({ hexIndex, index, size, top, left, color, bush, isFlipped }: Bush): React.JSX.Element {
-    const [ref, overlaps] = useOverlapsClasses<HTMLDivElement>([`hex-${hexIndex}-landmark`, `hex-path-${hexIndex}`]);
-
     const tinted = useTintedImage(`${bush}`, color);
-
-    if (overlaps) {
-        return <></>
-    }
 
     return (
         <div
@@ -82,7 +75,6 @@ export function Bush({ hexIndex, index, size, top, left, color, bush, isFlipped 
                     }}
                 />
             )}
-            <div ref={ref} className="overlap-area"></div>
         </div>
     )
 }

@@ -8,13 +8,16 @@ import city1Grass from './landmarks/city/city1/city1Grass.png'
 import city1Roads from './landmarks/city/city1/city1Roads.png'
 import city1Details from './landmarks/city/city1/city1Details.png'
 
+import ruins1Base from './landmarks/ruin/ruin1/ruins1Base.png'
+import ruins1Walls from './landmarks/ruin/ruin1/ruins1Walls.png'
+import ruins1Weeds from './landmarks/ruin/ruin1/ruins1Weeds.png'
+
 import type { colorOptions } from '../colors/colorDictionary'
 
 export interface LandmarkImage {
     image: string,
     material: colorOptions
 }
-
 
 const city1: LandmarkImage[] = [
     { image: city1Base, material: 'base' },
@@ -29,3 +32,11 @@ const city1: LandmarkImage[] = [
 ]
 
 export const cities = [city1]
+
+const ruins1: LandmarkImage[] = [
+    { image: ruins1Base, material: 'base' },
+    { image: ruins1Walls, material: 'stone' },
+    { image: ruins1Weeds, material: 'plants' },
+]
+
+export const ruins = [ruins1]

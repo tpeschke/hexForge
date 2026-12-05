@@ -1,8 +1,8 @@
 .overlap-area {
     position: absolute;
-    width: 15px;
+    width: 10px;
     height: 2.5px;
-    bottom: 9px;
-    border-radius: 2.5px;
-    left: calc(50% - 7.5px);
+    bottom: 4px;
+    border-radius: 10px;
+    left: calc(50% - 5px);
 }

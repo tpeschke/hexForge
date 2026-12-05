@@ -90,7 +90,7 @@ function Tree({ hexIndex, index, size, top, left, color, tree, isFlipped }: Tree
 }
 
 function getGroundCover(hexIndex: number, index: number | string, sideIndex: number, mainTop: number, mainLeft: number): React.JSX.Element {
-    if (getRandom(0, 1) === 0) {
+    if (getRandom(0, 2) >= 1) {
         return <Tree key={`hex-${hexIndex}-tree-${index}-${sideIndex}`} {...getTreeObject(hexIndex, `${index}-${sideIndex}`, mainTop, mainLeft)} />
     }
     return <Bush key={`hex-${hexIndex}-bush-${index}-${sideIndex}`} {...getBushObject(hexIndex, `${index}-${sideIndex}`, mainTop, mainLeft)} />

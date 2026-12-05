@@ -5,14 +5,16 @@ import getLandmarkDecor from "./decorations/getLandmarkDecor";
 import getPlainsDecor from "./decorations/getPlainsDecor";
 
 export default (groundCover: GroundCover, hexIndex: number) => {
-    const { background, landmark } = groundCover;
+    const { background, landmark, subtype } = groundCover;
 
-    const startingDecor = landmark ? getLandmarkDecor(hexIndex) : [] as React.JSX.Element[];
+    const startingDecor = landmark ? getLandmarkDecor(landmark, hexIndex) : [] as React.JSX.Element[];
 
     if (background === "plains") {
         return Array.from({ length: getRandomWeighted([0, 0, 0, 1, 1, 1, 2]) }).reduce(getPlainsDecor(hexIndex), startingDecor);
+    } else if (background === "forest" && subtype === 'light') {
+        return Array.from({ length: getRandom(5, 8) }).reduce(getForestDecor(hexIndex), startingDecor);
     } else if (background === "forest") {
-        return Array.from({ length: getRandom(3, 5) }).reduce(getForestDecor(hexIndex), startingDecor);
+        return Array.from({ length: getRandom(35, 50) }).reduce(getForestDecor(hexIndex), startingDecor);
     }
 
     return []
