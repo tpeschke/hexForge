@@ -1,5 +1,6 @@
 import type HexInfo from "../../../../interfaces/HexInfo";
 import getBlur from "./components/getBlur";
+import { useDepthZIndex } from "./components/utils/depthSwap";
 
 interface Props {
     hex: HexInfo;
@@ -14,6 +15,8 @@ export default ({ hex, hexesPerRow }: Props) => {
 
     const left = (index % hexesPerRow) * 108 + (!isOddRow ? 13 : -41);
     const top = Math.floor(index / hexesPerRow) * 31 - 35;
+
+    useDepthZIndex([`hex-${index}-tree`, `hex-${index}-landmark`], { root: "#map" });
 
     return (
         <div

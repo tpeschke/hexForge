@@ -53,7 +53,6 @@ function getTreeObject(hexIndex: number, index: number | string, mainTop?: numbe
 
 function Tree({ hexIndex, index, size, top, left, color, tree, isFlipped }: Tree): React.JSX.Element {
     const [ref, overlaps] = useOverlapsClasses<HTMLDivElement>([`hex-${hexIndex}-landmark`, `hex-path-${hexIndex}`]);
-    // `hex-path-${hexIndex}`
 
     const tinted = useTintedImage(`${tree}`, color);
 
@@ -84,7 +83,7 @@ function Tree({ hexIndex, index, size, top, left, color, tree, isFlipped }: Tree
                     }}
                 />
             )}
-            <div ref={ref} className="overlap-area"></div>
+            <div ref={ref} className={"overlap-area" + ` hex-${hexIndex}-tree`}></div>
         </div>
     )
 }

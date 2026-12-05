@@ -43,7 +43,6 @@ export function Landmark({ hexIndex, landmarkPieces, isFlipped }: Landmark): Rea
                 left: `31px`,
                 position: "absolute",
                 transform: isFlipped ? "scaleX(-1)" : "none",
-                zIndex: 1
             }}>
             {
                 landmarkPieces.map((landmarkPiece, index) => <ImgElement key={index} landmarkPiece={landmarkPiece} hexIndex={landmarkPiece.material === 'base' ? hexIndex : undefined} />)
