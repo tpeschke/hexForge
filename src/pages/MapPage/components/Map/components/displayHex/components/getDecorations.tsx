@@ -10,9 +10,9 @@ export default (groundCover: GroundCover, hexIndex: number) => {
     const startingDecor = landmark ? getLandmarkDecor(hexIndex) : [] as React.JSX.Element[];
 
     if (background === "plains") {
-        return Array.from({ length: getRandomWeighted([0, 1, 1, 1, 2]) }).reduce(getPlainsDecor(hexIndex), startingDecor);
+        return Array.from({ length: getRandomWeighted([0, 0, 0, 1, 1, 1, 2]) }).reduce(getPlainsDecor(hexIndex), startingDecor);
     } else if (background === "forest") {
-        return Array.from({ length: getRandom(10, 15) }).reduce(getForestDecor(hexIndex), startingDecor);
+        return Array.from({ length: getRandom(3, 5) }).reduce(getForestDecor(hexIndex), startingDecor);
     }
 
     return []

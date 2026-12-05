@@ -21,7 +21,7 @@ export default (hexIndex: number) => {
     return (trees: React.JSX.Element[], _: any, index: number) => {
         const mainTree = getTreeObject(hexIndex, index);
 
-        const sideTrees = Array.from({ length: getRandomWeighted([0, 1, 1]) }).map((_: any, sideIndex: number) => {
+        const sideTrees = Array.from({ length: getRandomWeighted([0]) }).map((_: any, sideIndex: number) => {
             return getGroundCover(hexIndex, index, sideIndex, mainTree.top, mainTree.left);
         });
 
@@ -30,9 +30,9 @@ export default (hexIndex: number) => {
 }
 
 function getTreeObject(hexIndex: number, index: number | string, mainTop?: number, mainLeft?: number): Tree {
-    const size = getRandom(10, 15);
-    const top = mainTop ? getRandom(mainTop - 2, mainTop - 3) : getRandom(37 - (size * 3), 115 - (size * 3));
-    const left = mainLeft ? getRandom(mainLeft + 3, mainLeft - 3) : getRandom(37 - (size / 2), 115 - (size / 2));
+    const size = getRandom(20, 30);
+    const top = mainTop ? getRandom(mainTop - 4, mainTop - 7) : getRandom(37 - (size * 3), 115 - (size * 3));
+    const left = mainLeft ? getRandom(mainLeft + 5, mainLeft - 5) : getRandom(37 - (size / 2), 115 - (size / 2));
 
     const color = colorDictionary.plants[getRandom(0, colorDictionary.plants.length - 1)];
     const tree = trees[getRandom(0, trees.length - 1)];

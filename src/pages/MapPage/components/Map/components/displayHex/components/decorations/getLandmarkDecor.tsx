@@ -31,8 +31,8 @@ export function Landmark({ hexIndex, landmarkPieces, isFlipped }: Landmark): Rea
         <div
             key={`hex-${hexIndex}-landmark`}
             style={{
-                top: `39px`,
-                left: `34px`,
+                top: `31px`,
+                left: `31px`,
                 position: "absolute",
                 transform: isFlipped ? "scaleX(-1)" : "none",
                 zIndex: 1
@@ -66,7 +66,7 @@ function ImgElement({ landmarkPiece, hexIndex }: { landmarkPiece: LandmarkImage,
                     draggable={false}
                     style={{
                         display: "block",
-                        height: '39px',
+                        height: '67px',
                         width: 'auto',
                         objectFit: "contain",
                         ...baseStyles

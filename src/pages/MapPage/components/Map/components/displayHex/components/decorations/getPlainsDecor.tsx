@@ -20,7 +20,7 @@ export default (hexIndex: number) => {
     return (bushes: React.JSX.Element[], _: any, index: number) => {
         const mainBush = getBushObject(hexIndex, index);
 
-        const sideBushes = Array.from({ length: getRandomWeighted([0, 1, 1, 2]) }).map((_: any, sideIndex: number) => {
+        const sideBushes = Array.from({ length: getRandomWeighted([0, 0, 1, 1, 2]) }).map((_: any, sideIndex: number) => {
             return <Bush key={`hex-${hexIndex}-bush-${index}-${sideIndex}`} {...getBushObject(hexIndex, `${index}-${sideIndex}`, mainBush.top, mainBush.left)} />
         });
 
@@ -29,7 +29,7 @@ export default (hexIndex: number) => {
 }
 
 export function getBushObject(hexIndex: number, index: number | string, mainTop?: number, mainLeft?: number): Bush {
-    const size = getRandom(15, 25);
+    const size = getRandom(40, 50);
     const top = mainTop ? getRandom(mainTop - 2, mainTop - 3) : getRandom(37 - (size / 2), 115 - (size / 2));
     const left = mainLeft ? getRandom(mainLeft + 3, mainLeft - 3) : getRandom(37 - (size / 2), 115 - (size / 2));
 
