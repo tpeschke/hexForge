@@ -8,7 +8,7 @@ export default function mapHooks(
   setRenderedHexes: Function,
   setIsPainting: Function
 ): HookReturn {
-  const [displayMap, setDisplayMap] = useState(true);
+  const [displayMap, setDisplayMap] = useState(false);
 
   const toggleDisplayMap = () => {
     if (!displayMap) {

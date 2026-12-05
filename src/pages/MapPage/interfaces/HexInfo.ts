@@ -11,13 +11,18 @@ export default interface HexInfo {
   };
 }
 
-export type River = 1;
-export type Road = 2;
+export type River = 'rivers';
+export type Road = 'roads';
 
-export const RIVER: River = 1;
-export const ROAD: Road = 2;
+export const RIVER: River = 'rivers';
+export const ROAD: Road = 'roads';
 
-export type PathTypes = 0 | River | Road;
+export type PathTypes = River | Road;
+
+export type PathTypeObject = {
+    rivers: PathFacingOptions[],
+    roads: PathFacingOptions[],
+  }
 
 export type GroundCover = {
   background: Terrain;
@@ -25,8 +30,10 @@ export type GroundCover = {
   subtype?: SubtypeTypes;
   overlays: (Overlay | null | undefined)[];
   facings: (0 | 1)[];
-  paths?: PathTypes[];
+  paths?: PathTypeObject;
 };
+
+export type PathFacingOptions = 0 | 1
 
 export interface Overlay {
   background: string;

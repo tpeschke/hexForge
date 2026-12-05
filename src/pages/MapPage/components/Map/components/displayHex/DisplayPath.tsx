@@ -1,6 +1,9 @@
 import "../Hex.css";
 import type HexInfo from "../../../../interfaces/HexInfo";
 import RenderPath from "./components/path/RenderPath";
+import { buildHexPaths } from "./components/path/utils/pathGeometry";
+import { useLayoutEffect, useMemo } from "react";
+import { hexEdgeKeys } from "./components/path/utils/hexEdgeKeys";
 
 interface Props {
     hex: HexInfo;
@@ -8,7 +11,27 @@ interface Props {
 }
 
 export default function DisplayPath({ hex, hexesPerRow }: Props) {
+    useLayoutEffect(() => {
+        window.dispatchEvent(new Event("river-drawn"));
+    });
+
     const { index, groundCover } = hex;
+
+    const edgeKeys = useMemo(() => hexEdgeKeys(index, hexesPerRow), [index, hexesPerRow]);
+
+    // Built together so roads route around rivers. Later groups draw on top.
+    const layers = useMemo(
+        () =>
+            buildHexPaths(
+                [
+                    { type: "rivers", facings: groundCover.paths?.rivers },
+                    { type: "roads", facings: groundCover.paths?.roads },
+                ],
+                `${index}`,
+                edgeKeys
+            ),
+        [groundCover.paths, index, edgeKeys]
+    );
 
     const isOddRow = Math.ceil((index + 1) / hexesPerRow) % 2;
 
@@ -27,7 +50,8 @@ export default function DisplayPath({ hex, hexesPerRow }: Props) {
                 top: `${top}px`
             }}
         >
-            <RenderPath paths={groundCover.paths} hexIndex={`${index}`} />
-        </div >
+            <RenderPath layers={layers.rivers} hexIndex={`${index}`} />
+            <RenderPath layers={layers.roads} pathType="roads" hexIndex={`${index}`} />
+        </div>
     );
 }

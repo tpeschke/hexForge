@@ -18,8 +18,8 @@ export default function PathTab({
   togglePath,
 }: Props) {
   const pathOptions: PathOption[] = [
-    { option: 1, label: "Rivers" },
-    { option: 2, label: "Roads" },
+    { option: 'rivers', label: "Rivers" },
+    { option: 'roads', label: "Roads" },
   ];
 
   return (

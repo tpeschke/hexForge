@@ -1,4 +1,4 @@
-import type { PathTypes } from "../../interfaces/HexInfo";
+import type { PathFacingOptions, PathTypes } from "../../interfaces/HexInfo";
 import type HexInfo from "../../interfaces/HexInfo";
 
 export default function addPaths(
@@ -9,14 +9,20 @@ export default function addPaths(
   pathType: PathTypes
 ) {
   return (hex: HexInfo, _: number, hexes: HexInfo[]): HexInfo => {
+    if (!hex.groundCover.paths) {
+      hex.groundCover.paths = {
+        rivers: [],
+        roads: []
+      }
+    }
+
     const isFewerThanThree =
       !hex.groundCover.paths ||
-      hex.groundCover.paths.filter((element) => element === pathType).length <
-        3;
+      hex.groundCover.paths[pathType].filter((element: any) => element === pathType).length <
+      3;
     if (hex.id === id && isFewerThanThree) {
       const updatedPathInfo = updateConnections(
-        hex.groundCover.paths,
-        pathType,
+        hex.groundCover.paths?.[pathType],
         hex.index,
         hexesPerRow,
         previousHexIndex
@@ -24,10 +30,18 @@ export default function addPaths(
 
       if (previousHexIndex || previousHexIndex === 0) {
         const previousHex = hexes[previousHexIndex];
+
+        if (!previousHex.groundCover.paths) {
+          previousHex.groundCover.paths = {
+            'rivers': [],
+            'roads': []
+          }
+        }
+
         const previousHasFewerThanThree =
           previousHex.groundCover.paths &&
-          previousHex.groundCover.paths.filter(
-            (element) => element === pathType
+          previousHex.groundCover.paths[pathType].filter(
+            (element: any) => element === pathType
           ).length < 3;
 
         if (previousHasFewerThanThree) {
@@ -35,13 +49,15 @@ export default function addPaths(
             ...previousHex,
             groundCover: {
               ...previousHex.groundCover,
-              paths: updateConnections(
-                previousHex.groundCover.paths,
-                pathType,
-                previousHexIndex,
-                hexesPerRow,
-                hex.index
-              ),
+              paths: {
+                ...previousHex.groundCover.paths,
+                [pathType]: updateConnections(
+                  previousHex.groundCover.paths[pathType],
+                  previousHexIndex,
+                  hexesPerRow,
+                  hex.index
+                )
+              },
             },
           };
         }
@@ -53,7 +69,10 @@ export default function addPaths(
         ...hex,
         groundCover: {
           ...hex.groundCover,
-          paths: updatedPathInfo,
+          paths: {
+            ...hex.groundCover.paths,
+            [pathType]: updatedPathInfo
+          },
         },
       };
     } else if (hex.id === id && !isFewerThanThree) {
@@ -65,12 +84,11 @@ export default function addPaths(
 }
 
 function updateConnections(
-  paths: PathTypes[] | undefined = [0, 0, 0, 0, 0, 0],
-  pathType: PathTypes,
+  paths: PathFacingOptions[] | undefined = [0, 0, 0, 0, 0, 0],
   currentIndex: number,
   hexesPerRow: number,
   previousHexIndex: number | null
-): PathTypes[] {
+): PathFacingOptions[] {
   if (!previousHexIndex) {
     return [...paths];
   }
@@ -96,17 +114,17 @@ function updateConnections(
     : currentIndex - hexesPerRow - 1;
 
   if (northHexIndex === previousHexIndex) {
-    paths[0] = pathType;
+    paths[0] = 1;
   } else if (northEastHexIndex === previousHexIndex) {
-    paths[1] = pathType;
+    paths[1] = 1;
   } else if (southEastHexIndex === previousHexIndex) {
-    paths[2] = pathType;
+    paths[2] = 1;
   } else if (southHexIndex === previousHexIndex) {
-    paths[3] = pathType;
+    paths[3] = 1;
   } else if (southWestHexIndex === previousHexIndex) {
-    paths[4] = pathType;
+    paths[4] = 1;
   } else if (northWestHexIndex === previousHexIndex) {
-    paths[5] = pathType;
+    paths[5] = 1;
   }
 
   return [...paths];

@@ -1,12 +1,14 @@
 import { Fragment, useLayoutEffect } from "react";
-import { type PathTypes } from "../../../../../interfaces/HexInfo";
+import { type PathFacingOptions, type PathTypes } from "../../../../../interfaces/HexInfo";
 
 interface Props {
-  paths: PathTypes[] | undefined;
+  paths: PathFacingOptions[] | undefined;
+  pathType: PathTypes,
   hexIndex?: string;
+  offset?: number
 }
 
-export default function PathDot({ paths, hexIndex }: Props) {
+export default function PathDot({ paths, pathType, hexIndex, offset = 0 }: Props) {
   useLayoutEffect(() => {
     window.dispatchEvent(new Event("river-drawn"));
   });
@@ -19,7 +21,10 @@ export default function PathDot({ paths, hexIndex }: Props) {
   const topDictionary = [-35, -23, -7, 0, -7, -23];
   const leftDictionary = [0, 14, 14, 0, -14, -14];
 
-  const colors = ["transparent", "#425f73", "#C2B280"];
+  const colors: Record<PathTypes, string> = {
+    rivers: "#425f73", 
+    roads: "#C2B280"
+  };
 
   return (
     <div className="path-dot">
@@ -31,9 +36,9 @@ export default function PathDot({ paths, hexIndex }: Props) {
               className={"path-direction" + (hexIndex ? ` hex-path-${hexIndex}` : '')}
               style={{
                 transform: `rotate(${transformDictionary[index]}deg)`,
-                top: `${topDictionary[index]}px`,
-                left: `${leftDictionary[index]}px`,
-                background: colors[path],
+                top: `${topDictionary[index] + offset}px`,
+                left: `${leftDictionary[index] + offset}px`,
+                background: colors[pathType],
               }}
             ></div>
           );
