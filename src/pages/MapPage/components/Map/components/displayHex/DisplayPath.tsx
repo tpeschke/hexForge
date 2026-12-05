@@ -1,6 +1,6 @@
 import "../Hex.css";
 import type HexInfo from "../../../../interfaces/HexInfo";
-import PathDot from "../paintableHex/components/PathDot";
+import RenderPath from "./components/path/RenderPath";
 
 interface Props {
     hex: HexInfo;
@@ -27,7 +27,7 @@ export default function DisplayPath({ hex, hexesPerRow }: Props) {
                 top: `${top}px`
             }}
         >
-            <PathDot paths={groundCover.paths} hexIndex={`${index}`} />
+            <RenderPath paths={groundCover.paths} hexIndex={`${index}`} />
         </div >
     );
 }
