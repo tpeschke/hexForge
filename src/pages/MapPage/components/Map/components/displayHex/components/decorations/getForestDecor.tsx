@@ -4,6 +4,7 @@ import { useOverlapsClasses } from "../utils/checkingCollision";
 import { Bush, getBushObject } from "./getPlainsDecor";
 import trees from "./images/trees";
 import { useTintedImage } from "./utils/tintImage";
+import colorDictionary from './colors/colorDictionary';
 
 interface Tree {
     hexIndex: number,
@@ -28,15 +29,12 @@ export default (hexIndex: number) => {
     }
 }
 
-
-const colors: string[] = ['rgb(72 78 57)', 'rgb(52, 56, 41)', 'rgb(89, 97, 70)', 'rgb(78, 72, 57)', 'rgb(127, 131, 84)']
-
 function getTreeObject(hexIndex: number, index: number | string, mainTop?: number, mainLeft?: number): Tree {
     const size = getRandom(10, 15);
     const top = mainTop ? getRandom(mainTop - 2, mainTop - 3) : getRandom(37 - (size * 3), 115 - (size * 3));
     const left = mainLeft ? getRandom(mainLeft + 3, mainLeft - 3) : getRandom(37 - (size / 2), 115 - (size / 2));
 
-    const color = colors[getRandom(0, colors.length - 1)];
+    const color = colorDictionary.plants[getRandom(0, colorDictionary.plants.length - 1)];
     const tree = trees[getRandom(0, trees.length - 1)];
 
     const isFlipped = getRandom(0, 1) === 1;

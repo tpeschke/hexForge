@@ -6,6 +6,7 @@ import blur2 from "./blurs/blur2.png";
 import blur3 from "./blurs/blur3.png";
 import blur4 from "./blurs/blur4.png";
 import blur5 from "./blurs/blur5.png";
+import colorDictionary from "./decorations/colors/colorDictionary";
 import { useTintedImage } from "./decorations/utils/tintImage";
 
 export default (hexIndex: number, background: Terrain) => {
@@ -16,7 +17,7 @@ export default (hexIndex: number, background: Terrain) => {
 }
 
 const blurs: string[] = [blur1, blur2, blur3, blur4, blur5]
-const colors: string[] = ['black', '#5C4033', '#D2B48C']
+const colors: string[] = ['black', ...colorDictionary.dirt]
 
 function Blur({ hexIndex, index }: { hexIndex: number, index: number }): React.JSX.Element {
     const size = getRandom(10, 125);

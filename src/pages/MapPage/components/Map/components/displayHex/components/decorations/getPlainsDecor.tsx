@@ -3,6 +3,7 @@ import getRandom, { getRandomWeighted } from "../../../../../../utilities/getRan
 import { useOverlapsClasses } from "../utils/checkingCollision";
 import bushes from "./images/bushes";
 import { useTintedImage } from "./utils/tintImage";
+import colorDictionary from './colors/colorDictionary';
 
 interface Bush {
     hexIndex: number,
@@ -27,15 +28,12 @@ export default (hexIndex: number) => {
     }
 }
 
-
-const colors: string[] = ['rgb(72 78 57)', 'rgb(52, 56, 41)', 'rgb(89, 97, 70)', 'rgb(78, 72, 57)', 'rgb(127, 131, 84)']
-
 export function getBushObject(hexIndex: number, index: number | string, mainTop?: number, mainLeft?: number): Bush {
     const size = getRandom(15, 25);
     const top = mainTop ? getRandom(mainTop - 2, mainTop - 3) : getRandom(37 - (size / 2), 115 - (size / 2));
     const left = mainLeft ? getRandom(mainLeft + 3, mainLeft - 3) : getRandom(37 - (size / 2), 115 - (size / 2));
 
-    const color = colors[getRandom(0, colors.length - 1)];
+    const color = colorDictionary.plants[getRandom(0, colorDictionary.plants.length - 1)];
     const bush = bushes[getRandom(0, bushes.length - 1)];
 
     const isFlipped = getRandom(0, 1) === 1;

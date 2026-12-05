@@ -1,12 +1,12 @@
 import './Decor.css'
 import getRandom from "../../../../../../utilities/getRandom";
 import { useTintedImage } from "./utils/tintImage";
-import { cities } from './images/landmarks';
+import { cities, type LandmarkImage } from './images/landmarks';
+import colorDictionary from './colors/colorDictionary';
 
 interface Landmark {
     hexIndex: number,
-    color: string,
-    landmark: string,
+    landmarkPieces: LandmarkImage[],
     isFlipped: boolean
 }
 
@@ -14,26 +14,18 @@ export default (hexIndex: number): React.JSX.Element[] => {
     return [<Landmark key={`hex-${hexIndex}-landmark`} {...getLandmarkObject(hexIndex)} />]
 }
 
-const colors: string[] = [
-    // 'rgb(254, 12, 12)', 'rgb(55, 50, 191)', 'rgb(38, 190, 217)', 'rgb(255, 185, 7)', 
-    'rgb(221, 42, 188)']
-
 export function getLandmarkObject(hexIndex: number): Landmark {
-    const color = colors[getRandom(0, colors.length - 1)];
-    const landmark = cities[getRandom(0, cities.length - 1)];
-
+    const landmarkPieces = cities[getRandom(0, cities.length - 1)];
     const isFlipped = getRandom(0, 1) === 1;
 
     return {
         hexIndex,
-        color,
-        landmark,
+        landmarkPieces,
         isFlipped
     }
 }
 
-export function Landmark({ hexIndex, color, landmark, isFlipped }: Landmark): React.JSX.Element {
-    const tinted = useTintedImage(`${landmark}`, color);
+export function Landmark({ hexIndex, landmarkPieces, isFlipped }: Landmark): React.JSX.Element {
 
     return (
         <div
@@ -45,10 +37,31 @@ export function Landmark({ hexIndex, color, landmark, isFlipped }: Landmark): Re
                 transform: isFlipped ? "scaleX(-1)" : "none",
                 zIndex: 1
             }}>
+            {
+                landmarkPieces.map((landmarkPiece, index) => <ImgElement key={index} landmarkPiece={landmarkPiece} hexIndex={landmarkPiece.material === 'base' ? hexIndex : undefined} />)
+            }
+        </div>
+    )
+}
+
+function ImgElement({ landmarkPiece, hexIndex }: { landmarkPiece: LandmarkImage, hexIndex?: number }) {
+    const colors = colorDictionary[landmarkPiece.material]
+    const color = colors[getRandom(0, colors.length - 1)];
+    const tinted = useTintedImage(landmarkPiece.image, color);
+
+    const isBase = hexIndex !== undefined
+
+    const baseStyles: any = isBase ? {} : {
+        position: 'absolute',
+        top: '0'
+    }
+
+    return (
+        <>
             {tinted && (
                 <img
                     src={tinted}
-                    className={`hex-${hexIndex}-landmark`}
+                    className={isBase ? `hex-${hexIndex}-landmark` : ''}
                     alt="landmark"
                     draggable={false}
                     style={{
@@ -56,9 +69,10 @@ export function Landmark({ hexIndex, color, landmark, isFlipped }: Landmark): Re
                         height: '39px',
                         width: 'auto',
                         objectFit: "contain",
+                        ...baseStyles
                     }}
                 />
             )}
-        </div>
+        </>
     )
 }
