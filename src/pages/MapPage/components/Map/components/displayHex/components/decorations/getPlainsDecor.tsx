@@ -3,7 +3,7 @@ import getRandom, { getRandomWeighted } from "../../../../../../utilities/getRan
 import bushes from "./images/bushes";
 import { useTintedImage } from "./utils/tintImage";
 import colorDictionary from './colors/colorDictionary';
-import { useOverlapsClasses } from '../utils/checkingCollision';
+import { useOverlapsClasses } from '../GeoUtils/checkingCollision';
 
 interface Bush {
     hexIndex: number,

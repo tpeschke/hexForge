@@ -18,7 +18,7 @@ export default (groundCover: GroundCover, hexIndex: number) => {
     } else if (background === FOREST) {
         return Array.from({ length: getRandom(15, 20) }).reduce(getForestDecor(hexIndex, [1, 2]), startingDecor);
     } else if (background === MOUNTAINS) {
-        return Array.from({ length: getRandom(5, 8) }).reduce(getMountainsDecor(hexIndex), startingDecor);
+        return Array.from({ length: getRandom(8, 10) }).reduce(getMountainsDecor(hexIndex), startingDecor);
     }
 
     return []

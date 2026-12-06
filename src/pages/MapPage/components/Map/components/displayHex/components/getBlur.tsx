@@ -1,4 +1,4 @@
-import type { Terrain } from "../../../../../interfaces/HexInterfaces/terrain";
+import { FOREST, MOUNTAINS, type Terrain } from "../../../../../interfaces/HexInterfaces/terrain";
 import getRandom, { getRandomWeighted } from "../../../../../utilities/getRandom";
 
 import blur1 from "./blurs/blur1.png";
@@ -10,8 +10,8 @@ import colorDictionary from "./decorations/colors/colorDictionary";
 import { useTintedImage } from "./decorations/utils/tintImage";
 
 export default (hexIndex: number, background: Terrain) => {
-    if (background === "forest") {
-        return Array.from({ length: getRandomWeighted([1, 1, 1, 2, 2, 3]) }).map((_: any, index: number) => <Blur hexIndex={hexIndex} index={index} />);
+    if (background === FOREST || background === MOUNTAINS) {
+        return Array.from({ length: getRandomWeighted([1, 2, 2, 2, 2, 3]) }).map((_: any, index: number) => <Blur hexIndex={hexIndex} index={index} centralize={true} />);
     }
     return Array.from({ length: getRandomWeighted([0, 1, 1, 1, 2]) }).map((_: any, index: number) => <Blur hexIndex={hexIndex} index={index} />);
 }
@@ -19,18 +19,18 @@ export default (hexIndex: number, background: Terrain) => {
 const blurs: string[] = [blur1, blur2, blur3, blur4, blur5]
 const colors: string[] = ['black', ...colorDictionary.dirt]
 
-function Blur({ hexIndex, index }: { hexIndex: number, index: number }): React.JSX.Element {
+function Blur({ hexIndex, index, centralize = false }: { hexIndex: number, index: number, centralize?: boolean }): React.JSX.Element {
     const size = getRandom(10, 125);
-    const top = getRandom(-24, 24 - size);
-    const left = getRandom(-24, 24 - size);
+    const top = centralize ? '50%' :  getRandom(-24, 24 - size) + 'px';
+    const left = centralize ? '50%' : getRandom(-24, 24 - size) + 'px';
 
     const blurImage = blurs[getRandom(0, blurs.length - 1)];
     const color = colors[getRandom(0, colors.length - 1)];
 
     const tinted = useTintedImage(`${blurImage}`, color);
 
-    const opacity = Math.random() * (0.3 - 0.05) + 0.05;
-    const blur = Math.random() * (5 - 0.2) + 0.2;
+    const opacity = centralize ? Math.random() * (1 - 0.5) + 0.5 : Math.random() * (0.3 - 0.05) + 0.05;
+    const blur = centralize ? Math.random() * (2 - 1) + 1 : Math.random() * (5 - 0.2) + 0.2;
 
     const isFlipped = getRandom(0, 1) === 1;
     const rotate = getRandom(0, 360);
@@ -40,8 +40,8 @@ function Blur({ hexIndex, index }: { hexIndex: number, index: number }): React.J
         <div
             key={`hex-${hexIndex}-blur-${index}-size-${getRandom(0, 1000)}`}
             style={{
-                top: `${top}px`,
-                left: `${left}px`,
+                top: `${top}`,
+                left: `${left}`,
                 position: "relative",
                 filter: `blur(${blur}rem)`,
                 zIndex: 1,

@@ -1,6 +1,6 @@
 import type HexInfo from "../../../../interfaces/HexInfo";
 import getBlur from "./components/getBlur";
-import { useDepthZIndex } from "./components/utils/depthSwap";
+import { useDepthZIndex } from "./components/GeoUtils/depthSwap";
 
 interface Props {
     hex: HexInfo;

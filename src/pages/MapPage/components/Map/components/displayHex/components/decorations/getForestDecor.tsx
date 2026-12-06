@@ -1,6 +1,6 @@
 import './Decor.css'
 import getRandom, { getRandomWeighted } from "../../../../../../utilities/getRandom";
-import { useOverlapsClasses } from "../utils/checkingCollision";
+import { useOverlapsClasses } from "../GeoUtils/checkingCollision";
 import { Bush, getBushObject } from "./getPlainsDecor";
 import trees from "./images/trees";
 import { useTintedImage } from "./utils/tintImage";
@@ -52,11 +52,13 @@ function getTreeObject(hexIndex: number, index: number | string, mainTop?: numbe
 }
 
 function Tree({ hexIndex, index, size, top, left, color, tree, isFlipped }: Tree): React.JSX.Element {
-    const [ref, overlaps] = useOverlapsClasses<HTMLDivElement>([`hex-${hexIndex}-landmark`, `hex-path-${hexIndex}`, 'hex-water']);
+    const [ref, overlaps, , offset] = useOverlapsClasses<HTMLDivElement>([`hex-${hexIndex}-landmark`, `hex-path-${hexIndex}`, 'hex-water'], {
+        step: size
+    });
 
     const tinted = useTintedImage(`${tree}`, color);
 
-    if (overlaps) {
+    if (overlaps && !offset) {
         return <></>
     }
 
@@ -64,8 +66,8 @@ function Tree({ hexIndex, index, size, top, left, color, tree, isFlipped }: Tree
         <div
             key={`hex-${hexIndex}-tree-${index}`}
             style={{
-                top: `${top}px`,
-                left: `${left}px`,
+                top: `${top + (offset?.y ?? 0)}px`,
+                left: `${left + (offset?.x ?? 0)}px`,
                 position: "absolute",
                 transform: isFlipped ? "scaleX(-1)" : "none",
                 zIndex: 1,

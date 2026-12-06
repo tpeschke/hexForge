@@ -3,7 +3,7 @@ import getRandom, { getRandomWeighted } from "../../../../../../utilities/getRan
 import mountains from "./images/mountains";
 import { useTintedImage } from "./utils/tintImage";
 import colorDictionary from './colors/colorDictionary';
-import { useOverlapsClasses } from '../utils/checkingCollision';
+import { useOverlapsClasses } from '../GeoUtils/checkingCollision';
 
 interface Mountain {
     hexIndex: number,
@@ -20,7 +20,7 @@ export default (hexIndex: number) => {
     return (mountains: React.JSX.Element[], _: any, index: number) => {
         const mainMountain = getMountainObject(hexIndex, index);
 
-        const sideMountains = Array.from({ length: getRandomWeighted([0, 0, 1, 1, 2]) }).map((_: any, sideIndex: number) => {
+        const sideMountains = Array.from({ length: getRandomWeighted([1, 2, 2, 3]) }).map((_: any, sideIndex: number) => {
             return <Mountain key={`hex-${hexIndex}-mountain-${index}-${sideIndex}`} {...getMountainObject(hexIndex, `${index}-${sideIndex}`, mainMountain.top, mainMountain.left)} />
         });
 
@@ -29,9 +29,9 @@ export default (hexIndex: number) => {
 }
 
 export function getMountainObject(hexIndex: number, index: number | string, mainTop?: number, mainLeft?: number): Mountain {
-    const size = getRandom(40, 50);
-    const top = mainTop ? getRandom(mainTop - 5, mainTop - 8) : getRandom(37 - (size / 2), 115 - (size / 2));
-    const left = mainLeft ? getRandom(mainLeft + 3, mainLeft - 3) : getRandom(37 - (size / 2), 115 - (size / 2));
+    const size = mainTop ? getRandom(15, 20) : getRandom(25, 45);
+    const top = mainTop ? getRandom(mainTop - 8, mainTop - 12) : getRandom(37 - (size / 2), 115 - (size / 2));
+    const left = mainLeft ? getRandom(mainLeft + 8, mainLeft - 8) : getRandom(37 - (size / 2), 115 - (size / 2));
 
     const color = colorDictionary.stone[getRandom(0, colorDictionary.stone.length - 1)];
     const mountain = mountains[getRandom(0, mountains.length - 1)];
@@ -51,11 +51,13 @@ export function getMountainObject(hexIndex: number, index: number | string, main
 }
 
 export function Mountain({ hexIndex, index, size, top, left, color, mountain, isFlipped }: Mountain): React.JSX.Element {
-    const [ref, overlaps] = useOverlapsClasses<HTMLDivElement>([`hex-${hexIndex}-landmark`, `hex-path-${hexIndex}`, 'hex-water']);
+    const [ref, overlaps, , offset] = useOverlapsClasses<HTMLDivElement>([`hex-${hexIndex}-landmark`, `hex-path-${hexIndex}`, 'hex-water'], {
+        step: size
+    });
 
     const tinted = useTintedImage(`${mountain}`, color);
 
-    if (overlaps) {
+    if (overlaps && !offset) {
         return <></>
     }
 
@@ -63,8 +65,8 @@ export function Mountain({ hexIndex, index, size, top, left, color, mountain, is
         <div
             key={`hex-${hexIndex}-mountain-${index}`}
             style={{
-                top: `${top}px`,
-                left: `${left}px`,
+                top: `${top + (offset?.y ?? 0)}px`,
+                left: `${left + (offset?.x ?? 0)}px`,
                 position: "absolute",
                 transform: isFlipped ? "scaleX(-1)" : "none",
             }}>
