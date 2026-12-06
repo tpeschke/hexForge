@@ -61,6 +61,17 @@ export type Piece =
   | { kind: "straight"; size: StraightSize; x: number; y: number; angle: number }
   | { kind: "hinge"; x: number; y: number };
 
+/** Length of a bridge deck: one lattice step either side of the crossing. */
+export const BRIDGE_LENGTH = UNIT * 2;
+
+/** Where this path crosses a bridged path (a river), centred on the crossing. */
+export interface BridgeSpot {
+  x: number;
+  y: number;
+  /** Direction this path runs across, in degrees clockwise from "up". */
+  angle: number;
+}
+
 export interface Layer {
   /** The facings value this layer was built from. */
   kind: number;
@@ -69,12 +80,16 @@ export interface Layer {
   routes: Piece[][];
   hub: Point;
   hubIsJunction: boolean;
+  /** Bridges this layer needs over earlier bridged paths. */
+  bridges: BridgeSpot[];
 }
 
 export interface PathGroup<T extends string> {
   type: T;
   /** One value per edge (0–5); 0 or missing means no path on that edge. */
   facings: readonly unknown[] | undefined;
+  /** Other groups' paths get a bridge wherever they cross this group's (e.g. rivers). */
+  bridged?: boolean;
 }
 
 /* ---------- lattice maths (axial coordinates on basis e0, e1) ---------- */
@@ -502,6 +517,19 @@ function spokeRoute(c: Crossing): Run[] {
   return [{ dir: d(3), len: STEPS_TO_EDGE }];
 }
 
+/** Every point a route visits after its edge point, with the direction it arrived in. */
+function walkRuns(start: Ax, runs: Run[]): { p: Ax; dir: number }[] {
+  const out: { p: Ax; dir: number }[] = [];
+  let p = start;
+  for (const run of runs) {
+    for (let s = 0; s < run.len; s++) {
+      p = add(p, DIRS[run.dir]);
+      out.push({ p, dir: run.dir });
+    }
+  }
+  return out;
+}
+
 /** Turns runs into concrete pieces: straights, with a hinge at every bend. */
 function layoutRuns(runs: Run[], start: Point): Piece[] {
   const pieces: Piece[] = [];
@@ -671,6 +699,8 @@ export function buildHexPaths<T extends string>(
 
   const result = Object.fromEntries(groups.map((g) => [g.type, [] as Layer[]])) as Record<T, Layer[]>;
   const occ: Occupancy = new Map();
+  /** Points covered by bridged groups' paths so far. */
+  const bridgedPoints = new Set<string>();
 
   const allCrossings = specs.map((spec, s) =>
     spec.edges.map((e) => crossingFor(e, spec.seedKey, edgeKeys?.[e], slotFor(s, e)))
@@ -682,13 +712,28 @@ export function buildHexPaths<T extends string>(
   specs.forEach((spec, s) => {
     const crossings = allCrossings[s];
     const { runs, hub } = routeLayer(s, spec.seedKey, crossings, hexIndex, occ, reservations);
+    const group = groups[spec.groupIndex];
+    const visited = runs.flatMap((r, i) => walkRuns(crossings[i].point, r));
 
-    result[groups[spec.groupIndex].type].push({
+    // A bridge wherever this layer passes over an earlier bridged path.
+    const bridges = new Map<string, BridgeSpot>();
+    if (!group.bridged) {
+      for (const { p, dir } of visited) {
+        if (bridgedPoints.has(keyOf(p))) bridges.set(keyOf(p), { ...toPx(p), angle: dir * 60 });
+      }
+    } else {
+      crossings.forEach((c) => bridgedPoints.add(keyOf(c.point)));
+      visited.forEach(({ p }) => bridgedPoints.add(keyOf(p)));
+      bridgedPoints.add(keyOf(hub));
+    }
+
+    result[group.type].push({
       kind: spec.kind,
       edges: spec.edges,
       routes: runs.map((r, i) => layoutRuns(r, toPx(crossings[i].point))),
       hub: toPx(hub),
       hubIsJunction: spec.edges.length >= 3,
+      bridges: [...bridges.values()],
     });
   });
 

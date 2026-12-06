@@ -29,7 +29,7 @@ function Blur({ hexIndex, index }: { hexIndex: number, index: number }): React.J
 
     const tinted = useTintedImage(`${blurImage}`, color);
 
-    const opacity = Math.random() * (0.2 - 0.05) + 0.05;
+    const opacity = Math.random() * (0.3 - 0.05) + 0.05;
     const blur = Math.random() * (5 - 0.2) + 0.2;
 
     const isFlipped = getRandom(0, 1) === 1;

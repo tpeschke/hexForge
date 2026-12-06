@@ -1,4 +1,5 @@
 import type { PathTypes } from "../../../../../../interfaces/HexInfo";
+import Bridge from "./components/Bridge";
 import Hinge from "./components/Hinge";
 import Junction from "./components/Junction";
 import { StraightShort, StraightMedium, StraightLong } from "./components/Straight";
@@ -54,12 +55,15 @@ export default function RenderPath({ pathType = "rivers", layers, hexIndex, stro
           pointerEvents: "none",
         }}
       >
-        {layers.map(({ kind, edges, routes, hub, hubIsJunction }) => {
+        {layers.map(({ kind, edges, routes, hub, hubIsJunction, bridges }) => {
           const HubPiece = hubIsJunction ? Junction : Hinge;
           return (
             <g key={kind} className={`path-kind-${kind}`}>
               {routes.map((route, r) => route.map((piece, i) => renderPiece(piece, `${edges[r]}-${i}`)))}
               <HubPiece x={hub.x} y={hub.y} color={color} width={strokeWidth} className={pieceClass} />
+              {bridges.map((b, i) => (
+                <Bridge key={`bridge-${i}`} x={b.x} y={b.y} angle={b.angle} width={strokeWidth} className={pieceClass} />
+              ))}
             </g>
           );
         })}

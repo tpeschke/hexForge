@@ -2,8 +2,8 @@ import "../Hex.css";
 import type HexInfo from "../../../../interfaces/HexInfo";
 import RenderPath from "./components/path/RenderPath";
 import { buildHexPaths } from "./components/path/utils/pathGeometry";
-import { useLayoutEffect, useMemo } from "react";
 import { hexEdgeKeys } from "./components/path/utils/hexEdgeKeys";
+import { useLayoutEffect, useMemo } from "react";
 
 interface Props {
     hex: HexInfo;
@@ -24,7 +24,7 @@ export default function DisplayPath({ hex, hexesPerRow }: Props) {
         () =>
             buildHexPaths(
                 [
-                    { type: "rivers", facings: groundCover.paths?.rivers },
+                    { type: "rivers", facings: groundCover.paths?.rivers, bridged: true },
                     { type: "roads", facings: groundCover.paths?.roads },
                 ],
                 `${index}`,
