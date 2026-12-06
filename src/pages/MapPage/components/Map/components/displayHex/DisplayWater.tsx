@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type HexInfo from "../../../../interfaces/HexInfo";
 import { buildLakes, hexOrigin, makeLakeField, type CenterOffset, type Lake } from "./components/lakeUtils/lakeGeometry";
 import { paintLake } from "./components/lakeUtils/lakeRender";
+import { invalidateCanvasMask } from "./components/GeoUtils/checkingCollision";
 
 interface Props {
     hexes: HexInfo[];       // ALL hexes, not only the visible ones
@@ -68,10 +69,12 @@ function LakeCanvas({ lake, renderSeed }: { lake: Lake; renderSeed: number }) {
         const field = makeLakeField(lake, { seed: renderSeed });
         const seed = renderSeed * 7919 + lake.id + 1;
         paintLake(ctx, lake, field, seed, RES);
+        invalidateCanvasMask(canvas);
     }, [lake, renderSeed]);
 
     return (
         <canvas
+            className="hex-water"
             ref={ref}
             width={lake.w * RES}
             height={lake.h * RES}

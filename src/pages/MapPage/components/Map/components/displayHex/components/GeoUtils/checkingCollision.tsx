@@ -129,6 +129,54 @@ function maskSrcOf(el: Element): string | null {
   return m ? m[1] : null;
 }
 
+// ---------- Alpha masks of <canvas> targets (read live from the canvas) ----------
+
+const canvasMasks = new WeakMap<HTMLCanvasElement, AlphaMask>();
+
+/**
+ * Call after you (re)paint a canvas that other objects collide with, so the
+ * collision and depth code re-reads its pixels.
+ */
+export function invalidateCanvasMask(canvas: HTMLCanvasElement) {
+  canvasMasks.delete(canvas);
+  notify();
+}
+
+function canvasMaskOf(canvas: HTMLCanvasElement): AlphaMask | null {
+  const cached = canvasMasks.get(canvas);
+  if (cached && cached.w === canvas.width && cached.h === canvas.height) return cached;
+  if (!canvas.width || !canvas.height) return null;
+  try {
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const alpha = new Uint8ClampedArray(canvas.width * canvas.height);
+    let any = false;
+    for (let i = 0; i < alpha.length; i++) {
+      const a = rgba[i * 4 + 3];
+      alpha[i] = a;
+      if (a) any = true;
+    }
+    const mask = { w: canvas.width, h: canvas.height, data: alpha };
+    if (any) canvasMasks.set(canvas, mask); // a still-blank canvas isn't painted yet; don't keep it
+    return mask;
+  } catch {
+    return null; // tainted canvas: fall back to the box test
+  }
+}
+
+// Does this element show pixels we can read (an image, background image or canvas)?
+function hasPixels(el: Element): boolean {
+  return el instanceof HTMLCanvasElement || !!maskSrcOf(el);
+}
+
+// undefined = still loading, null = nothing readable (use box test)
+function maskOf(el: Element): AlphaMask | null | undefined {
+  if (el instanceof HTMLCanvasElement) return canvasMaskOf(el);
+  const src = maskSrcOf(el);
+  return src ? getMaskSync(src) : null;
+}
+
 // Does any part of the sprite sit on an opaque pixel of the target image?
 // Assumes the image is stretched to fill the target element (no object-fit: contain/cover).
 function spriteOnOpaquePixels(
@@ -306,9 +354,7 @@ export function useOverlapsClasses<T extends HTMLElement = HTMLDivElement>(
         let loading = false;
         for (const el of targets) {
           if (!elementsOverlap(node, el, shift)) continue;
-          const src = maskSrcOf(el);
-          if (!src) return true; // not an image: box test is all we have
-          const mask = getMaskSync(src);
+          const mask = maskOf(el); // null: not an image or unreadable, so the box test is all we have
           if (mask === undefined) { loading = true; continue; } // notify() re-runs us
           if (mask === null || spriteOnOpaquePixels(node, el, mask, 2, 32, shift)) return true;
         }
@@ -399,7 +445,7 @@ function opaqueBottomFraction(mask: AlphaMask, threshold = 32): number {
 
 // What actually shows on screen for an object: itself if it's an image, else its first <img>
 function pictureOf(el: Element): Element {
-  return maskSrcOf(el) ? el : el.querySelector("img") ?? el;
+  return hasPixels(el) ? el : el.querySelector("img") ?? el;
 }
 
 /**
@@ -411,8 +457,7 @@ function pictureOf(el: Element): Element {
  */
 function visibleFootOf(el: Element): Point {
   const pic = pictureOf(el);
-  const src = maskSrcOf(pic);
-  const mask = src ? getMaskSync(src) : null;
+  const mask = maskOf(pic);
   if (!mask) return footOf(pic);
   const f = getFrame(pic);
   const y = opaqueBottomFraction(mask) * f.h;
@@ -480,8 +525,7 @@ function depthInfo(obj: DepthObject, rootEl: Element, rootFrame: Frame, base: nu
   let groundAt = (_x: number) => footY;
 
   // No base div: follow the image's own visible bottom, column by column
-  const src = anchor ? null : maskSrcOf(pic);
-  const mask = src ? getMaskSync(src) : null;
+  const mask = anchor ? null : maskOf(pic);
   if (mask) {
     const cols = columnBottoms(mask);
     const f = getFrame(pic);

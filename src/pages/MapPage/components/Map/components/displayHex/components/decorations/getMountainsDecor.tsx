@@ -57,7 +57,10 @@ export function Mountain({ hexIndex, index, size, top, left, color, mountain, is
 
     const tinted = useTintedImage(`${mountain}`, color);
 
-    if (overlaps && !offset) {
+    const yOffsetIsAcceptable = top + (offset?.y ?? 0) > 12 || top + (offset?.y ?? 0) < 74
+    const xOffsetIsAcceptable = top + (offset?.x ?? 0) > 27 || top + (offset?.x ?? 0) < 98
+
+    if (overlaps && (!offset || !yOffsetIsAcceptable || !xOffsetIsAcceptable)) {
         return <></>
     }
 

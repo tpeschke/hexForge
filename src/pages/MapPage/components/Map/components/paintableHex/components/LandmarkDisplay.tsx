@@ -2,12 +2,10 @@ import './LandmarkDisplay.css'
 import {
   CITY,
   RUINS,
-  TOWER,
   type LandmarkBackgrounds,
 } from "../../../../../interfaces/HexInterfaces/landmark";
 import cityDefault from "./landmarkImages/city.png";
 import ruinsDefault from "./landmarkImages/ruins.png";
-import towerDefault from "../../../../../utilities/dictionaries/landmarks/towerDefault";
 import type { SubtypeTypes } from '../../../../../interfaces/HexInterfaces/terrain';
 
 interface Props {
@@ -24,8 +22,6 @@ export default function LandmarkDisplay({ landmark, terrain, subtype }: Props) {
         return cityDefault;
       case RUINS:
         return ruinsDefault;
-      case TOWER:
-        return towerDefault;
       default:
         return null;
     }

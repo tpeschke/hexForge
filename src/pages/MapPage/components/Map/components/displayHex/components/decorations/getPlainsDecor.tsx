@@ -82,7 +82,10 @@ export function Bush({ hexIndex, index, size, top, left, color, bush, isFlipped 
                     }}
                 />
             )}
-            <div ref={ref} className={"overlap-area bush"}></div>
+            <div ref={ref} className={"overlap-area bush"} style={{
+                height: `${size}px`,
+                width: `${size}px`,
+            }}></div>
         </div>
     )
 }
