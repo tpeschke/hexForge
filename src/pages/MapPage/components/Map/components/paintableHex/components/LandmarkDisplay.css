@@ -1,0 +1,40 @@
+.landmark-display {
+    --landmark-size: 35px;
+    --terrain-size: 40px;
+
+    position: relative;
+}
+
+.landmark-display .icon {
+    position: absolute;
+
+}
+
+.landmark-display .icon.landmark-image {
+    border-radius: 100%;
+    height: var(--landmark-size);
+    width: var(--landmark-size);
+    top: calc(50% - (var(--landmark-size) / 2));
+    left: calc(50% - (var(--landmark-size) / 2));
+}
+
+.landmark-display .icon.terrain-image {
+    height: var(--terrain-size);
+    width: var(--terrain-size);
+    top: calc(50% - (var(--terrain-size) / 2));
+    left: calc(50% - (var(--terrain-size) / 2));
+}
+
+.landmark-display .icon.terrain-image.left {
+    left: calc(50% - var(--terrain-size));
+}
+
+.landmark-display .icon.terrain-image.center {
+    height: 150px;
+    top: calc(50% - (150px / 2))
+}
+
+.landmark-display .icon.terrain-image.right {
+    left: unset;
+    right: calc(50% - var(--terrain-size));
+}

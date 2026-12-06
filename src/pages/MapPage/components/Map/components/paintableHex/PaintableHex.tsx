@@ -1,23 +1,15 @@
 import "../Hex.css";
 import "../Hex-Colors.css";
-import forestHeavyDefault from "../../../../utilities/dictionaries/forestDictionaries/forestHeavyDefault";
-import hillDefault from "../../../../utilities/dictionaries/hillDictionaries/hillDefault";
-import plainsVaritions from "../../../../utilities/dictionaries/plainsDictionaries/plainsVariations";
-import waterDefault from "../../../../utilities/dictionaries/waterDefault";
-import forestLightDefault from "../../../../utilities/dictionaries/forestDictionaries/forestLightDefault";
+import baseHex from './terrainImages/baseHex.png'
+import forestDefault from "./terrainImages/forest/forest.png";
 import {
-  HILLS,
   FOREST,
-  WATER,
-  LIGHT,
-  MOUNTAINS,
-  type SubtypeTypes,
   type TerrainWithSubtype,
 } from "../../../../interfaces/HexInterfaces/terrain";
 import LandmarkDisplay from "./components/LandmarkDisplay";
-import mountainDefault from "../../../../utilities/dictionaries/mountainDictionaries/mountainDefault";
 import PathDot from "./components/PathDot";
 import type HexInfo from "../../../../interfaces/HexInfo";
+import colorDictionary from "../displayHex/components/decorations/colors/colorDictionary";
 
 interface Props {
   hex: HexInfo;
@@ -47,47 +39,32 @@ export default function PaintableHex({
   const left = (index % hexesPerRow) * 108 + (!isOddRow ? 54 : 0);
   const top = Math.floor(index / hexesPerRow) * 31;
 
-  const getDefaultBackground = (background: any) => {
-    return getDefaultTerrain(background);
-  };
-
-  const getDefaultTerrain = (terrain: TerrainWithSubtype) => {
+  const getDefaultBackground = (terrain: TerrainWithSubtype): {image: string | null, color: string} => {
     switch (terrain.background) {
-      case HILLS:
-        return hillDefault;
       case FOREST:
-        return getForestDefault(terrain.subtype);
-      case WATER:
-        return waterDefault;
-      case MOUNTAINS:
-        return mountainDefault;
+        return {
+          image: forestDefault,
+          color: colorDictionary.plants[0]
+        };
       default:
-        return plainsVaritions[0];
+        return {
+          image: null,
+          color: colorDictionary.grass[0]
+        };
     }
   };
 
-  const getForestDefault = (subtype?: SubtypeTypes) => {
-    switch (subtype) {
-      case LIGHT:
-        return forestLightDefault;
-      default:
-        return forestHeavyDefault;
-    }
-  };
+  const { image, color } = getDefaultBackground(groundCover)
 
   return (
     <div
       className="hex painting plains"
       style={{
         ...style,
-        background: `#7f896a url(${getDefaultBackground({
-          background: groundCover.background,
-          landmark: groundCover.landmark,
-          subtype: groundCover.subtype,
-        })}.png) center / 216% auto no-repeat`,
+        background: `${color} url(${baseHex}) center / 216% auto no-repeat`,
         backgroundBlendMode: `multiply`,
-        WebkitMask: `url(https://i.imgur.com/6E9kSy0.png) center / 216% auto no-repeat`,
-        mask: `url(https://i.imgur.com/6E9kSy0.png) center / 216% auto no-repeat`,
+        WebkitMask: `url(${baseHex}) center / 216% auto no-repeat`,
+        mask: `url(${baseHex}) center / 216% auto no-repeat`,
         left: `${left}px`,
         top: `${top}px`,
       }}
@@ -101,7 +78,7 @@ export default function PaintableHex({
         </p>
       )}
 
-      <LandmarkDisplay landmark={groundCover.landmark} />
+      <LandmarkDisplay landmark={groundCover.landmark} terrain={image} subtype={groundCover.subtype} />
       <PathDot paths={groundCover.paths?.rivers} pathType="rivers" />
       <PathDot paths={groundCover.paths?.roads} pathType="roads" offset={6} />
     </div>
