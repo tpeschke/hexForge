@@ -1,8 +1,7 @@
 import './Decor.css'
-import getRandom, { getRandomWeighted } from "../../../../../../utilities/getRandom";
+import getRandom from "../../../../../../utilities/getRandom";
 import hills from "./images/hills";
 import { useTintedImage } from "./utils/tintImage";
-import colorDictionary from './colors/colorDictionary';
 import { useOverlapsClasses } from '../GeoUtils/checkingCollision';
 
 interface Hill {
@@ -11,20 +10,15 @@ interface Hill {
     size: number,
     top: number,
     left: number,
-    color: string,
     hill: string,
     isFlipped: boolean
 }
 
-export default (hexIndex: number) => {
+export default (hexIndex: number, color: string) => {
     return (hills: React.JSX.Element[], _: any, index: number) => {
         const mainHill = getHillObject(hexIndex, index);
 
-        const sideHills = Array.from({ length: getRandomWeighted([1, 2, 3, 3, 4]) }).map((_: any, sideIndex: number) => {
-            return <Hill key={`hex-${hexIndex}-hill-${index}-${sideIndex}`} {...getHillObject(hexIndex, `${index}-${sideIndex}`, mainHill.top, mainHill.left)} />
-        });
-
-        return [...hills, <Hill key={`hex-${hexIndex}-hill-${index}`} {...mainHill} />, ...sideHills]
+        return [...hills, <Hill key={`hex-${hexIndex}-hill-${index}`} color={color} {...mainHill} />]
     }
 }
 
@@ -33,7 +27,6 @@ export function getHillObject(hexIndex: number, index: number | string, mainTop?
     const top = mainTop ? getRandom(mainTop - 3, mainTop - 8) : getRandom(20 - (size / 2), 115 - (size / 2));
     const left = mainLeft ? getRandom(mainLeft + 3, mainLeft - 3) : getRandom(20 - (size / 2), 115 - (size / 2));
 
-    const color = colorDictionary.dirt[getRandom(0, colorDictionary.dirt.length - 1)];
     const hill = hills[getRandom(0, hills.length - 1)];
 
     const isFlipped = getRandom(0, 1) === 1;
@@ -44,13 +37,16 @@ export function getHillObject(hexIndex: number, index: number | string, mainTop?
         size,
         top,
         left,
-        color,
         hill,
         isFlipped
     }
 }
 
-export function Hill({ hexIndex, index, size, top, left, color, hill, isFlipped }: Hill): React.JSX.Element {
+interface Props extends Hill {
+    color: string
+}
+
+export function Hill({ hexIndex, index, size, top, left, color, hill, isFlipped }: Props): React.JSX.Element {
     const [ref, overlaps, , offset] = useOverlapsClasses<HTMLDivElement>([`hex-${hexIndex}-landmark`, `hex-path-${hexIndex}`, 'hex-water'], {
         step: size
     });

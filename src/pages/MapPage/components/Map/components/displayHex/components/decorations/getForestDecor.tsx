@@ -1,10 +1,10 @@
 import './Decor.css'
-import getRandom, { getRandomWeighted } from "../../../../../../utilities/getRandom";
+import getRandom from "../../../../../../utilities/getRandom";
 import { useOverlapsClasses } from "../GeoUtils/checkingCollision";
-import { Bush, getBushObject } from "./getPlainsDecor";
 import trees from "./images/trees";
 import { useTintedImage } from "./utils/tintImage";
 import colorDictionary from './colors/colorDictionary';
+import { useMemo } from 'react';
 
 interface Tree {
     hexIndex: number,
@@ -17,15 +17,11 @@ interface Tree {
     isFlipped: boolean
 }
 
-export default (hexIndex: number, sideTreesWeight: number[]) => {
+export default (hexIndex: number, neighbors: number[]) => {
     return (trees: React.JSX.Element[], _: any, index: number) => {
         const mainTree = getTreeObject(hexIndex, index);
 
-        const sideTrees = Array.from({ length: getRandomWeighted(sideTreesWeight) }).map((_: any, sideIndex: number) => {
-            return getGroundCover(hexIndex, index, sideIndex, mainTree.top, mainTree.left);
-        });
-
-        return [...trees, <Tree key={`hex-${hexIndex}-tree-${index}`} {...mainTree} />, ...sideTrees]
+        return [...trees, <Tree key={`hex-${hexIndex}-tree-${index}`} neighbors={neighbors} {...mainTree} />]
     }
 }
 
@@ -51,11 +47,19 @@ function getTreeObject(hexIndex: number, index: number | string, mainTop?: numbe
     }
 }
 
-function Tree({ hexIndex, index, size, top, left, color, tree, isFlipped }: Tree): React.JSX.Element {
-    const [ref, overlaps, , offset] = useOverlapsClasses<HTMLDivElement>(
-        [`hex-${hexIndex}-landmark`, `hex-path-${hexIndex}`, 'hex-water'],
-        { step: 3, maxDistance: size * 2 }
-    );
+interface Props extends Tree {
+    neighbors: number[]
+}
+
+function Tree({ hexIndex, index, neighbors, size, top, left, color, tree, isFlipped }: Props): React.JSX.Element {
+    const classes = useMemo(() => {
+        const hexes = [hexIndex, ...neighbors];
+        return [...hexes.flatMap(h => [`hex-${h}-landmark`, `hex-path-${h}`]), "hex-water"];
+    }, [hexIndex, neighbors]);
+
+    const [ref, overlaps, , offset] = useOverlapsClasses<HTMLDivElement>(classes, {
+        step: size, maxDistance: size * 2
+    });
 
     const tinted = useTintedImage(`${tree}`, color);
 
@@ -89,11 +93,4 @@ function Tree({ hexIndex, index, size, top, left, color, tree, isFlipped }: Tree
             <div ref={ref} className={"overlap-area" + ` hex-${hexIndex}-tree`}></div>
         </div>
     )
-}
-
-function getGroundCover(hexIndex: number, index: number | string, sideIndex: number, mainTop: number, mainLeft: number): React.JSX.Element {
-    if (getRandom(0, 2) >= 1) {
-        return <Tree key={`hex-${hexIndex}-tree-${index}-${sideIndex}`} {...getTreeObject(hexIndex, `${index}-${sideIndex}`, mainTop, mainLeft)} />
-    }
-    return <Bush key={`hex-${hexIndex}-bush-${index}-${sideIndex}`} {...getBushObject(hexIndex, `${index}-${sideIndex}`, mainTop, mainLeft)} />
 }

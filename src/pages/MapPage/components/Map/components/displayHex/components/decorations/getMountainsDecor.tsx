@@ -1,9 +1,10 @@
 import './Decor.css'
-import getRandom, { getRandomWeighted } from "../../../../../../utilities/getRandom";
+import getRandom from "../../../../../../utilities/getRandom";
 import mountains from "./images/mountains";
 import { useTintedImage } from "./utils/tintImage";
-import colorDictionary from './colors/colorDictionary';
 import { useOverlapsClasses } from '../GeoUtils/checkingCollision';
+import shadeColor from './colors/shadeColor';
+import { useMemo } from 'react';
 
 interface Mountain {
     hexIndex: number,
@@ -11,29 +12,24 @@ interface Mountain {
     size: number,
     top: number,
     left: number,
-    color: string,
     mountain: string,
     isFlipped: boolean
 }
 
-export default (hexIndex: number) => {
+export default (hexIndex: number, neighbors: number[], color: string) => {
     return (mountains: React.JSX.Element[], _: any, index: number) => {
         const mainMountain = getMountainObject(hexIndex, index);
 
-        const sideMountains = Array.from({ length: getRandomWeighted([1, 2, 3, 3, 4]) }).map((_: any, sideIndex: number) => {
-            return <Mountain key={`hex-${hexIndex}-mountain-${index}-${sideIndex}`} {...getMountainObject(hexIndex, `${index}-${sideIndex}`, mainMountain.top, mainMountain.left)} />
-        });
-
-        return [...mountains, <Mountain key={`hex-${hexIndex}-mountain-${index}`} {...mainMountain} />, ...sideMountains]
+        return [...mountains, <Mountain key={`hex-${hexIndex}-mountain-${index}`} neighbors={neighbors} color={color} {...mainMountain} />]
     }
 }
 
-export function getMountainObject(hexIndex: number, index: number | string, mainTop?: number, mainLeft?: number): Mountain {
-    const size = mainTop ? getRandom(20, 35) : getRandom(25, 45);
-    const top = mainTop ? getRandom(mainTop - 3, mainTop - 8) : getRandom(20 - (size / 2), 115 - (size / 2));
-    const left = mainLeft ? getRandom(mainLeft + 3, mainLeft - 3) : getRandom(20 - (size / 2), 115 - (size / 2));
+export function getMountainObject(hexIndex: number, index: number | string): Mountain {
+    const size = getRandom(35, 80);
+    const top = getRandom(15 - (size / 2), 15 + (size / 2));
+    const left = getRandom((size / 2) - 10, 15 + (size / 2))
 
-    const color = colorDictionary.stone[getRandom(0, colorDictionary.stone.length - 1)];
+        ;
     const mountain = mountains[getRandom(0, mountains.length - 1)];
 
     const isFlipped = getRandom(0, 1) === 1;
@@ -44,18 +40,29 @@ export function getMountainObject(hexIndex: number, index: number | string, main
         size,
         top,
         left,
-        color,
         mountain,
         isFlipped
     }
 }
 
-export function Mountain({ hexIndex, index, size, top, left, color, mountain, isFlipped }: Mountain): React.JSX.Element {
-    const [ref, overlaps, , offset] = useOverlapsClasses<HTMLDivElement>([`hex-${hexIndex}-landmark`, `hex-path-${hexIndex}`, 'hex-water'], {
+interface Props extends Mountain {
+    neighbors: number[];
+    color: string
+}
+
+export function Mountain({ hexIndex, index, neighbors, size, top, left, color, mountain, isFlipped }: Props): React.JSX.Element {
+    const classes = useMemo(() => {
+        const hexes = [hexIndex, ...neighbors];
+        return [...hexes.flatMap(h => [`hex-${h}-landmark`, `hex-path-${h}`]), "hex-water"];
+    }, [hexIndex, neighbors]);
+
+    const [ref, overlaps, , offset] = useOverlapsClasses<HTMLDivElement>(classes, {
         step: size
     });
 
-    const tinted = useTintedImage(`${mountain}`, color);
+    const shade = shadeColor(color, getRandom(-25, 25))
+
+    const tinted = useTintedImage(`${mountain}`, shade);
 
     const yOffsetIsAcceptable = top + (offset?.y ?? 0) > 12 || top + (offset?.y ?? 0) < 74
     const xOffsetIsAcceptable = top + (offset?.x ?? 0) > 27 || top + (offset?.x ?? 0) < 98
@@ -80,7 +87,7 @@ export function Mountain({ hexIndex, index, size, top, left, color, mountain, is
                     draggable={false}
                     style={{
                         display: "block",
-                        height: `${size * 3}px`,
+                        height: `${size}px`,
                         width: `${size}px`,
                         objectFit: "contain",
                     }}

@@ -8,7 +8,7 @@ import getMountainsDecor from "./getMountainsDecor";
 import getPlainsDecor from "./getPlainsDecor";
 
 
-export default (groundCover: GroundCover, hexIndex: number) => {
+export default (groundCover: GroundCover, hexIndex: number, neighbors: number[], mountainColor: string, hillColor: string) => {
     const { background, landmark, subtype } = groundCover;
 
     const startingDecor = landmark ? getLandmarkDecor(landmark, hexIndex) : [] as React.JSX.Element[];
@@ -16,13 +16,13 @@ export default (groundCover: GroundCover, hexIndex: number) => {
     if (background === PLAINS) {
         return Array.from({ length: getRandomWeighted([0, 0, 0, 1, 1, 1, 2]) }).reduce(getPlainsDecor(hexIndex), startingDecor);
     } else if (background === FOREST && subtype === LIGHT) {
-        return Array.from({ length: getRandom(5, 8) }).reduce(getForestDecor(hexIndex, [0]), startingDecor);
+        return Array.from({ length: getRandom(8, 10) }).reduce(getForestDecor(hexIndex, neighbors), startingDecor);
     } else if (background === FOREST) {
-        return Array.from({ length: getRandom(15, 20) }).reduce(getForestDecor(hexIndex, [1, 2]), startingDecor);
+        return Array.from({ length: getRandom(25, 35) }).reduce(getForestDecor(hexIndex, neighbors), startingDecor);
     } else if (background === HILLS) {
-        return Array.from({ length: getRandom(8, 10) }).reduce(getHillsDecor(hexIndex), startingDecor);
+        return Array.from({ length: getRandom(8, 10) }).reduce(getHillsDecor(hexIndex, hillColor), startingDecor);
     } else if (background === MOUNTAINS) {
-        return Array.from({ length: getRandom(8, 10) }).reduce(getMountainsDecor(hexIndex), startingDecor);
+        return Array.from({ length: getRandom(8, 10) }).reduce(getMountainsDecor(hexIndex, neighbors, mountainColor), startingDecor);
     }
 
     return []

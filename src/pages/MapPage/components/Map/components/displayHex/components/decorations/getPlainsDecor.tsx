@@ -1,5 +1,5 @@
 import './Decor.css'
-import getRandom, { getRandomWeighted } from "../../../../../../utilities/getRandom";
+import getRandom from "../../../../../../utilities/getRandom";
 import bushes from "./images/bushes";
 import { useTintedImage } from "./utils/tintImage";
 import colorDictionary from './colors/colorDictionary';
@@ -20,11 +20,7 @@ export default (hexIndex: number) => {
     return (bushes: React.JSX.Element[], _: any, index: number) => {
         const mainBush = getBushObject(hexIndex, index);
 
-        const sideBushes = Array.from({ length: getRandomWeighted([0, 0, 1, 1, 2]) }).map((_: any, sideIndex: number) => {
-            return <Bush key={`hex-${hexIndex}-bush-${index}-${sideIndex}`} {...getBushObject(hexIndex, `${index}-${sideIndex}`, mainBush.top, mainBush.left)} />
-        });
-
-        return [...bushes, <Bush key={`hex-${hexIndex}-bush-${index}`} {...mainBush} />, ...sideBushes]
+        return [...bushes, <Bush key={`hex-${hexIndex}-bush-${index}`} {...mainBush} />]
     }
 }
 

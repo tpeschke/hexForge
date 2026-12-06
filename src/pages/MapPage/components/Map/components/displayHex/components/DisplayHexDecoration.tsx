@@ -4,10 +4,13 @@ import getDecorations from "./decorations/getDecorations";
 interface Props {
     hex: HexInfo;
     hexesPerRow: number;
+    neighborIndices: (index: number) => number[];
+    mountainColor: string;
+    hillColor: string
 }
 
 
-export default ({ hex, hexesPerRow }: Props) => {
+export default ({ hex, hexesPerRow, neighborIndices, mountainColor, hillColor }: Props) => {
     const { index, groundCover } = hex;
     const isOddRow = Math.ceil((index + 1) / hexesPerRow) % 2;
 
@@ -19,7 +22,7 @@ export default ({ hex, hexesPerRow }: Props) => {
             className="square decor"
             style={{ left: `${left}px`, top: `${top}px` }}
         >
-            {...getDecorations(groundCover, index)}
+            {...getDecorations(groundCover, index, neighborIndices(index), mountainColor, hillColor)}
         </div>
     );
 }
