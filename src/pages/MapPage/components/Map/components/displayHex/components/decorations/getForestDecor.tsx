@@ -31,7 +31,7 @@ export default (hexIndex: number, sideTreesWeight: number[]) => {
 
 function getTreeObject(hexIndex: number, index: number | string, mainTop?: number, mainLeft?: number): Tree {
     const size = getRandom(20, 30);
-    const top = mainTop ? getRandom(mainTop - 4, mainTop - 10) : getRandom(37 - (size), 115 - (size));
+    const top = mainTop ? getRandom(mainTop - 4, mainTop - 8) : getRandom(37 - (size), 115 - (size));
     const left = mainLeft ? getRandom(mainLeft + 10, mainLeft - 10) : getRandom(37 - (size / 2), 115 - (size / 2));
 
     const color = colorDictionary.plants[getRandom(0, colorDictionary.plants.length - 1)];

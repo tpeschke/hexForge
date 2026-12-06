@@ -29,9 +29,9 @@ export default (hexIndex: number) => {
 }
 
 export function getMountainObject(hexIndex: number, index: number | string, mainTop?: number, mainLeft?: number): Mountain {
-    const size = mainTop ? getRandom(15, 20) : getRandom(25, 45);
-    const top = mainTop ? getRandom(mainTop - 8, mainTop - 12) : getRandom(37 - (size / 2), 115 - (size / 2));
-    const left = mainLeft ? getRandom(mainLeft + 8, mainLeft - 8) : getRandom(37 - (size / 2), 115 - (size / 2));
+    const size = mainTop ? getRandom(20, 35) : getRandom(25, 45);
+    const top = mainTop ? getRandom(mainTop - 3, mainTop - 8) : getRandom(20 - (size / 2), 115 - (size / 2));
+    const left = mainLeft ? getRandom(mainLeft + 3, mainLeft - 3) : getRandom(20 - (size / 2), 115 - (size / 2));
 
     const color = colorDictionary.stone[getRandom(0, colorDictionary.stone.length - 1)];
     const mountain = mountains[getRandom(0, mountains.length - 1)];
