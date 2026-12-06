@@ -12,9 +12,9 @@ export default (groundCover: GroundCover, hexIndex: number) => {
     if (background === "plains") {
         return Array.from({ length: getRandomWeighted([0, 0, 0, 1, 1, 1, 2]) }).reduce(getPlainsDecor(hexIndex), startingDecor);
     } else if (background === "forest" && subtype === 'light') {
-        return Array.from({ length: getRandom(5, 8) }).reduce(getForestDecor(hexIndex), startingDecor);
+        return Array.from({ length: getRandom(5, 8) }).reduce(getForestDecor(hexIndex, [0]), startingDecor);
     } else if (background === "forest") {
-        return Array.from({ length: getRandom(35, 50) }).reduce(getForestDecor(hexIndex), startingDecor);
+        return Array.from({ length: getRandom(15, 20) }).reduce(getForestDecor(hexIndex, [1, 2]), startingDecor);
     }
 
     return []

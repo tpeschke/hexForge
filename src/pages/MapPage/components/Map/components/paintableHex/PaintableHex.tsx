@@ -86,7 +86,7 @@ export default function PaintableHex({
 
       <LandmarkDisplay landmark={groundCover.landmark} terrain={image} subtype={groundCover.subtype} />
       <PathDot paths={groundCover.paths?.rivers} pathType="rivers" />
-      <PathDot paths={groundCover.paths?.roads} pathType="roads" offset={6} />
+      <PathDot paths={groundCover.paths?.roads} pathType="roads" offset={7} />
     </div>
   );
 }
