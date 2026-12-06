@@ -16,7 +16,7 @@ export default ({ hex, hexesPerRow }: Props) => {
     const left = (index % hexesPerRow) * 108 + (!isOddRow ? 13 : -41);
     const top = Math.floor(index / hexesPerRow) * 31 - 35;
 
-    useDepthZIndex([`hex-${index}-tree`, `hex-${index}-landmark`], { root: "#map" });
+    useDepthZIndex([`hex-${index}-tree`, `hex-${index}-mountain`, `hex-${index}-landmark`], { root: "#map" });
 
     return (
         <div

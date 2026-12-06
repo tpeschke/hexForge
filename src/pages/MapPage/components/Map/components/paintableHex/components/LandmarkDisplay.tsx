@@ -69,7 +69,7 @@ export default function LandmarkDisplay({ landmark, terrain, subtype }: Props) {
         ></div>
       </>
     )
-  } else if (terrain && subtype) {
+  } else if (terrain) {
     terrainComponent = (
       <div
         className={"icon terrain-image" + (landmark ? ' left' : '')}

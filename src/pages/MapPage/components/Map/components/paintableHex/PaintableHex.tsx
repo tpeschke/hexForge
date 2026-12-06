@@ -2,8 +2,10 @@ import "../Hex.css";
 import "../Hex-Colors.css";
 import baseHex from './terrainImages/baseHex.png'
 import forestDefault from "./terrainImages/forest.png";
+import mountainsDefault from './terrainImages/mountains.png'
 import {
   FOREST,
+  MOUNTAINS,
   WATER,
   type TerrainWithSubtype,
 } from "../../../../interfaces/HexInterfaces/terrain";
@@ -51,6 +53,11 @@ export default function PaintableHex({
         return {
           image: forestDefault,
           color: colorDictionary.plants[0]
+        };
+      case MOUNTAINS:
+        return {
+          image: mountainsDefault,
+          color: colorDictionary.stone[0]
         };
       default:
         return {

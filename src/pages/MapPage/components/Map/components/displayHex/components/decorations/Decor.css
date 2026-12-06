@@ -12,3 +12,10 @@
     border-radius: 25px;
     left: calc(50% - 12.5px);
 }
+
+.overlap-area.mountain {
+    width: 100%;
+    border-radius: 100%;
+    left: 0;
+    bottom: 10px;
+}

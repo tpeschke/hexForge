@@ -126,7 +126,7 @@ export function buildLakes(
 }
 
 // ---------- seeded noise (same seed = same lake every render) ----------
-function hash(x: number, y: number, seed: number) {
+export function hash(x: number, y: number, seed: number) {
     let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(seed, 1442695041);
     h = Math.imul(h ^ (h >>> 13), 1274126177);
     return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
@@ -142,7 +142,7 @@ function valueNoise(x: number, y: number, seed: number) {
     return top + (bot - top) * v;
 }
 
-function fbm(x: number, y: number, seed: number) {
+export function fbm(x: number, y: number, seed: number) {
     let sum = 0, amp = 0.5, freq = 1;
     for (let i = 0; i < 4; i++) {
         sum += amp * (valueNoise(x * freq, y * freq, seed + i * 101) * 2 - 1);
@@ -167,11 +167,43 @@ function distToSeg(px: number, py: number, { a, b }: Edge) {
 }
 
 export interface LakeShapeOptions {
-    inset?: number;       // minimum gap between the water and the land
-    wobble?: number;      // how irregular the shore is
-    noiseScale?: number;  // bigger = smaller, busier bays
-    channelRadius?: number; // half-width of the guaranteed channel between hexes
-    seed?: number;        // changes the shape; same seed = same lake
+    inset?: number;         // minimum gap between the water and the land
+    wobble?: number;        // how irregular the shore is
+    noiseScale?: number;    // bigger = smaller, busier bays
+    channelRadius?: number; // half-width of the channel between connected hexes
+    channelWobble?: number; // how much that width varies along its length
+    blend?: number;         // how softly the channel merges into the blobs
+    smoothRadius?: number;  // how much sticking-out parts are rounded off (px)
+    smoothChance?: number;  // 0..1: how much of the shoreline gets smoothed
+    seed?: number;          // changes the shape; same seed = same lake
+}
+
+// Smooth maximum: like Math.max, but rounds off the crease where two shapes meet
+function smax(a: number, b: number, k: number) {
+    const h = Math.max(0, Math.min(1, 0.5 + (0.5 * (a - b)) / k));
+    return a * h + b * (1 - h) + k * h * (1 - h);
+}
+
+// One box-blur pass in each direction (edges clamp)
+function boxBlur(src: Float32Array, w: number, h: number, r: number) {
+    const tmp = new Float32Array(src.length);
+    const out = new Float32Array(src.length);
+    const n = 2 * r + 1;
+    for (let j = 0; j < h; j++) {
+        for (let i = 0; i < w; i++) {
+            let s = 0;
+            for (let k = -r; k <= r; k++) s += src[j * w + Math.min(w - 1, Math.max(0, i + k))];
+            tmp[j * w + i] = s / n;
+        }
+    }
+    for (let j = 0; j < h; j++) {
+        for (let i = 0; i < w; i++) {
+            let s = 0;
+            for (let k = -r; k <= r; k++) s += tmp[Math.min(h - 1, Math.max(0, j + k)) * w + i];
+            out[j * w + i] = s / n;
+        }
+    }
+    return out;
 }
 
 /** > 0 means water. Coordinates are relative to the lake's bounding box. */
@@ -179,21 +211,58 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     const inset = opts.inset ?? 9;
     const wobble = opts.wobble ?? 16;
     const scale = opts.noiseScale ?? 1 / 26;
-    const channel = opts.channelRadius ?? 8;
+    const channel = opts.channelRadius ?? 13;
+    const channelWobble = opts.channelWobble ?? 3;
+    const blend = opts.blend ?? 10;
+    const smoothRadius = Math.round(opts.smoothRadius ?? 5);
+    const smoothChance = opts.smoothChance ?? 0.45;
     const seed = (opts.seed ?? 0) * 7919 + lake.id + 1;
+
+    // The un-smoothed field. Outside the hexes it continues as a negative
+    // distance, so blurring near the lake's outer edge behaves sensibly.
+    const raw = (x: number, y: number) => {
+        let d = Infinity;
+        for (const e of lake.shoreEdges) d = Math.min(d, distToSeg(x, y, e));
+        if (!lake.polys.some(p => inPoly(x, y, p))) return -inset - d;
+
+        const fade = Math.min(1, d / inset);   // noise fades out near land
+        const base = d - inset + fbm(x * scale, y * scale, seed) * wobble * fade;
+        if (lake.spines.length === 0) return base;
+
+        let s = Infinity;
+        for (const e of lake.spines) s = Math.min(s, distToSeg(x, y, e));
+        const radius = channel + fbm(x * scale * 1.5, y * scale * 1.5, seed + 4242) * channelWobble;
+        return smax(base, radius - s, blend);
+    };
+
+    // Evaluate once on a 1px grid, blur a copy, then mix the two with a noise
+    // mask so only some stretches of shoreline are smoothed.
+    const gw = Math.ceil(lake.w) + 1, gh = Math.ceil(lake.h) + 1;
+    const grid = new Float32Array(gw * gh);
+    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) grid[j * gw + i] = raw(i, j);
+
+    let blurred = grid;
+    if (smoothRadius > 0 && smoothChance > 0) {
+        blurred = boxBlur(boxBlur(grid, gw, gh, smoothRadius), gw, gh, smoothRadius);
+        const threshold = (0.5 - smoothChance) * 0.6;
+        for (let j = 0; j < gh; j++) {
+            for (let i = 0; i < gw; i++) {
+                const m = Math.max(0, Math.min(1, (fbm(i / 45, j / 45, seed + 999) - threshold) / 0.2));
+                const k = j * gw + i;
+                blurred[k] = grid[k] + (blurred[k] - grid[k]) * m;
+            }
+        }
+    }
 
     return (x: number, y: number) => {
         if (!lake.polys.some(p => inPoly(x, y, p))) return -Infinity;
-
-        let d = Infinity;
-        for (const e of lake.shoreEdges) d = Math.min(d, distToSeg(x, y, e));
-        const fade = Math.min(1, d / inset);   // noise fades out near land
-        const base = d - inset + fbm(x * scale, y * scale, seed) * wobble * fade;
-
-        // Guaranteed channel: the lake can't get narrower than 2 * channelRadius
-        // along the line between connected hex centers.
-        let s = Infinity;
-        for (const e of lake.spines) s = Math.min(s, distToSeg(x, y, e));
-        return Math.max(base, channel - s);
+        // bilinear sample of the smoothed grid
+        const fx = Math.min(gw - 1.001, Math.max(0, x));
+        const fy = Math.min(gh - 1.001, Math.max(0, y));
+        const i = Math.floor(fx), j = Math.floor(fy);
+        const u = fx - i, v = fy - j;
+        const a = blurred[j * gw + i], b = blurred[j * gw + i + 1];
+        const c = blurred[(j + 1) * gw + i], d = blurred[(j + 1) * gw + i + 1];
+        return a * (1 - u) * (1 - v) + b * u * (1 - v) + c * (1 - u) * v + d * u * v;
     };
 }
