@@ -1,9 +1,10 @@
 import "../Hex.css";
 import "../Hex-Colors.css";
 import baseHex from './terrainImages/baseHex.png'
-import forestDefault from "./terrainImages/forest/forest.png";
+import forestDefault from "./terrainImages/forest.png";
 import {
   FOREST,
+  WATER,
   type TerrainWithSubtype,
 } from "../../../../interfaces/HexInterfaces/terrain";
 import LandmarkDisplay from "./components/LandmarkDisplay";
@@ -39,8 +40,13 @@ export default function PaintableHex({
   const left = (index % hexesPerRow) * 108 + (!isOddRow ? 54 : 0);
   const top = Math.floor(index / hexesPerRow) * 31;
 
-  const getDefaultBackground = (terrain: TerrainWithSubtype): {image: string | null, color: string} => {
+  const getDefaultBackground = (terrain: TerrainWithSubtype): { image: string | null, color: string } => {
     switch (terrain.background) {
+      case WATER:
+        return {
+          image: null,
+          color: colorDictionary.water[0]
+        };
       case FOREST:
         return {
           image: forestDefault,

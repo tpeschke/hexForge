@@ -1,4 +1,4 @@
-import { type Terrain, type ForestVariations, type TerrainWithSubtype, PLAINS, FOREST, LIGHT, HEAVY } from "../../../interfaces/HexInterfaces/terrain";
+import { type Terrain, type ForestVariations, type TerrainWithSubtype, PLAINS, FOREST, LIGHT, HEAVY, WATER } from "../../../interfaces/HexInterfaces/terrain";
 
 interface TerrainOption {
   terrain: Terrain;
@@ -18,12 +18,12 @@ export default function TerrainTab({
   toggleTerrain,
 }: Props) {
   const terrainOptions: TerrainOption[][] = [
-    // [
-    //   {
-    //     terrain: WATER,
-    //     label: "Water",
-    //   },
-    // ],
+    [
+      {
+        terrain: WATER,
+        label: "Water",
+      },
+    ],
     [
       {
         terrain: PLAINS,
