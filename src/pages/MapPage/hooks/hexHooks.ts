@@ -8,7 +8,7 @@ import deletePaths from "../utilities/updatePaths/deletePaths";
 import type HexInfo from "../interfaces/HexInfo";
 import type { PathTypes } from "../interfaces/HexInfo";
 import type { LandmarkBackgrounds } from "../interfaces/HexInterfaces/landmark";
-import { type TerrainWithSubtype, FOREST, HEAVY } from "../interfaces/HexInterfaces/terrain";
+import { type TerrainWithSubtype, WATER } from "../interfaces/HexInterfaces/terrain";
 
 type HookReturn = [
   [HexInfo[], HexInfo[], Function, Function],
@@ -43,8 +43,7 @@ export default function hexHooks(
 
   const [terrainToPaint, setTerrainToPaint] =
     useState<TerrainWithSubtype | null>({
-      background: FOREST,
-      subtype: HEAVY,
+      background: WATER,
     });
 
   const [isPaintingPath, setIsPaintingPath] = useState<PathObject | null>(null);

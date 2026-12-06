@@ -25,7 +25,7 @@ export default function MapPage({ rows, hexesPerRow }: Props) {
     [terrainToPaint, setTerrainToPaint],
   ] = hexHooks(rows, hexesPerRow);
 
-  const [displayMap, rerenderDrawnMap, toggleDisplayMap] = mapHooks(
+  const [displayMap, seed, rerenderDrawnMap, toggleDisplayMap] = mapHooks(
     hexes,
     setRenderedHexes,
     setIsPainting
@@ -65,6 +65,7 @@ export default function MapPage({ rows, hexesPerRow }: Props) {
 
       <MapBorder>
         <Map
+          seed={seed}
           displayMap={displayMap}
           hexes={hexes}
           renderedHexes={renderedHexes}

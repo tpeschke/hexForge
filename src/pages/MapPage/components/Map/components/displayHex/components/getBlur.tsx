@@ -38,7 +38,7 @@ function Blur({ hexIndex, index }: { hexIndex: number, index: number }): React.J
 
     return (
         <div
-            key={`hex-${hexIndex}-blur-${index}`}
+            key={`hex-${hexIndex}-blur-${index}-size-${getRandom(0, 1000)}`}
             style={{
                 top: `${top}px`,
                 left: `${left}px`,

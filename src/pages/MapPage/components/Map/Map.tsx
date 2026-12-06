@@ -9,8 +9,10 @@ import { useEffect, useState } from "react";
 import DisplayHexDecoration from "./components/displayHex/DisplayHexDecoration";
 import DisplayHexBlur from "./components/displayHex/DisplayHexBlur";
 import DisplayPath from "./components/displayHex/DisplayPath";
+import DisplayWater from "./components/displayHex/DisplayWater";
 
 interface Props {
+  seed: number;
   hexes: HexInfo[];
   renderedHexes: HexInfo[];
   labels: Label[];
@@ -24,6 +26,7 @@ interface Props {
 }
 
 export default function Map({
+  seed,
   hexes,
   renderedHexes,
   labels,
@@ -91,8 +94,10 @@ export default function Map({
                 key={hex.id}
                 hex={hex}
                 hexesPerRow={hexesPerRow}
+                seed={seed}
               />
             ))}
+            <DisplayWater hexes={renderedHexes} hexesPerRow={hexesPerRow} renderSeed={seed} />
             {renderedHexes.map((hex) => (
               <DisplayHexDecoration
                 key={hex.id}

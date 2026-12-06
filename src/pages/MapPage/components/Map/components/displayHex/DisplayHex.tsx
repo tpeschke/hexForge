@@ -17,6 +17,7 @@ export default function DisplayHex({ hex, hexesPerRow }: Props) {
   return (
     <div
       className="square"
+      data-hex-index={index}
       style={{
         ...style,
         left: `${left}px`,

@@ -51,7 +51,7 @@ export function getBushObject(hexIndex: number, index: number | string, mainTop?
 }
 
 export function Bush({ hexIndex, index, size, top, left, color, bush, isFlipped }: Bush): React.JSX.Element {
-    const [ref, overlaps] = useOverlapsClasses<HTMLDivElement>([`hex-${hexIndex}-landmark`, `hex-path-${hexIndex}`]);
+    const [ref, overlaps] = useOverlapsClasses<HTMLDivElement>([`hex-${hexIndex}-landmark`, `hex-path-${hexIndex}`, 'hex-water']);
 
     const tinted = useTintedImage(`${bush}`, color);
 

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type HexInfo from "../interfaces/HexInfo";
 
-type HookReturn = [boolean, Function, Function];
+type HookReturn = [boolean, number, Function, Function];
 
 export default function mapHooks(
   hexes: HexInfo[],
@@ -9,6 +9,7 @@ export default function mapHooks(
   setIsPainting: Function
 ): HookReturn {
   const [displayMap, setDisplayMap] = useState(false);
+  const [seed, setSeed] = useState(() => Math.floor(Math.random() * 100000));
 
   const toggleDisplayMap = () => {
     if (!displayMap) {
@@ -21,7 +22,8 @@ export default function mapHooks(
 
   const rerenderDrawnMap = () => {
     setRenderedHexes(JSON.parse(JSON.stringify(hexes)));
+    setSeed(Math.floor(Math.random() * 100000))
   };
 
-  return [displayMap, rerenderDrawnMap, toggleDisplayMap];
+  return [displayMap, seed, rerenderDrawnMap, toggleDisplayMap];
 }
