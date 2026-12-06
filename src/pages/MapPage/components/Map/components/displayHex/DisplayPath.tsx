@@ -50,8 +50,7 @@ export default function DisplayPath({ hex, hexesPerRow }: Props) {
                 top: `${top}px`
             }}
         >
-            <RenderPath layers={layers.rivers} hexIndex={`${index}`} />
-            <RenderPath layers={layers.roads} pathType="roads" hexIndex={`${index}`} />
+            <RenderPath layers={layers} hexIndex={`${index}`} />
         </div>
     );
 }

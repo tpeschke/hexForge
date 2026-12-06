@@ -11,6 +11,8 @@ export interface PieceProps {
 export interface StraightProps extends PieceProps {
   /** Degrees clockwise from "up", same convention as the hex edge directions. */
   angle: number;
+  /** Extra length (px) drawn backwards past the start, e.g. to overlap the neighbouring hex. */
+  extendStart?: number;
 }
 
 function Straight({
@@ -21,12 +23,13 @@ function Straight({
   color,
   width,
   className,
+  extendStart = 0,
 }: StraightProps & { size: StraightSize }) {
   return (
     <line
       className={"path-straight" + (className ? ` ${className}` : "")}
       x1={0}
-      y1={0}
+      y1={extendStart}
       x2={0}
       y2={-STRAIGHT_LENGTH[size]}
       transform={`translate(${x} ${y}) rotate(${angle})`}
