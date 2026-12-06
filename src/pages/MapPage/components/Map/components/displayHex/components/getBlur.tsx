@@ -1,4 +1,4 @@
-import { FOREST, MOUNTAINS, type Terrain } from "../../../../../interfaces/HexInterfaces/terrain";
+import { FOREST, HILLS, MOUNTAINS, type Terrain } from "../../../../../interfaces/HexInterfaces/terrain";
 import getRandom, { getRandomWeighted } from "../../../../../utilities/getRandom";
 
 import blur1 from "./blurs/blur1.png";
@@ -10,7 +10,7 @@ import colorDictionary from "./decorations/colors/colorDictionary";
 import { useTintedImage } from "./decorations/utils/tintImage";
 
 export default (hexIndex: number, background: Terrain) => {
-    if (background === FOREST || background === MOUNTAINS) {
+    if (background === FOREST || background === MOUNTAINS || background === HILLS) {
         return Array.from({ length: getRandomWeighted([1, 2, 2, 2, 2, 3]) }).map((_: any, index: number) => <Blur hexIndex={hexIndex} index={index} centralize={true} />);
     }
     return Array.from({ length: getRandomWeighted([0, 1, 1, 1, 2]) }).map((_: any, index: number) => <Blur hexIndex={hexIndex} index={index} />);

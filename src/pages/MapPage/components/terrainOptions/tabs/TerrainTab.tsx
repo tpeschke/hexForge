@@ -1,4 +1,4 @@
-import { type Terrain, type ForestVariations, type TerrainWithSubtype, PLAINS, FOREST, LIGHT, HEAVY, WATER, MOUNTAINS } from "../../../interfaces/HexInterfaces/terrain";
+import { type Terrain, type ForestVariations, type TerrainWithSubtype, PLAINS, FOREST, LIGHT, HEAVY, WATER, MOUNTAINS, HILLS } from "../../../interfaces/HexInterfaces/terrain";
 
 interface TerrainOption {
   terrain: Terrain;
@@ -30,12 +30,6 @@ export default function TerrainTab({
         label: "Plains",
       },
     ],
-    // [
-    //   {
-    //     terrain: HILLS,
-    //     label: "Hills",
-    //   },
-    // ],
     [
       {
         terrain: FOREST,
@@ -46,6 +40,12 @@ export default function TerrainTab({
         terrain: FOREST,
         subtype: HEAVY,
         label: "Heavy Forest",
+      },
+    ],
+    [
+      {
+        terrain: HILLS,
+        label: "Hills",
       },
     ],
     [

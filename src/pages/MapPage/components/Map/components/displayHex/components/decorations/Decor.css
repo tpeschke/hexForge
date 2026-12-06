@@ -14,6 +14,14 @@
     left: 0
 }
 
+.overlap-area.hill {
+    width: 100%;
+    height: 35%;
+    border-radius: 100%;
+    left: 0;
+    bottom: 10px;
+}
+
 .overlap-area.mountain {
     width: 100%;
     height: 35%;

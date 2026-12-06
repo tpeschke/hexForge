@@ -20,7 +20,7 @@ export default (hexIndex: number) => {
     return (mountains: React.JSX.Element[], _: any, index: number) => {
         const mainMountain = getMountainObject(hexIndex, index);
 
-        const sideMountains = Array.from({ length: getRandomWeighted([1, 2, 2, 3]) }).map((_: any, sideIndex: number) => {
+        const sideMountains = Array.from({ length: getRandomWeighted([1, 2, 3, 3, 4]) }).map((_: any, sideIndex: number) => {
             return <Mountain key={`hex-${hexIndex}-mountain-${index}-${sideIndex}`} {...getMountainObject(hexIndex, `${index}-${sideIndex}`, mainMountain.top, mainMountain.left)} />
         });
 
