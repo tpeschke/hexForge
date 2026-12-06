@@ -1,11 +1,12 @@
-import type { GroundCover } from "../../../../../interfaces/HexInfo";
-import { FOREST, HILLS, LIGHT, MOUNTAINS, PLAINS } from "../../../../../interfaces/HexInterfaces/terrain";
-import getRandom, { getRandomWeighted } from "../../../../../utilities/getRandom";
-import getForestDecor from "./decorations/getForestDecor";
-import getHillsDecor from "./decorations/getHillsDecor";
-import getLandmarkDecor from "./decorations/getLandmarkDecor";
-import getMountainsDecor from "./decorations/getMountainsDecor";
-import getPlainsDecor from "./decorations/getPlainsDecor";
+import type { GroundCover } from "../../../../../../interfaces/HexInfo";
+import { PLAINS, FOREST, LIGHT, HILLS, MOUNTAINS } from "../../../../../../interfaces/HexInterfaces/terrain";
+import getRandom, { getRandomWeighted } from "../../../../../../utilities/getRandom";
+import getForestDecor from "./getForestDecor";
+import getHillsDecor from "./getHillsDecor";
+import getLandmarkDecor from "./getLandmarkDecor";
+import getMountainsDecor from "./getMountainsDecor";
+import getPlainsDecor from "./getPlainsDecor";
+
 
 export default (groundCover: GroundCover, hexIndex: number) => {
     const { background, landmark, subtype } = groundCover;
@@ -19,7 +20,7 @@ export default (groundCover: GroundCover, hexIndex: number) => {
     } else if (background === FOREST) {
         return Array.from({ length: getRandom(15, 20) }).reduce(getForestDecor(hexIndex, [1, 2]), startingDecor);
     } else if (background === HILLS) {
-        return Array.from({ length: getRandom(5, 8) }).reduce(getHillsDecor(hexIndex), startingDecor);
+        return Array.from({ length: getRandom(8, 10) }).reduce(getHillsDecor(hexIndex), startingDecor);
     } else if (background === MOUNTAINS) {
         return Array.from({ length: getRandom(8, 10) }).reduce(getMountainsDecor(hexIndex), startingDecor);
     }

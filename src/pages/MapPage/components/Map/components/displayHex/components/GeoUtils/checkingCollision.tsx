@@ -65,8 +65,34 @@ function toLocal(f: Frame, sx: number, sy: number): Point {
 }
 
 function getCorners(el: Element): Point[] {
+  if (!(el instanceof HTMLElement)) {
+    // SVG: getBoundingClientRect is already in screen space
+    const r = el.getBoundingClientRect();
+    return [
+      { x: r.left, y: r.top },
+      { x: r.right, y: r.top },
+      { x: r.right, y: r.bottom },
+      { x: r.left, y: r.bottom },
+    ];
+  }
   const f = getFrame(el);
   return [toScreen(f, 0, 0), toScreen(f, f.w, 0), toScreen(f, f.w, f.h), toScreen(f, 0, f.h)];
+}
+
+function spriteHitsSvgShape(sprite: Element, shape: SVGGeometryElement, shift: Point, step = 2): boolean {
+  const svg = shape.ownerSVGElement;
+  const ctm = shape.getScreenCTM();
+  if (!svg || !ctm) return false;
+  const inv = ctm.inverse();
+  const s = getFrame(sprite);
+  for (let ly = 0; ly <= s.h; ly += Math.min(step, s.h)) {
+    for (let lx = 0; lx <= s.w; lx += Math.min(step, s.w)) {
+      const p = toScreen(s, lx, ly);
+      const pt = new DOMPoint(p.x + shift.x, p.y + shift.y).matrixTransform(inv);
+      if (shape.isPointInFill(pt)) return true;
+    }
+  }
+  return false;
 }
 
 // `shift` tests `a` as if it were moved by that many screen px
@@ -354,6 +380,10 @@ export function useOverlapsClasses<T extends HTMLElement = HTMLDivElement>(
         let loading = false;
         for (const el of targets) {
           if (!elementsOverlap(node, el, shift)) continue;
+          if (el instanceof SVGGeometryElement) {
+            if (spriteHitsSvgShape(node, el, shift)) return true;
+            continue;
+          }
           const mask = maskOf(el); // null: not an image or unreadable, so the box test is all we have
           if (mask === undefined) { loading = true; continue; } // notify() re-runs us
           if (mask === null || spriteOnOpaquePixels(node, el, mask, 2, 32, shift)) return true;
@@ -661,7 +691,7 @@ function warnIfTrapped(target: Element, root: Element) {
       warned.add(n);
       console.warn(
         `useDepthZIndex: this container has "${reason}", so objects inside it can only ` +
-          `be layered against each other, not against the rest of the map.`,
+        `be layered against each other, not against the rest of the map.`,
         n
       );
     }

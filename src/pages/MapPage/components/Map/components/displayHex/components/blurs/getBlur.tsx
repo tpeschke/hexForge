@@ -1,13 +1,14 @@
-import { FOREST, HILLS, MOUNTAINS, type Terrain } from "../../../../../interfaces/HexInterfaces/terrain";
-import getRandom, { getRandomWeighted } from "../../../../../utilities/getRandom";
+import { FOREST, HILLS, MOUNTAINS, type Terrain } from "../../../../../../interfaces/HexInterfaces/terrain";
+import getRandom, { getRandomWeighted } from "../../../../../../utilities/getRandom";
 
-import blur1 from "./blurs/blur1.png";
-import blur2 from "./blurs/blur2.png";
-import blur3 from "./blurs/blur3.png";
-import blur4 from "./blurs/blur4.png";
-import blur5 from "./blurs/blur5.png";
-import colorDictionary from "./decorations/colors/colorDictionary";
-import { useTintedImage } from "./decorations/utils/tintImage";
+import blur1 from "./blur1.png";
+import blur2 from "./blur2.png";
+import blur3 from "./blur3.png";
+import blur4 from "./blur4.png";
+import blur5 from "./blur5.png";
+
+import colorDictionary from "../decorations/colors/colorDictionary";
+import { useTintedImage } from "../decorations/utils/tintImage";
 
 export default (hexIndex: number, background: Terrain) => {
     if (background === FOREST || background === HILLS || background === MOUNTAINS) {

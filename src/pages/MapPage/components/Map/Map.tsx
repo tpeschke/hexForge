@@ -1,15 +1,10 @@
 import "./Map.css";
 import type HexInfo from "../../interfaces/HexInfo";
 import PaintableHex from "./components/paintableHex/PaintableHex";
-import DisplayHex from "./components/displayHex/DisplayHex";
 import type Label from "../../interfaces/LabelInfo";
 import EditableLabel from "./components/EditableLabel";
-import DisplayLabel from "./components/DisplayLabel";
 import { useEffect, useState } from "react";
-import DisplayHexDecoration from "./components/displayHex/DisplayHexDecoration";
-import DisplayHexBlur from "./components/displayHex/DisplayHexBlur";
-import DisplayPath from "./components/displayHex/DisplayPath";
-import DisplayWater from "./components/displayHex/DisplayWater";
+import DisplayHex from "./components/displayHex/DisplayHex";
 
 interface Props {
   seed: number;
@@ -60,55 +55,7 @@ export default function Map({
   });
 
   if (displayMap) {
-    return (
-      <div
-        id="map"
-        className="map"
-        style={{
-          height: `${rows * 33}px`,
-          width: `${hexesPerRow * 110.5}px`,
-          transform: `scale(${zoom})`,
-        }}
-      >
-        <div className="container">
-          <>
-            {labels.map((label) => (
-              <DisplayLabel key={label.id} label={label} />
-            ))}
-            {renderedHexes.map((hex) => (
-              <DisplayHex
-                key={hex.id}
-                hex={hex}
-                hexesPerRow={hexesPerRow}
-              />
-            ))}
-            {renderedHexes.map((hex) => (
-              <DisplayHexBlur
-                key={hex.id}
-                hex={hex}
-                hexesPerRow={hexesPerRow}
-              />
-            ))}
-            {renderedHexes.map((hex) => (
-              <DisplayPath
-                key={hex.id}
-                hex={hex}
-                hexesPerRow={hexesPerRow}
-                seed={seed}
-              />
-            ))}
-            <DisplayWater hexes={renderedHexes} hexesPerRow={hexesPerRow} renderSeed={seed} />
-            {renderedHexes.map((hex) => (
-              <DisplayHexDecoration
-                key={hex.id}
-                hex={hex}
-                hexesPerRow={hexesPerRow}
-              />
-            ))}
-          </>
-        </div>
-      </div>
-    );
+    return <DisplayHex seed={seed} renderedHexes={renderedHexes} labels={labels} rows={rows} hexesPerRow={hexesPerRow} zoom={zoom} />
   }
 
   return (

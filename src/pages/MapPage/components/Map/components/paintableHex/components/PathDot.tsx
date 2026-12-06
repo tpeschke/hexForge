@@ -1,4 +1,4 @@
-import { Fragment, useLayoutEffect } from "react";
+import { Fragment } from "react";
 import { type PathFacingOptions, type PathTypes } from "../../../../../interfaces/HexInfo";
 
 interface Props {
@@ -9,10 +9,6 @@ interface Props {
 }
 
 export default function PathDot({ paths, pathType, hexIndex, offset = 0 }: Props) {
-  useLayoutEffect(() => {
-    window.dispatchEvent(new Event("river-drawn"));
-  });
-
   if (!paths) {
     return <></>;
   }

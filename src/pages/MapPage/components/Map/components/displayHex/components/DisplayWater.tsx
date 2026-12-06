@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type HexInfo from "../../../../interfaces/HexInfo";
-import { buildLakes, hexOrigin, makeLakeField, type CenterOffset, type Lake } from "./components/lakeUtils/lakeGeometry";
-import { paintLake } from "./components/lakeUtils/lakeRender";
-import { invalidateCanvasMask } from "./components/GeoUtils/checkingCollision";
+import type HexInfo from "../../../../../interfaces/HexInfo";
+import { buildLakes, hexOrigin, makeLakeField, type CenterOffset, type Lake } from "./lakeUtils/lakeGeometry";
+import { paintLake } from "./lakeUtils/lakeRender";
+import { invalidateCanvasMask } from "./GeoUtils/checkingCollision";
 
 interface Props {
     hexes: HexInfo[];       // ALL hexes, not only the visible ones

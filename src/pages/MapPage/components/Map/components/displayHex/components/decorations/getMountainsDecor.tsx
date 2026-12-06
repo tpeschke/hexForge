@@ -60,7 +60,7 @@ export function Mountain({ hexIndex, index, size, top, left, color, mountain, is
     const yOffsetIsAcceptable = top + (offset?.y ?? 0) > 12 || top + (offset?.y ?? 0) < 74
     const xOffsetIsAcceptable = top + (offset?.x ?? 0) > 27 || top + (offset?.x ?? 0) < 98
 
-    if (overlaps && (!offset || !yOffsetIsAcceptable || !xOffsetIsAcceptable)) {
+    if (overlaps || offset === null || !yOffsetIsAcceptable || !xOffsetIsAcceptable) {
         return <></>
     }
 
@@ -80,7 +80,7 @@ export function Mountain({ hexIndex, index, size, top, left, color, mountain, is
                     draggable={false}
                     style={{
                         display: "block",
-                        height: `${size}px`,
+                        height: `${size * 3}px`,
                         width: `${size}px`,
                         objectFit: "contain",
                     }}

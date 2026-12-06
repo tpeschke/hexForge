@@ -1,9 +1,9 @@
-import "../Hex.css";
-import type HexInfo from "../../../../interfaces/HexInfo";
-import RenderPath from "./components/path/RenderPath";
-import { buildHexPaths } from "./components/path/utils/pathGeometry";
-import { hexEdgeKeys } from "./components/path/utils/hexEdgeKeys";
-import { useLayoutEffect, useMemo } from "react";
+import "../../Hex.css";
+import type HexInfo from "../../../../../interfaces/HexInfo";
+import RenderPath from "./path/RenderPath";
+import { buildHexPaths } from "./path/utils/pathGeometry";
+import { hexEdgeKeys } from "./path/utils/hexEdgeKeys";
+import { useMemo } from "react";
 
 interface Props {
     hex: HexInfo;
@@ -13,10 +13,6 @@ interface Props {
 }
 
 export default function DisplayPath({ hex, hexesPerRow, seed = 0 }: Props) {
-    useLayoutEffect(() => {
-        window.dispatchEvent(new Event("river-drawn"));
-    });
-
     const { index, groundCover } = hex;
 
     // The seed goes into every edge key too, so neighbouring hexes still agree at shared edges.

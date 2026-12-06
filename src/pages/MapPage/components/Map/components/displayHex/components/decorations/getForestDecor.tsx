@@ -52,15 +52,17 @@ function getTreeObject(hexIndex: number, index: number | string, mainTop?: numbe
 }
 
 function Tree({ hexIndex, index, size, top, left, color, tree, isFlipped }: Tree): React.JSX.Element {
-    const [ref, overlaps, , offset] = useOverlapsClasses<HTMLDivElement>([`hex-${hexIndex}-landmark`, `hex-path-${hexIndex}`, 'hex-water'], {
-        step: size
-    });
+    const [ref, overlaps, , offset] = useOverlapsClasses<HTMLDivElement>(
+        [`hex-${hexIndex}-landmark`, `hex-path-${hexIndex}`, 'hex-water'],
+        { step: 3, maxDistance: size * 2 }
+    );
 
     const tinted = useTintedImage(`${tree}`, color);
 
-    if (overlaps && !offset) {
-        return <></>
-    }
+    const yOffsetIsAcceptable = top + (offset?.y ?? 0) > 12 || top + (offset?.y ?? 0) < 74
+    const xOffsetIsAcceptable = top + (offset?.x ?? 0) > 27 || top + (offset?.x ?? 0) < 98
+
+    if (overlaps || offset === null || !yOffsetIsAcceptable || !xOffsetIsAcceptable) return <></>
 
     return (
         <div
@@ -70,7 +72,6 @@ function Tree({ hexIndex, index, size, top, left, color, tree, isFlipped }: Tree
                 left: `${left + (offset?.x ?? 0)}px`,
                 position: "absolute",
                 transform: isFlipped ? "scaleX(-1)" : "none",
-                zIndex: 1,
             }}>
             {tinted && (
                 <img
