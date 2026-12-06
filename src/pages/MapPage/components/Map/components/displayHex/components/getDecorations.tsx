@@ -19,7 +19,7 @@ export default (groundCover: GroundCover, hexIndex: number) => {
     } else if (background === FOREST) {
         return Array.from({ length: getRandom(15, 20) }).reduce(getForestDecor(hexIndex, [1, 2]), startingDecor);
     } else if (background === HILLS) {
-        return Array.from({ length: getRandom(8, 10) }).reduce(getHillsDecor(hexIndex), startingDecor);
+        return Array.from({ length: getRandom(5, 8) }).reduce(getHillsDecor(hexIndex), startingDecor);
     } else if (background === MOUNTAINS) {
         return Array.from({ length: getRandom(8, 10) }).reduce(getMountainsDecor(hexIndex), startingDecor);
     }

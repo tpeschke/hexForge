@@ -20,7 +20,7 @@ export default (hexIndex: number) => {
     return (hills: React.JSX.Element[], _: any, index: number) => {
         const mainHill = getHillObject(hexIndex, index);
 
-        const sideHills = Array.from({ length: getRandomWeighted([1, 2, 2, 3]) }).map((_: any, sideIndex: number) => {
+        const sideHills = Array.from({ length: getRandomWeighted([0, 0, 1, 2]) }).map((_: any, sideIndex: number) => {
             return <Hill key={`hex-${hexIndex}-hill-${index}-${sideIndex}`} {...getHillObject(hexIndex, `${index}-${sideIndex}`, mainHill.top, mainHill.left)} />
         });
 
