@@ -20,7 +20,7 @@ export default (groundCover: GroundCover, hexIndex: number, neighbors: number[],
     } else if (background === FOREST) {
         return Array.from({ length: getRandom(25, 35) }).reduce(getForestDecor(hexIndex, neighbors), startingDecor);
     } else if (background === HILLS) {
-        return Array.from({ length: getRandom(8, 10) }).reduce(getHillsDecor(hexIndex, hillColor), startingDecor);
+        return Array.from({ length: getRandom(5, 8) }).reduce(getHillsDecor(hexIndex, hillColor), startingDecor);
     } else if (background === MOUNTAINS) {
         return Array.from({ length: getRandom(8, 10) }).reduce(getMountainsDecor(hexIndex, neighbors, mountainColor), startingDecor);
     }

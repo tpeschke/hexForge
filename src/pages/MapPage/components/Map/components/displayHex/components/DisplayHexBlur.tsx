@@ -5,10 +5,12 @@ import { useDepthZIndex } from "./GeoUtils/depthSwap";
 interface Props {
     hex: HexInfo;
     hexesPerRow: number;
+    mountainColor: string;
+    hillColor: string
 }
 
 
-export default ({ hex, hexesPerRow }: Props) => {
+export default ({ hex, hexesPerRow, mountainColor, hillColor }: Props) => {
     const { index, groundCover } = hex;
     const { background } = groundCover;
     const isOddRow = Math.ceil((index + 1) / hexesPerRow) % 2;
@@ -23,7 +25,7 @@ export default ({ hex, hexesPerRow }: Props) => {
             className="square blur"
             style={{ left: `${left}px`, top: `${top}px` }}
         >
-            {...getBlur(index, background)}
+            {...getBlur(index, background, mountainColor, hillColor)}
         </div>
     );
 }

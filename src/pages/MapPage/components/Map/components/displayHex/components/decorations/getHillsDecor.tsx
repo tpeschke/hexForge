@@ -3,6 +3,7 @@ import getRandom from "../../../../../../utilities/getRandom";
 import hills from "./images/hills";
 import { useTintedImage } from "./utils/tintImage";
 import { useOverlapsClasses } from '../GeoUtils/checkingCollision';
+import shadeColor from './colors/shadeColor';
 
 interface Hill {
     hexIndex: number,
@@ -22,10 +23,10 @@ export default (hexIndex: number, color: string) => {
     }
 }
 
-export function getHillObject(hexIndex: number, index: number | string, mainTop?: number, mainLeft?: number): Hill {
-    const size = mainTop ? getRandom(45, 60) : getRandom(25, 45);
-    const top = mainTop ? getRandom(mainTop - 3, mainTop - 8) : getRandom(20 - (size / 2), 115 - (size / 2));
-    const left = mainLeft ? getRandom(mainLeft + 3, mainLeft - 3) : getRandom(20 - (size / 2), 115 - (size / 2));
+export function getHillObject(hexIndex: number, index: number | string): Hill {
+    const size = getRandom(25, 45);
+    const top = getRandom(34 - (size / 2), 52 + (size / 2));
+    const left = getRandom(10 + (size / 2), 38 + (size / 2))
 
     const hill = hills[getRandom(0, hills.length - 1)];
 
@@ -51,7 +52,9 @@ export function Hill({ hexIndex, index, size, top, left, color, hill, isFlipped 
         step: size
     });
 
-    const tinted = useTintedImage(`${hill}`, color);
+    const shade = shadeColor(color, getRandom(-35, -10))
+
+    const tinted = useTintedImage(`${hill}`, shade);
 
     const yOffsetIsAcceptable = top + (offset?.y ?? 0) > 12 || top + (offset?.y ?? 0) < 74
     const xOffsetIsAcceptable = top + (offset?.x ?? 0) > 27 || top + (offset?.x ?? 0) < 98

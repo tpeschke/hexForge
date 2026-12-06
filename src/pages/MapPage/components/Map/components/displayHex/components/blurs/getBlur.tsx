@@ -10,9 +10,9 @@ import blur5 from "./blur5.png";
 import colorDictionary from "../decorations/colors/colorDictionary";
 import { useTintedImage } from "../decorations/utils/tintImage";
 
-export default (hexIndex: number, background: Terrain) => {
+export default (hexIndex: number, background: Terrain, mountainColor: string, hillColor: string) => {
     if (background === FOREST || background === HILLS || background === MOUNTAINS) {
-        return Array.from({ length: getRandomWeighted([1, 2, 2, 2, 2, 3]) }).map((_: any, index: number) => <Blur hexIndex={hexIndex} index={index} background={background} />);
+        return Array.from({ length: getRandomWeighted([1, 2, 2, 2, 2, 3]) }).map((_: any, index: number) => <Blur hexIndex={hexIndex} index={index} background={background} mountainColor={mountainColor} hillColor={hillColor} />);
     }
     return Array.from({ length: getRandomWeighted([0, 1, 1, 1, 2]) }).map((_: any, index: number) => <Blur hexIndex={hexIndex} index={index} />);
 }
@@ -20,26 +20,26 @@ export default (hexIndex: number, background: Terrain) => {
 const blurs: string[] = [blur1, blur2, blur3, blur4, blur5]
 const colors: string[] = ['black', ...colorDictionary.dirt]
 
-function getColors(background?: Terrain) {
+function getColors(background?: Terrain, mountainColor?: string, hillColor?: string) {
     if (background === FOREST) {
-        return colorDictionary.plants[getRandom(0, colorDictionary.plants.length - 1)]
-    } else if (background === HILLS) {
-        return colorDictionary.dirt[getRandom(0, colorDictionary.dirt.length - 1)]
-    } else if (background === MOUNTAINS) {
-        return colorDictionary.stone[getRandom(0, colorDictionary.stone.length - 1)]
+        return colorDictionary.plants[0]
+    } else if (background === HILLS && hillColor) {
+        return hillColor
+    } else if (background === MOUNTAINS && mountainColor) {
+        return mountainColor
     }
 
     return colors[getRandom(0, colors.length - 1)];
 }
 
-function Blur({ hexIndex, index, background }: { hexIndex: number, index: number, background?: Terrain }): React.JSX.Element {
+function Blur({ hexIndex, index, background, mountainColor, hillColor }: { hexIndex: number, index: number, background?: Terrain, mountainColor?: string, hillColor?: string }): React.JSX.Element {
     const size = getRandom(10, 125);
-    const top = background ? '50%' : getRandom(-24, 24 - size) + 'px';
-    const left = background ? '50%' : getRandom(-24, 24 - size) + 'px';
+    const top = background ? '0' : getRandom(-24, 24 - size) + 'px';
+    const left = background ? '0' : getRandom(-24, 24 - size) + 'px';
 
-    const blurImage = blurs[getRandom(0, blurs.length - 1)];
+    const blurImage =  background ? blurs[0] : blurs[getRandom(0, blurs.length - 1)];
 
-    const color = getColors(background)
+    const color = getColors(background, mountainColor, hillColor)
 
     const tinted = useTintedImage(`${blurImage}`, color);
 
@@ -53,10 +53,11 @@ function Blur({ hexIndex, index, background }: { hexIndex: number, index: number
     return (
         <div
             key={`hex-${hexIndex}-blur-${index}-size-${getRandom(0, 1000)}`}
+            className={`hex-${hexIndex}-blur-${index}`}
             style={{
                 top: `${top}`,
                 left: `${left}`,
-                position: "relative",
+                position: "absolute",
                 filter: `blur(${blur}rem)`,
                 zIndex: 1,
             }}

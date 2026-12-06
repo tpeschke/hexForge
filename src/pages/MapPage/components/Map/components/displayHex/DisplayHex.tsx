@@ -59,6 +59,8 @@ export default ({
                         key={hex.id}
                         hex={hex}
                         hexesPerRow={hexesPerRow}
+                        mountainColor={mountainColor}
+                        hillColor={hillColor}
                     />
                 ))}
                 {renderedHexes.map((hex) => (
