@@ -10,6 +10,7 @@ import DisplayHexDecoration from "./components/DisplayHexDecoration";
 import DisplayPath from "./components/DisplayPath";
 import DisplayWater from "./components/DisplayWater";
 import { makeHexNeighbors } from "../utils/makeHexNeighbors";
+import type { ColorObject } from "./components/interfaces/color";
 
 interface Props {
     seed: number;
@@ -30,8 +31,20 @@ export default ({
 }: Props) => {
     const neighborIndices = useMemo(() => makeHexNeighbors(rows, hexesPerRow), [rows, hexesPerRow]);
 
-    const mountainColor = colorDictionary.stone[getRandom(0, colorDictionary.stone.length - 1)]
-    const hillColor = colorDictionary.dirt[getRandom(0, colorDictionary.dirt.length - 1)]
+    const colorPalette: ColorObject = {
+        swampWaterColor: colorDictionary.swampWater[getRandom(0, colorDictionary.swampWater.length - 1)],
+        hillColor: colorDictionary.dirt[getRandom(0, colorDictionary.dirt.length - 1)],
+        mountainColor: colorDictionary.stone[getRandom(0, colorDictionary.stone.length - 1)]
+    }
+
+    function getTwoColors(colors: string[]): [string, string] {
+        const first = Math.floor(Math.random() * colors.length);
+        let second = Math.floor(Math.random() * (colors.length - 1));
+        if (second >= first) second++;
+        return [colors[first], colors[second]];
+    }
+
+    const swampArrays = getTwoColors(colorDictionary.swampWater)
 
     return (
         <div
@@ -59,8 +72,7 @@ export default ({
                         key={hex.id}
                         hex={hex}
                         hexesPerRow={hexesPerRow}
-                        mountainColor={mountainColor}
-                        hillColor={hillColor}
+                        colorPalette={colorPalette}
                     />
                 ))}
                 {renderedHexes.map((hex) => (
@@ -71,15 +83,16 @@ export default ({
                         seed={seed}
                     />
                 ))}
-                <DisplayWater hexes={renderedHexes} hexesPerRow={hexesPerRow} renderSeed={seed} />
+
+                <DisplayWater hexes={renderedHexes} hexesPerRow={hexesPerRow} renderSeed={seed} swampColors={swampArrays} />
+
                 {renderedHexes.map((hex) => (
                     <DisplayHexDecoration
                         key={hex.id}
                         hex={hex}
                         neighborIndices={neighborIndices}
                         hexesPerRow={hexesPerRow}
-                        mountainColor={mountainColor}
-                        hillColor={hillColor}
+                        colorPalette={colorPalette}
                     />
                 ))}
             </div>

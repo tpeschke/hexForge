@@ -1,9 +1,9 @@
-import './Decor.css'
-import getRandom from "../../../../../../utilities/getRandom";
-import { useTintedImage } from "./utils/tintImage";
-import { cities, ruins, type LandmarkImage } from './images/landmarks';
-import colorDictionary from './colors/colorDictionary';
-import type { LandmarkBackgrounds } from '../../../../../../interfaces/HexInterfaces/landmark';
+import '../Decor.css'
+import getRandom from "../../../../../../../utilities/getRandom";
+import { useTintedImage } from "../utils/tintImage";
+import { cities, ruins, type LandmarkImage } from '../images/landmarks';
+import colorDictionary from '../colors/colorDictionary';
+import type { LandmarkBackgrounds } from '../../../../../../../interfaces/HexInterfaces/landmark';
 
 interface Landmark {
     hexIndex: number,

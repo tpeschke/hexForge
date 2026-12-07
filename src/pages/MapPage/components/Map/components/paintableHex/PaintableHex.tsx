@@ -1,6 +1,7 @@
 import "../Hex.css";
 import "../Hex-Colors.css";
 import baseHex from './terrainImages/baseHex.png'
+import swampDefault from './terrainImages/swamp.png'
 import forestDefault from "./terrainImages/forest.png";
 import hillsDefault from './terrainImages/hills.png'
 import mountainsDefault from './terrainImages/mountains.png'
@@ -8,6 +9,7 @@ import {
   FOREST,
   HILLS,
   MOUNTAINS,
+  SWAMP,
   WATER,
   type TerrainWithSubtype,
 } from "../../../../interfaces/HexInterfaces/terrain";
@@ -50,6 +52,11 @@ export default function PaintableHex({
         return {
           image: null,
           color: colorDictionary.water[0]
+        };
+      case SWAMP:
+        return {
+          image: swampDefault,
+          color: colorDictionary.swampWater[0]
         };
       case FOREST:
         return {

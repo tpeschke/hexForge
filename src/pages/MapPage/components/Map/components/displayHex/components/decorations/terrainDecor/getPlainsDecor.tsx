@@ -1,9 +1,9 @@
-import './Decor.css'
-import getRandom from "../../../../../../utilities/getRandom";
-import bushes from "./images/bushes";
-import { useTintedImage } from "./utils/tintImage";
-import colorDictionary from './colors/colorDictionary';
-import { useOverlapsClasses } from '../GeoUtils/checkingCollision';
+import '../Decor.css'
+import getRandom from "../../../../../../../utilities/getRandom";
+import bushes from "../images/bushes";
+import { useTintedImage } from "../utils/tintImage";
+import colorDictionary from '../colors/colorDictionary';
+import { useOverlapsClasses } from '../../GeoUtils/checkingCollision';
 
 interface Bush {
     hexIndex: number,

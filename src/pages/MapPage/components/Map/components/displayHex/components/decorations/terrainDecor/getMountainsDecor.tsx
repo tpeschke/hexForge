@@ -1,9 +1,9 @@
-import './Decor.css'
-import getRandom from "../../../../../../utilities/getRandom";
-import mountains from "./images/mountains";
-import { useTintedImage } from "./utils/tintImage";
-import { useOverlapsClasses } from '../GeoUtils/checkingCollision';
-import shadeColor from './colors/shadeColor';
+import '../Decor.css'
+import getRandom from "../../../../../../../utilities/getRandom";
+import mountains from "../images/mountains";
+import { useTintedImage } from "../utils/tintImage";
+import { useOverlapsClasses } from '../../GeoUtils/checkingCollision';
+import shadeColor from '../colors/shadeColor';
 import { useMemo } from 'react';
 
 interface Mountain {
@@ -53,7 +53,7 @@ interface Props extends Mountain {
 export function Mountain({ hexIndex, index, neighbors, size, top, left, color, mountain, isFlipped }: Props): React.JSX.Element {
     const classes = useMemo(() => {
         const hexes = [hexIndex, ...neighbors];
-        return [...hexes.flatMap(h => [`hex-${h}-landmark`, `hex-path-${h}`]), "hex-water"];
+        return [...hexes.flatMap(h => [`hex-${h}-pool`, `hex-${h}-landmark`, `hex-path-${h}`]), "hex-water"];
     }, [hexIndex, neighbors]);
 
     const [ref, overlaps, , offset] = useOverlapsClasses<HTMLDivElement>(classes, {

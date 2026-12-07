@@ -1,0 +1,32 @@
+import pool1 from './pools/pool1.png'
+import pool2 from './pools/pool2.png'
+import pool3 from './pools/pool3.png'
+import pool4 from './pools/pool4.png'
+import pool5 from './pools/pool5.png'
+import pool6 from './pools/pool6.png'
+import pool7 from './pools/pool7.png'
+import pool8 from './pools/pool8.png'
+import pool9 from './pools/pool9.png'
+import pool10 from './pools/pool10.png'
+import pool11 from './pools/pool11.png'
+import pool12 from './pools/pool12.png'
+import pool13 from './pools/pool13.png'
+
+import swampGrass1 from './grasses/swampGrass1.png'
+import swampGrass2 from './grasses/swampGrass2.png'
+import swampGrass3 from './grasses/swampGrass3.png'
+import swampGrass4 from './grasses/swampGrass4.png'
+import swampGrass5 from './grasses/swampGrass5.png'
+import swampGrass6 from './grasses/swampGrass6.png'
+import swampGrass7 from './grasses/swampGrass7.png'
+import swampGrass8 from './grasses/swampGrass8.png'
+import swampGrass9 from './grasses/swampGrass9.png'
+import swampGrass10 from './grasses/swampGrass10.png'
+import swampGrass11 from './grasses/swampGrass11.png'
+import swampGrass12 from './grasses/swampGrass12.png'
+import swampGrass13 from './grasses/swampGrass13.png'
+import swampGrass14 from './grasses/swampGrass14.png'
+
+export const swampPools = [pool1, pool2, pool3, pool4, pool5, pool6, pool7, pool8, pool9, pool10, pool11, pool12, pool13]
+
+export const swampGrasses = [swampGrass1, swampGrass2, swampGrass3, swampGrass4, swampGrass5, swampGrass6, swampGrass7, swampGrass8, swampGrass9, swampGrass10, swampGrass11, swampGrass12, swampGrass13, swampGrass14]

@@ -1,18 +1,23 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type HexInfo from "../../../../../interfaces/HexInfo";
-import { buildLakes, hexOrigin, makeLakeField, type CenterOffset, type Lake } from "./lakeUtils/lakeGeometry";
+import { type CenterOffset, hexOrigin, buildLakes, type Lake, makeLakeField, makeSwampMask } from "./lakeUtils/lakeGeometry";
 import { paintLake } from "./lakeUtils/lakeRender";
-import { invalidateCanvasMask } from "./GeoUtils/checkingCollision";
 
 interface Props {
     hexes: HexInfo[];       // ALL hexes, not only the visible ones
     hexesPerRow: number;
     renderSeed?: number;
+    swampColors: [string, string];
 }
 
 const RES = 2;                // canvas pixels per map pixel
 const NUDGE_X = 0;
 const NUDGE_Y = 0;
+
+const isLakeHex = (h: HexInfo) => {
+    const bg = h.groundCover.background as string;
+    return bg === "water" || bg === "swamp";
+};
 
 function useCenterOffset(sampleIndex: number | undefined, hexesPerRow: number) {
     const [offset, setOffset] = useState<CenterOffset | null>(null);
@@ -36,11 +41,13 @@ function useCenterOffset(sampleIndex: number | undefined, hexesPerRow: number) {
     return offset;
 }
 
-export default ({ hexes, hexesPerRow, renderSeed = 0 }: Props) => {
-    const waterHexes = useMemo(
-        () => hexes.filter(h => h.groundCover.background === "water"),
-        [hexes]
-    );
+export default ({
+    hexes,
+    hexesPerRow,
+    renderSeed = 0,
+    swampColors
+}: Props) => {
+    const waterHexes = useMemo(() => hexes.filter(isLakeHex), [hexes]);
     const offset = useCenterOffset(waterHexes[0]?.index, hexesPerRow);
 
     const lakes = useMemo(
@@ -51,14 +58,28 @@ export default ({ hexes, hexesPerRow, renderSeed = 0 }: Props) => {
     return (
         <>
             {lakes.map(lake => (
-                <LakeCanvas key={lake.id} lake={lake} renderSeed={renderSeed} />
+                <LakeCanvas
+                    key={lake.id}
+                    lake={lake}
+                    renderSeed={renderSeed}
+                    swampColors={swampColors}
+                />
             ))}
         </>
     );
 };
 
-function LakeCanvas({ lake, renderSeed }: { lake: Lake; renderSeed: number }) {
+function LakeCanvas({
+    lake,
+    renderSeed,
+    swampColors,
+}: {
+    lake: Lake;
+    renderSeed: number;
+    swampColors: [string, string];
+}) {
     const ref = useRef<HTMLCanvasElement>(null);
+    const colorKey = swampColors.join("|");
 
     useEffect(() => {
         const canvas = ref.current;
@@ -67,14 +88,14 @@ function LakeCanvas({ lake, renderSeed }: { lake: Lake; renderSeed: number }) {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
         const field = makeLakeField(lake, { seed: renderSeed });
+        const mask = makeSwampMask(lake);
         const seed = renderSeed * 7919 + lake.id + 1;
-        paintLake(ctx, lake, field, seed, RES);
-        invalidateCanvasMask(canvas);
-    }, [lake, renderSeed]);
+        paintLake(ctx, lake, field, mask, seed, RES, swampColors);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [lake, renderSeed, colorKey]);
 
     return (
         <canvas
-            className="hex-water"
             ref={ref}
             width={lake.w * RES}
             height={lake.h * RES}
@@ -85,7 +106,6 @@ function LakeCanvas({ lake, renderSeed }: { lake: Lake; renderSeed: number }) {
                 width: lake.w,
                 height: lake.h,
                 pointerEvents: "none",
-                zIndex: 2
             }}
         />
     );

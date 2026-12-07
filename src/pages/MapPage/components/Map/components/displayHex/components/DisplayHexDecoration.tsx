@@ -1,16 +1,16 @@
 import type HexInfo from "../../../../../interfaces/HexInfo";
 import getDecorations from "./decorations/getDecorations";
+import type { ColorObject } from "./interfaces/color";
 
 interface Props {
     hex: HexInfo;
     hexesPerRow: number;
     neighborIndices: (index: number) => number[];
-    mountainColor: string;
-    hillColor: string
+    colorPalette: ColorObject;
 }
 
 
-export default ({ hex, hexesPerRow, neighborIndices, mountainColor, hillColor }: Props) => {
+export default ({ hex, hexesPerRow, neighborIndices, colorPalette }: Props) => {
     const { index, groundCover } = hex;
     const isOddRow = Math.ceil((index + 1) / hexesPerRow) % 2;
 
@@ -22,7 +22,7 @@ export default ({ hex, hexesPerRow, neighborIndices, mountainColor, hillColor }:
             className="square decor"
             style={{ left: `${left}px`, top: `${top}px` }}
         >
-            {...getDecorations(groundCover, index, neighborIndices(index), mountainColor, hillColor)}
+            {...getDecorations(groundCover, index, neighborIndices(index), colorPalette)}
         </div>
     );
 }

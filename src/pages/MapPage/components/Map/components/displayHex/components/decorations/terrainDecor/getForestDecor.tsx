@@ -1,9 +1,9 @@
-import './Decor.css'
-import getRandom from "../../../../../../utilities/getRandom";
-import { useOverlapsClasses } from "../GeoUtils/checkingCollision";
-import trees from "./images/trees";
-import { useTintedImage } from "./utils/tintImage";
-import colorDictionary from './colors/colorDictionary';
+import '../Decor.css'
+import getRandom from "../../../../../../../utilities/getRandom";
+import { useOverlapsClasses } from "../../GeoUtils/checkingCollision";
+import trees from "../images/trees";
+import { useTintedImage } from "../utils/tintImage";
+import colorDictionary from '../colors/colorDictionary';
 import { useMemo } from 'react';
 
 interface Tree {

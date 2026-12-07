@@ -22,12 +22,29 @@ export const LAKE_STYLE = {
     outlineWidth: 1.1,
 
     // Wave strokes: shore only
-    shoreStrokes: 1 / 220, // density per px² of lake box (lower = fewer)
-    strokeAlpha: 0.4,      // opacity of each stroke
-    strokeWidth: 1.2,      // max thickness at the middle of a stroke
-    strokeMinDist: 3,      // closest a stroke may get to the shore (px)
-    strokeMaxDist: 8,      // farthest a stroke may get from the shore (px)
+    shoreStrokes: 1 / 220,
+    strokeAlpha: 0.4,
+    strokeWidth: 1.2,
+    strokeMinDist: 3,
+    strokeMaxDist: 8,
+
+    // Swamp
+    swampFadeIn: -8,       // field value where the swamp starts to appear
+    swampFadeFull: 10,     // field value where it is fully opaque (bigger gap = longer fade)
+    swampFadeNoise: 6,     // how ragged the fade is
+    swampOpacity: 0.92,    // max opacity of swamp water
+    blotchScale: 1 / 16,   // lower = bigger color blotches
+    blotchDetail: 0.12,    // 0 = smooth blotches, higher = more speckled
+    blotchSoftness: 0.5,   // bigger = longer, softer color transitions
+    blotchContrast: 0.8,   // 1 = full range of both colors, lower = colors pulled toward each other
 };
+
+function hexToRgb(hex: string): RGB {
+    let h = hex.replace("#", "");
+    if (h.length === 3) h = h.split("").map(c => c + c).join("");
+    const n = parseInt(h, 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const smooth = (a: number, b: number, v: number) => {
@@ -56,10 +73,14 @@ export function paintLake(
     ctx: CanvasRenderingContext2D,
     lake: Lake,
     field: (x: number, y: number) => number,
+    swampMask: (x: number, y: number) => number,
     seed: number,
-    RES: number
+    RES: number,
+    swampColors: [string, string]
 ) {
     const S = LAKE_STYLE;
+    const swampA = hexToRgb(swampColors[0]);
+    const swampB = hexToRgb(swampColors[1]);
     const W = lake.w * RES, H = lake.h * RES;
     const img = ctx.createImageData(W, H);
 
@@ -69,6 +90,9 @@ export function paintLake(
             const x = (i + 0.5) / RES, y = (j + 0.5) / RES;
             const f = field(x, y);
             if (f === -Infinity) continue;
+
+            const s = swampMask(x, y);   // 0 = water, 1 = swamp
+            const w = 1 - s;             // how much "water look" applies here
 
             let r = 0, g = 0, b = 0, A = 0;
             const over = (c: RGB, a: number) => {
@@ -80,36 +104,76 @@ export function paintLake(
                 A = outA;
             };
 
-            // Beach stretches: low-frequency noise decides where beach exists and how wide
-            const beachNoise = fbm(x * S.beachScale, y * S.beachScale, seed + 777);
-            const stretch = smooth(S.beachCoverage, S.beachCoverage + 0.25, beachNoise);
-
-            // Water, shallow -> deep. Depth wanders so deep water isn't always central
-            if (f > 0) {
+            // ----- body: water and swamp layers, cross-faded by `s` -----
+            // Water layer
+            let waterAlpha = 0;
+            let waterCol: RGB = S.shallow;
+            if (f > 0 && w > 0) {
                 const depth = f + fbm(x / 30, y / 30, seed + 333) * S.deepNoise;
                 const t = smooth(S.deepStart, S.deepStart + S.deepRange, depth);
-                over(mix(S.shallow, S.deep, t), clamp01(f * RES + 0.5));
-
-                // Foam along the shore, broken up by noise and weaker over beaches
-                const edge = clamp01(1 - (f - S.outlineWidth) / S.foamWidth);
-                const breakup = smooth(-0.15, 0.3, fbm(x / 8, y / 8, seed + 55));
-                over(S.foam, edge * breakup * (1 - 0.6 * stretch) * 0.75);
+                waterCol = mix(S.shallow, S.deep, t);
+                waterAlpha = clamp01(f * RES + 0.5);
             }
 
-            // Beach: a sand band just outside the water edge
-            const bw = S.beachWidth * stretch;
-            if (f <= 0 && f > -bw) {
-                const grain = fbm(x / 2.5, y / 2.5, seed + 91) * 0.08;
-                const wet = smooth(-3, 0, f);
-                const sand = mix(S.sand, S.wetSand, wet);
-                over(
-                    [sand[0] * (1 + grain), sand[1] * (1 + grain), sand[2] * (1 + grain)],
-                    clamp01((f + bw) * RES * 0.5) * clamp01(-f * RES + 0.5 + 0.5)
-                );
+            // Swamp layer: no hard edge, it fades out with raggedness
+            let swampAlpha = 0;
+            let swampCol: RGB = swampA;
+            if (s > 0) {
+                const n = fbm(x / 10, y / 10, seed + 601);
+                swampAlpha =
+                    smooth(
+                        S.swampFadeIn + n * S.swampFadeNoise,
+                        S.swampFadeFull + n * S.swampFadeNoise,
+                        f
+                    ) * S.swampOpacity;
+
+                const blotch =
+                    fbm(x * S.blotchScale, y * S.blotchScale, seed + 501) +
+                    fbm(x / 6, y / 6, seed + 502) * S.blotchDetail;
+                const bt = smooth(-S.blotchSoftness, S.blotchSoftness, blotch);
+                swampCol = mix(swampA, swampB, 0.5 + (bt - 0.5) * S.blotchContrast);
             }
 
-            // Ink outline centered on the water edge
-            over(S.ink, clamp01(1 - Math.abs(f) / S.outlineWidth) * 0.9);
+            const wPart = waterAlpha * w;
+            const sPart = swampAlpha * s;
+            const bodyA = wPart + sPart;
+            if (bodyA > 0) {
+                const col: RGB = [
+                    (waterCol[0] * wPart + swampCol[0] * sPart) / bodyA,
+                    (waterCol[1] * wPart + swampCol[1] * sPart) / bodyA,
+                    (waterCol[2] * wPart + swampCol[2] * sPart) / bodyA,
+                ];
+                over(col, clamp01(bodyA));
+            }
+
+            // ----- water-only details, faded out as swamp takes over -----
+            if (w > 0) {
+                // Beach stretches
+                const beachNoise = fbm(x * S.beachScale, y * S.beachScale, seed + 777);
+                const stretch = smooth(S.beachCoverage, S.beachCoverage + 0.25, beachNoise);
+
+                // Foam along the shore, weaker over beaches
+                if (f > 0) {
+                    const edge = clamp01(1 - (f - S.outlineWidth) / S.foamWidth);
+                    const breakup = smooth(-0.15, 0.3, fbm(x / 8, y / 8, seed + 55));
+                    over(S.foam, edge * breakup * (1 - 0.6 * stretch) * 0.75 * w);
+                }
+
+                // Beach: a sand band just outside the water edge
+                const bw = S.beachWidth * stretch;
+                if (f <= 0 && f > -bw) {
+                    const grain = fbm(x / 2.5, y / 2.5, seed + 91) * 0.08;
+                    const wet = smooth(-3, 0, f);
+                    const sand = mix(S.sand, S.wetSand, wet);
+                    over(
+                        [sand[0] * (1 + grain), sand[1] * (1 + grain), sand[2] * (1 + grain)],
+                        clamp01((f + bw) * RES * 0.5) * clamp01(-f * RES + 0.5 + 0.5) * w
+                    );
+                }
+
+                // Ink outline centered on the water edge
+                over(S.ink, clamp01(1 - Math.abs(f) / S.outlineWidth) * 0.9 * w);
+            }
 
             const k = (j * W + i) * 4;
             img.data[k] = r;
@@ -120,7 +184,7 @@ export function paintLake(
     }
     ctx.putImageData(img, 0, 0);
 
-    // ---------- wave strokes (shore only) ----------
+    // ---------- wave strokes (shore only, never in swamp) ----------
     const rng = mulberry32(seed * 31 + 5);
     ctx.save();
     ctx.scale(RES, RES);
@@ -146,13 +210,12 @@ export function paintLake(
             x += Math.cos(base + ang) * 2;
             y += Math.sin(base + ang) * 2;
             const f = field(x, y);
-            // stop as soon as the stroke leaves the shore band
             if (!(f > S.strokeMinDist && f < S.strokeMaxDist)) break;
+            if (swampMask(x, y) > 0.3) break;
             pts.push([x, y]);
         }
         if (pts.length < 4) return;
 
-        // One filled, tapered shape per stroke: no overlapping segments, so no beading
         const left: [number, number][] = [];
         const right: [number, number][] = [];
         for (let i = 0; i < pts.length; i++) {
@@ -178,7 +241,9 @@ export function paintLake(
     for (let n = 0; n < area * S.shoreStrokes; n++) {
         const x = rng() * lake.w, y = rng() * lake.h;
         const f = field(x, y);
-        if (f > S.strokeMinDist && f < S.strokeMaxDist) stroke(x, y, 5 + Math.floor(rng() * 7));
+        if (f > S.strokeMinDist && f < S.strokeMaxDist && swampMask(x, y) < 0.3) {
+            stroke(x, y, 5 + Math.floor(rng() * 7));
+        }
     }
     ctx.restore();
 }

@@ -1,9 +1,9 @@
-import './Decor.css'
-import getRandom from "../../../../../../utilities/getRandom";
-import hills from "./images/hills";
-import { useTintedImage } from "./utils/tintImage";
-import { useOverlapsClasses } from '../GeoUtils/checkingCollision';
-import shadeColor from './colors/shadeColor';
+import '../Decor.css'
+import getRandom from "../../../../../../../utilities/getRandom";
+import hills from "../images/hills";
+import { useTintedImage } from "../utils/tintImage";
+import { useOverlapsClasses } from '../../GeoUtils/checkingCollision';
+import shadeColor from '../colors/shadeColor';
 
 interface Hill {
     hexIndex: number,

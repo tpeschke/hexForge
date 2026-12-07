@@ -17,7 +17,8 @@ export interface Lake {
     hexIds: number[];
     x: number; y: number;  // bounding box in map pixels
     w: number; h: number;
-    polys: Pt[][];         // hex outlines, relative to the bounding box
+    polys: Pt[][];         // hex outlines (water and swamp), relative to the bounding box
+    swampPolys: Pt[][];    // only the swamp hexes' outlines
     shoreEdges: Edge[];    // edges that touch land, relative to the bounding box
     spines: Edge[];        // center-to-center lines between connected hexes
 }
@@ -44,11 +45,16 @@ function corners([cx, cy]: Pt): Pt[] {
 
 const edgeKey = (a: Pt, b: Pt) => `${Math.round(a[0] + b[0])},${Math.round(a[1] + b[1])}`;
 
+/** `waterHexes` holds every water AND swamp hex. Swamp is detected from the hex's background. */
 export function buildLakes(
     waterHexes: HexInfo[],
     hexesPerRow: number,
     offset: CenterOffset
 ): Lake[] {
+    const swampIds = new Set(
+        waterHexes.filter(h => h.groundCover.background === ("swamp" as any)).map(h => h.index)
+    );
+
     // 1. Union-find: hexes that share an edge belong to the same lake
     const parent = new Map<number, number>();
     const find = (i: number): number => {
@@ -119,6 +125,7 @@ export function buildLakes(
             hexIds: ids,
             x, y, w, h,
             polys: ids.map(i => polys.get(i)!.map(rel)),
+            swampPolys: ids.filter(i => swampIds.has(i)).map(i => polys.get(i)!.map(rel)),
             shoreEdges: [...edgeCount.values()].filter(v => v.n === 1).map(v => v.e),
             spines,
         };
@@ -206,6 +213,17 @@ function boxBlur(src: Float32Array, w: number, h: number, r: number) {
     return out;
 }
 
+// Bilinear sample of a w*h grid
+function sampleGrid(grid: Float32Array, gw: number, gh: number, x: number, y: number) {
+    const fx = Math.min(gw - 1.001, Math.max(0, x));
+    const fy = Math.min(gh - 1.001, Math.max(0, y));
+    const i = Math.floor(fx), j = Math.floor(fy);
+    const u = fx - i, v = fy - j;
+    const a = grid[j * gw + i], b = grid[j * gw + i + 1];
+    const c = grid[(j + 1) * gw + i], d = grid[(j + 1) * gw + i + 1];
+    return a * (1 - u) * (1 - v) + b * u * (1 - v) + c * (1 - u) * v + d * u * v;
+}
+
 /** > 0 means water. Coordinates are relative to the lake's bounding box. */
 export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     const inset = opts.inset ?? 9;
@@ -256,13 +274,34 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
 
     return (x: number, y: number) => {
         if (!lake.polys.some(p => inPoly(x, y, p))) return -Infinity;
-        // bilinear sample of the smoothed grid
-        const fx = Math.min(gw - 1.001, Math.max(0, x));
-        const fy = Math.min(gh - 1.001, Math.max(0, y));
-        const i = Math.floor(fx), j = Math.floor(fy);
-        const u = fx - i, v = fy - j;
-        const a = blurred[j * gw + i], b = blurred[j * gw + i + 1];
-        const c = blurred[(j + 1) * gw + i], d = blurred[(j + 1) * gw + i + 1];
-        return a * (1 - u) * (1 - v) + b * u * (1 - v) + c * (1 - u) * v + d * u * v;
+        return sampleGrid(blurred, gw, gh, x, y);
     };
+}
+
+/**
+ * 0 = pure water, 1 = pure swamp, smooth in between.
+ * Built by blurring a swamp/water map, normalized so hexes outside the lake
+ * don't pull the value around. `radius` sets how wide the transition is.
+ */
+export function makeSwampMask(lake: Lake, radius = 12) {
+    if (lake.swampPolys.length === 0) return (_x: number, _y: number) => 0;
+    if (lake.swampPolys.length === lake.polys.length) return (_x: number, _y: number) => 1;
+
+    const gw = Math.ceil(lake.w) + 1, gh = Math.ceil(lake.h) + 1;
+    const ind = new Float32Array(gw * gh);
+    const wgt = new Float32Array(gw * gh);
+    for (let j = 0; j < gh; j++) {
+        for (let i = 0; i < gw; i++) {
+            const k = j * gw + i;
+            if (lake.swampPolys.some(p => inPoly(i, j, p))) { ind[k] = 1; wgt[k] = 1; }
+            else if (lake.polys.some(p => inPoly(i, j, p))) { wgt[k] = 1; }
+        }
+    }
+    const r = Math.max(1, Math.round(radius));
+    const num = boxBlur(boxBlur(ind, gw, gh, r), gw, gh, r);
+    const den = boxBlur(boxBlur(wgt, gw, gh, r), gw, gh, r);
+    const ratio = new Float32Array(gw * gh);
+    for (let k = 0; k < ratio.length; k++) ratio[k] = den[k] > 1e-4 ? num[k] / den[k] : 0;
+
+    return (x: number, y: number) => Math.max(0, Math.min(1, sampleGrid(ratio, gw, gh, x, y)));
 }
