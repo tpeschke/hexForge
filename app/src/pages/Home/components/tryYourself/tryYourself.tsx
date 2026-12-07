@@ -1,3 +1,4 @@
+import MapPage from "../../../MapPage/MapPage";
 import "./tryYourself.css";
 
 export default function TryYourself() {
@@ -16,8 +17,7 @@ export default function TryYourself() {
     <div className="try-yourself">
       <button onClick={scrollToEditor}>Try For Yourself</button>
       <div id="example-editor" className="example-editor">
-        <h2>Example Editor</h2>
-        <p>I'll do this when I merge the two repos</p>
+        <MapPage />
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import './MapPage.css'
 import MapBorder from "./components/Map/MapBorder";
 import Map from "./components/Map/Map";
 import TerrainOptions from "./components/terrainOptions/TerrainOptions";
@@ -7,11 +8,13 @@ import mapHooks from "./hooks/mapHooks";
 import { useEffect } from "react";
 
 interface Props {
-  rows: number;
-  hexesPerRow: number;
+
 }
 
-export default function MapPage({ rows, hexesPerRow }: Props) {
+export default function MapPage({  }: Props) {
+  const rows = 15
+  const hexesPerRow = 7
+
   const [
     [hexes, renderedHexes, updateHex, setRenderedHexes],
     [
@@ -48,7 +51,7 @@ export default function MapPage({ rows, hexesPerRow }: Props) {
   };
 
   return (
-    <div className="app">
+    <div className="map-edit">
       <div className="render-button">
         {!displayMap && <p>Click and Hold Over Map to Paint</p>}
 

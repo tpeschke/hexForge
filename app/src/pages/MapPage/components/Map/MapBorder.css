@@ -2,7 +2,7 @@
   margin: 5px auto 0;
   max-height: 650px;
   overflow: auto;
-  background: #222;
+  background: black;
 }
 
 .map-border>div {

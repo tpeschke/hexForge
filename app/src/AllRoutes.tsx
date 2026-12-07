@@ -12,6 +12,7 @@ import Contact from "./pages/Contact/Contact";
 import { useEffect } from "react";
 import UserMaps from "./pages/User/maps/UserMaps";
 import Account from "./pages/User/account/Account";
+import MapPage from "./pages/MapPage/MapPage";
 
 function RootLayout({
     pathname,
@@ -52,6 +53,11 @@ export default () => {
                 <Route path='account' element={
                     <RootLayout pathname={pathname}>
                         <Account />
+                    </RootLayout>
+                } />
+                <Route path='editor/:mapID' element={
+                    <RootLayout pathname={pathname}>
+                        <MapPage />
                     </RootLayout>
                 } />
             </Route>

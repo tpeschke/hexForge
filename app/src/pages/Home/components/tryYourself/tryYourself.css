@@ -4,9 +4,10 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  border-bottom: 15px solid #222;
 }
 
-.try-yourself button {
+.try-yourself > button {
   font-family: "IM Fell English", serif;
   text-align: center;
   padding: 5px 0;
@@ -19,13 +20,12 @@
   transition: 0.6s;
 }
 
-.try-yourself button:hover {
+.try-yourself > button:hover {
   background: var(--primary-hover);
   cursor: pointer;
 }
 
 .try-yourself .example-editor {
-  width: 95vw;
-  height: 700px;
+  width: 100%;
   background: var(--secondary);
 }
