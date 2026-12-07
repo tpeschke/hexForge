@@ -1,0 +1,250 @@
+.account {
+  background: black;
+  padding: 15px;
+}
+
+.account > span {
+  display: flex;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.account > div:not(.danger-zone) {
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  flex-wrap: wrap;
+}
+
+.account > div > div {
+  width: calc(49% - 50px);
+  min-width: 250px;
+  padding: 25px;
+  background: var(--secondary);
+  border-radius: 3px;
+  margin-bottom: 15px;
+}
+
+.account h1 {
+  font-family: var(--main-font);
+  margin-left: 15px;
+}
+
+.account h2 {
+  font-family: var(--secondary-font);
+  margin: 10px 0;
+  color: var(--highlight);
+}
+
+.account h1.warning,
+.account h2.warning {
+  color: var(--warn);
+}
+
+.account h3 {
+  font-family: var(--secondary-font);
+  margin: 5px 0 0;
+}
+
+.account h4 {
+  font-family: var(--secondary-font);
+  margin: 0px 0 0;
+  color: lightgray;
+}
+
+.account h2, .account p, .account strong, .account li {
+  text-align: left;
+}
+
+.account strong {
+  font-family: var(--secondary-font);
+  color: whitesmoke;
+  font-weight: 100;
+}
+
+.account .warning-modal strong {
+  color: var(--warn);
+  text-transform: uppercase;
+}
+
+.account input {
+  background: transparent;
+  border-bottom: 1px solid var(--highlight);
+  color: var(--basic);
+  font-size: 14px;
+}
+
+.account input::placeholder {
+  color: var(--basic);
+}
+
+.account button {
+  border-radius: 3px;
+  background: var(--primary);
+  color: var(--basic);
+  transition: 0.6s;
+  cursor: pointer;
+}
+
+.account button:hover {
+  background: var(--primary-hover);
+}
+
+.account > div > div > span > button {
+  margin-top: 15px;
+}
+
+.account .account-header > span {
+  display: flex;
+  margin-bottom: 15px;
+}
+
+.account ul {
+  margin-top: 5px;
+  margin-bottom: 0px;
+  padding: 0;
+}
+
+.account #pricing ul {
+  list-style: none;
+}
+
+.account #pricing ul li:before {
+  content: "✓";
+  padding-right: 5px;
+  color: var(--primary);
+}
+
+.account ul.following li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--primary);
+  transition: 0.6s;
+  margin-bottom: 5px;
+}
+
+.account ul.following li:hover {
+  color: var(--primary-hover);
+}
+
+.account ul.following li > span {
+  display: flex;
+  align-items: center;
+}
+
+.account ul.following li > span > a {
+  margin-left: 10px;
+}
+
+.account button.warn {
+  float: left;
+  border-radius: 3px;
+  background: var(--warn);
+  color: var(--basic);
+  cursor: pointer;
+  transition: 0.6s;
+}
+
+.account button.warn:hover {
+  background: var(--warn-hover);
+}
+
+.account .confirm-button-shell button {
+  border-radius: 3px;
+  background: var(--highlight);
+  color: var(--basic);
+  margin-top: 25px;
+  float: right;
+  transition: 0.6s;
+  cursor: pointer;
+}
+
+.account .confirm-button-shell button:hover {
+  background: var(--highlight-hover);
+}
+
+.account > div > div > span {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: 5px;
+}
+
+.account > div > div > span > * {
+  width: 50%;
+}
+
+.account .confirm-button-shell {
+  height: 50px;
+}
+
+.account-pricing {
+  padding: 5px;
+}
+
+.account-pricing span {
+  display: flex;
+  align-items: baseline;
+  width: 100%;
+}
+
+.account-pricing > span > strong {
+  margin-left: 5px;
+  font-size: 12px;
+}
+
+.account-pricing > p {
+  font-family: var(--secondary-font);
+  color: lightgray;
+}
+
+.account-pricing > span > p {
+  color: var(--primary);
+  font-size: 25px;
+}
+
+.account-pricing.option {
+  background: var(--secondary-hover);
+  padding-bottom: 10px;
+  border-radius: 3px;
+  margin-bottom: 5px;
+  cursor: pointer;
+  transition: 0.6s;
+}
+
+.account-pricing.option:hover {
+  background: #222;
+}
+
+.account-pricing.option:last-child {
+  border-bottom: unset;
+}
+
+.account .warning-modal > div {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 25px;
+}
+
+.account .warning-modal > div button {
+  border-radius: 3px;
+  background: var(--highlight);
+  cursor: pointer;
+  transition: 0.6s;
+}
+
+.account .warning-modal > div button:hover {
+  background: var(--highlight-hover);
+  color: var(--basic);
+}
+
+.account .warning-modal > div button:last-child {
+  background: var(--warn);
+  color: var(--basic);
+}
+
+.account .warning-modal > div button:last-child:hover {
+  background: var(--warn-hover);
+}

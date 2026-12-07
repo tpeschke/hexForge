@@ -11,6 +11,7 @@ import TermsOfService from "./pages/TermsOfService/TermsofService";
 import Contact from "./pages/Contact/Contact";
 import { useEffect } from "react";
 import UserMaps from "./pages/User/maps/UserMaps";
+import Account from "./pages/User/account/Account";
 
 function RootLayout({
     pathname,
@@ -46,6 +47,11 @@ export default () => {
                 <Route path='maps' element={
                     <RootLayout pathname={pathname}>
                         <UserMaps />
+                    </RootLayout>
+                } />
+                <Route path='account' element={
+                    <RootLayout pathname={pathname}>
+                        <Account />
                     </RootLayout>
                 } />
             </Route>
