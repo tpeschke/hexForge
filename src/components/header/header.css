@@ -1,0 +1,125 @@
+.header {
+  display: flex;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  width: 100%;
+  background: var(--basic-dark);
+}
+
+.header h1 {
+  padding: 10px 15px;
+  font-family: var(--secondary-font);
+  font-size: 20px;
+  transition: 0.6s;
+}
+
+.header h1 em {
+  font-family: "UnifrakturCook", cursive;
+  font-style: unset;
+  font-size: 28px;
+  color: var(--highlight);
+  transition: 0.6s;
+}
+
+.header h1 em:last-child {
+  margin-left: -5px;
+  font-style: italic;
+}
+
+.header a:hover h1 {
+  color: lightgray;
+}
+
+.header a:hover h1 em {
+  color: var(--highlight-hover);
+}
+
+.header ul {
+  list-style-type: none;
+  margin: 0;
+  padding: 0;
+  margin-left: auto;
+}
+
+.header > ul {
+  display: flex;
+  align-content: center;
+  position: relative;
+}
+
+.header > ul > li {
+  display: flex;
+  align-items: center;
+}
+
+.header > ul > li:first-child {
+  margin-left: auto;
+}
+
+.header > ul a {
+  color: var(--basic);
+  text-decoration: none;
+}
+
+.header > ul a:hover {
+  color: var(--primary);
+}
+
+.header > ul button {
+  font-family: "IM Fell English", serif;
+  text-align: center;
+  background: var(--highlight);
+  color: var(--basic-dark);
+  border-radius: 3px;
+  transition: 0.6s;
+  cursor: pointer;
+}
+
+.header > ul button:hover {
+  background: var(--highlight-hover);
+  color: var(--basic);
+}
+
+.header > ul button.invisible {
+  background: transparent;
+  color: var(--basic);
+}
+
+.header > ul button.invisible:hover {
+  color: var(--primary);
+}
+
+.header > ul button:disabled,
+.header > ul button:disabled.invisible:hover {
+  cursor: pointer;
+  color: gray;
+}
+
+.header > ul > li > ul.hidden-menu {
+  position: absolute;
+  background: var(--basic-dark);
+  padding: 5px 15px;
+  top: 49px;
+  right: 0;
+  border-bottom-left-radius: 3px;
+  display: none;
+}
+
+.header > ul > li.hidden-menu-parent {
+  padding: 0 15px 0 30px;
+}
+
+.header > ul > li.hidden-menu-parent:hover ul.hidden-menu {
+  display: unset;
+}
+
+.header > ul > li > ul.hidden-menu li {
+  text-align: left;
+}
+
+.header > ul > li > ul.hidden-menu li button {
+  text-align: left;
+  padding: 5px 5px;
+  width: 100px;
+}

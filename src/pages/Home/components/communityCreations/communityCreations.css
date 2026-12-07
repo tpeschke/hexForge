@@ -1,0 +1,54 @@
+.community-creations {
+  padding: 10px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.community-creations h1 {
+  font-family: "UnifrakturMaguntia", cursive;
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.community-creations .community-maps {
+  width: 95vw;
+  padding: 15px 0;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-evenly;
+}
+
+.community-creations .community-maps a {
+  overflow: hidden;
+  margin: 5px 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: 0.6s;
+}
+
+.community-creations .community-maps a:hover {
+  transform: scale(1.01);
+}
+
+.community-creations button {
+  font-family: "IM Fell English", serif;
+  text-align: center;
+  padding: 5px 0;
+  background: var(--primary);
+  color: var(--basic);
+  font-size: 20px;
+  width: 250px;
+  border-radius: 3px;
+  margin-bottom: 10px;
+  transition: 0.6s;
+}
+
+.community-creations button:hover {
+  background: var(--primary-hover);
+  cursor: pointer;
+}

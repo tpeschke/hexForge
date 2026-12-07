@@ -1,0 +1,21 @@
+.home .home-banner {
+  height: calc(100vh - 48px - 61px);
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+}
+
+.home .home-banner .subtitle {
+  position: absolute;
+  background: radial-gradient(circle, var(--basic) 80%, transparent 100%);
+  padding: 5px 35px;
+}
+
+.home .home-banner .subtitle h2 {
+  font-family: "UnifrakturMaguntia", cursive;
+  color: var(--primary-hover);
+  text-align: center;
+}

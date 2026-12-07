@@ -1,0 +1,31 @@
+.try-yourself {
+  padding: 10px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.try-yourself button {
+  font-family: "IM Fell English", serif;
+  text-align: center;
+  padding: 5px 0;
+  background: var(--primary);
+  color: var(--basic);
+  font-size: 25px;
+  width: 250px;
+  border-radius: 3px;
+  margin-bottom: 10px;
+  transition: 0.6s;
+}
+
+.try-yourself button:hover {
+  background: var(--primary-hover);
+  cursor: pointer;
+}
+
+.try-yourself .example-editor {
+  width: 95vw;
+  height: 700px;
+  background: var(--secondary);
+}
