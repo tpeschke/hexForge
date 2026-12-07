@@ -46,7 +46,7 @@ export default function CommunityCreations() {
       sizes: "200%",
     },
   ];
-console.log(featuredMaps)
+
   if (!featuredMaps) return <></>
 
   return (

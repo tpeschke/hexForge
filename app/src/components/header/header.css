@@ -12,6 +12,7 @@
   font-family: var(--secondary-font);
   font-size: 20px;
   transition: 0.6s;
+  letter-spacing: -1.68px;
 }
 
 .header h1 em {
