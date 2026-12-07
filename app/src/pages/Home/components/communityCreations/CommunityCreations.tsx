@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { getHelper } from "../../../../utils/requestHelper";
-import "./communityCreations.css";
+import "./CommunityCreations.css";
 import { useEffect, useState } from "react";
 import {featuredMapsURL} from '../../../../../frontend-config'
 import { MapObject } from "@hexforge/common/interfaces/maps";
