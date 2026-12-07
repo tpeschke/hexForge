@@ -24,4 +24,4 @@ dist-ssr
 *.sw?
 
 server-config.ts
-frontend-config
+frontend-config.ts

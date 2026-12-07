@@ -1,9 +1,9 @@
 // @ts-ignore
 import express from 'express'
-import { getCommunityMaps } from './mapController'
+import { getFeaturedMaps } from './mapController'
 
 const mapRoutes = express.Router()
 
-mapRoutes.get('/getAllCommunity', getCommunityMaps)
+mapRoutes.get('/featured', getFeaturedMaps)
 
 export default mapRoutes

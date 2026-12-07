@@ -7,3 +7,9 @@ export interface MapObject {
   user: string;
   userID: string;
 }
+
+export interface FeaturedMaps {
+  popular: MapObject[],
+  latest: MapObject[],
+  popularCreators: MapObject[]
+}

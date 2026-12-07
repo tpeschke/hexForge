@@ -9,7 +9,7 @@ export default function Home() {
     <div className="home page">
       <HomeBanner />
       <TryYourself />
-      {/* <CommunityCreations /> */}
+      <CommunityCreations />
       {/* <Pricing /> */}
     </div>
   );

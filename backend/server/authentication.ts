@@ -1,6 +1,6 @@
 // @ts-ignore
 import express from 'express'
-import { Request, Response, Error } from '../interfaces/apiInterfaces';
+import { Request, Response, Error } from './interfaces/apiInterfaces';
 
 interface LogOutRequest extends Request {
     logOut: Function

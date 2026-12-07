@@ -68,8 +68,8 @@ passport.deserializeUser(async (id: any, done: any) => {
 // ================================== \\
 app.use(fakeAuth)
 
-app.use('/auth', authRoutesWithoutPassword(passport))
-app.use('/maps', mapRoutes)
+app.use('/api/auth', authRoutesWithoutPassword(passport))
+app.use('/api/maps', mapRoutes)
 
 // @ts-ignore
 app.use(express.static(__dirname + `/../../app/dist`));

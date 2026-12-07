@@ -1,14 +1,20 @@
 import { Link } from "react-router-dom";
 import { getHelper } from "../../../../utils/requestHelper";
 import "./communityCreations.css";
+import { useEffect, useState } from "react";
+import {featuredMapsURL} from '../../../../../frontend-config'
+import { MapObject } from "@hexforge/common/interfaces/maps";
 
-interface FeaturedMap {
-  id: string;
-  src: string;
-}
+export default function CommunityCreations() {
+  const [featuredMaps, setFeaturedMaps] = useState<MapObject[] | null>(null)
 
-export default async function CommunityCreations() {
-  const featuredMaps: FeaturedMap[] = await getHelper("/api/maps/featured");
+  useEffect(() => {
+    if (!featuredMaps) {
+      getHelper(featuredMapsURL).then((data) => {
+        setFeaturedMaps(data)
+      });
+    }
+  })
 
   const dimensionsArray = [
     {
@@ -40,6 +46,8 @@ export default async function CommunityCreations() {
       sizes: "200%",
     },
   ];
+console.log(featuredMaps)
+  if (!featuredMaps) return <></>
 
   return (
     <div className="community-creations">
