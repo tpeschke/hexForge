@@ -1,0 +1,9 @@
+{
+    "name": "@hexforge/frontend",
+    "version": "1.0.0",
+    "scripts": {
+        "start": "vite",
+        "build": "tsc && vite build && node scripts/minify-dist.mjs"
+    },
+    "type": "module"
+}

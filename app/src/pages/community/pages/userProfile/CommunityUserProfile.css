@@ -1,0 +1,67 @@
+.user-view {
+  background: black;
+  padding: 15px;
+}
+
+.user-view h1 {
+  font-family: "UnifrakturMaguntia", cursive;
+}
+
+.user-view p {
+  font-family: "IM Fell English", serif;
+  color: rgb(177, 177, 177);
+  margin: 5px 0;
+}
+
+.user-view > span {
+  display: flex;
+  justify-content: start;
+  align-items: start;
+}
+
+.user-view > span .profile-pic {
+  margin-right: 15px;
+}
+
+.user-view > span > button {
+  border-radius: 3px;
+  background: var(--highlight);
+  cursor: pointer;
+  transition: 0.6s;
+  margin-left: auto;
+}
+
+.user-view span button:hover {
+  background: var(--highlight-hover);
+  color: var(--basic);
+}
+
+.user-view span button.unfollow {
+  background: var(--warn);
+  color: var(--basic);
+}
+
+.user-view span button.unfollow:hover {
+  background: var(--warn-hover);
+}
+
+.user-view ul.following {
+  list-style-type: none;
+  padding-left: 15px;
+  font-family: "IM Fell English", serif;
+  display: flex;
+}
+
+.user-view ul.following li {
+  margin: 0 15px 0 0;
+  color: var(--primary);
+  transition: 0.6s;
+}
+
+.user-view ul.following li:hover {
+  color: var(--primary-hover);
+}
+
+.user-view ul.following li .profile-pic {
+  margin: 0 auto;
+}

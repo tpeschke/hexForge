@@ -1,0 +1,23 @@
+.modal-shell {
+  position: fixed;
+  top: 0;
+  left: 0;
+  background: rgba(0, 0, 0, 0.5);
+  height: 100vh;
+  min-width: 100vw;
+  z-index: 99;
+}
+
+.modal-shell > div {
+  background: var(--secondary);
+  width: calc(49% - 50px);
+  padding: 25px;
+  min-width: 250px;
+  border-radius: 3px;
+  margin: 25px auto;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.74);
+}
+
+.modal-shell > div h1 {
+  font-family: "UnifrakturMaguntia", cursive;
+}

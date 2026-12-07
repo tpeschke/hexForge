@@ -1,0 +1,68 @@
+.community {
+  background: black;
+}
+
+.community > div {
+  padding: 25px;
+}
+
+.community h1 {
+  font-family: "UnifrakturMaguntia", cursive;
+  color: var(--highlight);
+  margin-bottom: 10px;
+}
+
+.community h2 {
+  font-family: "IM Fell English", serif;
+}
+
+.community .map-scroll-shell {
+  display: flex;
+  overflow: auto;
+}
+
+.community .map-scroll-shell > a {
+  margin-right: 5px;
+}
+
+.community .map-scroll-shell::-webkit-scrollbar {
+  width: 1px;
+  height: 5px;
+}
+
+.community .map-scroll-shell::-webkit-scrollbar-track {
+  box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.3);
+  background: black;
+}
+
+.community .map-scroll-shell::-webkit-scrollbar-thumb {
+  background-color: var(--secondary);
+  border-radius: 3px;
+}
+
+.community .top-user-maps {
+  margin-bottom: 25px;
+}
+
+.community .top-user-maps > a {
+  display: flex;
+  align-items: center;
+  transition: 0.6s;
+  margin-bottom: 5px;
+}
+
+.community .top-user-maps > a > span {
+  color: gray;
+  margin-left: 5px;
+  margin-top: -3px;
+  font-size: 25px;
+}
+
+.community .top-user-maps > a:hover,
+.community .top-user-maps > a:hover > span {
+  color: var(--primary);
+}
+
+.community .top-user-maps > a .profile-pic {
+  margin: 0 5px;
+}

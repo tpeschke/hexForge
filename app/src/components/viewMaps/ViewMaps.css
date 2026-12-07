@@ -1,0 +1,216 @@
+.user-maps {
+  background: black;
+  padding: 25px;
+  position: relative;
+  min-height: calc(100vh - 100px);
+}
+
+.user-maps .search-and-filter {
+  margin-bottom: 15px;
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.user-maps .search-and-filter input {
+  width: calc(100% - 90px - 90px - 90px);
+  background: transparent;
+  border-bottom: 1px solid var(--secondary);
+  color: var(--basic);
+  font-family: "IM Fell English", serif;
+}
+
+.user-maps .search-and-filter button {
+  border-radius: 3px;
+  background: var(--secondary);
+  color: var(--basic);
+  width: 80px;
+  font-family: "IM Fell English", serif;
+  transition: 0.6s;
+  cursor: pointer;
+}
+
+.user-maps .search-and-filter button.selected {
+  background: var(--primary);
+}
+
+.user-maps .search-and-filter button:hover {
+  background: var(--secondary-hover);
+}
+
+.user-maps .search-and-filter button.selected:hover {
+  background: var(--primary-hover);
+}
+
+.create-new,
+.user-maps h3 {
+  margin: 15px 0;
+}
+
+.create-new {
+  display: flex;
+  align-items: center;
+  height: 34px;
+}
+
+.create-new button {
+  border-radius: 3px;
+  font-family: "IM Fell English", serif;
+  cursor: pointer;
+  background: var(--primary);
+  color: var(--basic);
+}
+
+.create-new button:disabled {
+  background: transparent;
+  color: gray;
+  cursor: unset;
+}
+
+.create-new button.highlight {
+  background: var(--highlight);
+}
+
+.create-new button:hover {
+  background: var(--primary-hover);
+}
+
+.create-new button:hover:disabled {
+  background: transparent;
+  color: gray;
+}
+
+.create-new button:hover.highlight {
+  background: var(--highlight-hover);
+}
+
+.create-new p {
+  margin-left: auto;
+  margin-right: 15px;
+  font-family: "IM Fell English", serif;
+}
+
+.user-maps-icons {
+  display: flex;
+  justify-content: space-evenly;
+  align-items: start;
+  flex-wrap: wrap;
+  margin-bottom: 35px;
+}
+
+.user-maps-icons > div {
+  width: 250px;
+  margin: 0 5px 15px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.user-maps-icons h2 {
+  color: var(--basic);
+  font-family: "IM Fell English", serif;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 100;
+  transition: 0.6s;
+}
+
+.user-maps-icons > div:hover h2 {
+  color: var(--highlight);
+}
+
+.user-maps-icons > div:hover h2.deleting {
+  color: var(--warn);
+}
+
+.user-maps h3 {
+  background: var(--warn);
+  text-align: center;
+  font-family: "IM Fell English", serif;
+  padding: 5px 0;
+}
+
+.user-maps-icons p {
+  font-size: 12px;
+}
+
+.user-maps-icons .image-shell {
+  width: 250px;
+  max-height: 250px;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 3px;
+  position: relative;
+}
+
+.user-maps-icons .image-shell .overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 250px;
+  height: 100%;
+  background: black;
+  opacity: 0;
+  transition: 0.6s;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.user-maps-icons .image-shell .overlay p {
+  font-size: 75px;
+  width: 250px;
+  text-align: center;
+}
+
+.user-maps-icons .image-shell .overlay p.warn {
+  color: var(--warn);
+}
+
+.user-maps-icons > div:hover .image-shell .overlay {
+  opacity: 0.75;
+}
+
+.user-maps .delete-map {
+  background: var(--warn);
+  color: var(--basic);
+  border-radius: 3px;
+  cursor: pointer;
+  width: 250px;
+  position: absolute;
+  bottom: 25px;
+  right: 25px;
+  font-family: "IM Fell English", serif;
+}
+
+.user-maps .delete-map:hover {
+  background: var(--warn-hover);
+}
+
+.user-maps .warning-modal > div {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 25px;
+}
+
+.user-maps .warning-modal > div button {
+  border-radius: 3px;
+  background: var(--highlight);
+  cursor: pointer;
+  transition: 0.6s;
+}
+
+.user-maps .warning-modal > div button:hover {
+  background: var(--highlight-hover);
+  color: var(--basic);
+}
+
+.user-maps .warning-modal > div button:last-child {
+  background: var(--warn);
+  color: var(--basic);
+}
+
+.user-maps .warning-modal > div button:last-child:hover {
+  background: var(--warn-hover);
+}

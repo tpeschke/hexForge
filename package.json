@@ -4,12 +4,30 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "lint": "oxlint",
-    "preview": "vite preview"
+    "dev": "vite app",
+    "test": "jest",
+    "build": "lerna run build && npm run replace",
+    "replace": "npm run replace-common && npm run replace-server",
+    "replace-server": "replace-in-file --configFile=replaceScripts/replace-server.json --verbose",
+    "replace-common": "replace-in-file --configFile=replaceScripts/replace-common-syntax.json --verbose",
+    "lint": "eslint .",
+    "server": "npx tsx backend/server/hexforge.ts",
+    "restart-server": "pm2 restart backend/server/dist/hexforge.js",
+    "host": "git pull && npm run build && npm run restart-server"
   },
+  "workspaces": [
+    "app",
+    "backend/**/*"
+  ],
   "dependencies": {
+    "body-parser": "^2.4.0",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "express-session": "^1.19.0",
+    "passport": "^0.7.0",
+    "passport-auth0": "^1.4.5",
+    "path": "^0.12.7",
+    "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7"
@@ -24,7 +42,8 @@
     "@vitejs/plugin-react": "^6.3.0",
     "babel-plugin-react-compiler": "^1.0.0",
     "oxlint": "^1.94.0",
-    "typescript": "~7.0.2",
+    "typescript": "~5.7.2",
+    "typescript-eslint": "^8.24.1",
     "vite": "^8.4.0"
   }
 }
