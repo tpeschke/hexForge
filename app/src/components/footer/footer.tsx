@@ -35,7 +35,7 @@ export default function Footer() {
 
   const outsideLinks = [
     {
-      link: "/",
+      link: "https://stone-fish.com/",
       name: "Stone Fish Games",
     },
   ];

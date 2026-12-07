@@ -1,0 +1,51 @@
+.contact {
+  background: black;
+}
+
+.contact img {
+  width: 100%;
+  height: auto;
+}
+
+.contact>div {
+  width: 90%;
+  height: calc(100vh - 75px);
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 3px;
+}
+
+.contact>div>div:first-child {
+  padding: 35px 0 15px;
+}
+
+.contact h1 {
+  font-family: "UnifrakturMaguntia", cursive;
+}
+
+.contact a {
+  color: var(--highlight);
+  font-family: "IM Fell English", serif;
+  cursor: pointer;
+  transition: 0.6s;
+}
+
+.contact a:hover {
+  color: var(--highlight-hover);
+}
+
+.contact .image-shell {
+  border-radius: 3px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+}
+
+.contact .hex-border {
+  height: 5px;
+  overflow: hidden;
+  margin: 5px 0 15px;
+  border-radius: 3px;
+  display: flex;
+}

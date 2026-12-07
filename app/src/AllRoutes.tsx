@@ -5,6 +5,10 @@ import Footer from "./components/footer/footer";
 import Community from "./pages/community/Community";
 import View from "./pages/community/pages/View";
 import UserView from "./pages/community/pages/UserView/UserView";
+import FAQ from "./pages/Faq/Faq";
+import PrivacyPolicy from "./pages/PrivacyPolicy/PrivacyPolicy";
+import TermsOfService from "./pages/TermsOfService/TermsofService";
+import Contact from "./pages/Contact/Contact";
 
 function RootLayout({
     children,
@@ -45,6 +49,26 @@ export default () => {
                     </RootLayout>
                 } />
             </Route>
+            <Route path='faq' element={
+                <RootLayout>
+                    <FAQ />
+                </RootLayout>
+            } />
+            <Route path='privacyPolicy' element={
+                <RootLayout>
+                    <PrivacyPolicy />
+                </RootLayout>
+            } />
+            <Route path='termsOfService' element={
+                <RootLayout>
+                    <TermsOfService />
+                </RootLayout>
+            } />
+            <Route path='contact' element={
+                <RootLayout>
+                    <Contact />
+                </RootLayout>
+            } />
             <Route path="*" element={<Navigate to='/' replace />} />
         </Routes>
     )

@@ -1,0 +1,66 @@
+.privacy-policy {
+  background: black;
+  padding: 15px 0px;
+}
+
+.privacy-policy > div {
+  width: 90vw;
+  margin: 0 auto;
+  padding: 25px;
+  background: var(--secondary);
+  border-radius: 3px;
+}
+
+.privacy-policy h1 {
+  font-family: "UnifrakturMaguntia", cursive;
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.privacy-policy h2 {
+  font-family: "IM Fell English", serif;
+  margin: 10px 0;
+  color: var(--highlight);
+}
+
+.privacy-policy h3 {
+  font-family: "IM Fell English", serif;
+  margin: 10px 0;
+  font-size: 16px;
+  letter-spacing: 1;
+  color: var(--highlight);
+}
+
+.privacy-policy h4 {
+  font-family: "IM Fell English", serif;
+  font-size: 16px;
+  letter-spacing: 1;
+  font-weight: 100;
+  color: var(--highlight);
+}
+
+.privacy-policy h5 {
+  font-family: "IM Fell English", serif;
+  letter-spacing: 1;
+  font-weight: 100;
+  color: var(--highlight);
+  font-size: 13px;
+  text-transform: uppercase;
+}
+
+.privacy-policy p {
+  text-indent: 35px;
+  text-align: left;
+}
+
+.privacy-policy li {
+  text-align: left;
+}
+
+.privacy-policy strong {
+  font-family: "IM Fell English", serif;
+  letter-spacing: 1;
+  font-size: 13px;
+  font-weight: 100;
+  color: var(--highlight);
+}

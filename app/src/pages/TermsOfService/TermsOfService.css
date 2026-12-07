@@ -1,0 +1,47 @@
+.terms-of-service {
+  background: black;
+  padding: 15px 0px;
+}
+
+.terms-of-service > div {
+  width: 90vw;
+  margin: 0 auto;
+  padding: 25px;
+  background: var(--secondary);
+  border-radius: 3px;
+}
+
+.terms-of-service h1 {
+  font-family: "UnifrakturMaguntia", cursive;
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.terms-of-service h2 {
+  font-family: "IM Fell English", serif;
+  margin: 10px 0;
+  color: var(--highlight);
+}
+
+.terms-of-service h3 {
+  font-family: "IM Fell English", serif;
+  margin: 10px 0;
+  font-size: 16px;
+  letter-spacing: 1;
+  color: var(--highlight);
+}
+
+.terms-of-service p {
+  text-indent: 35px;
+}
+
+.terms-of-service p, .terms-of-service li {
+  text-align: left;
+}
+
+.terms-of-service .withdrawl-form {
+  background: #222;
+  border-radius: 3px;
+  padding: 15px;
+  margin: 10px 0;
+}
