@@ -1,5 +1,5 @@
 "use client";
-import "./faq.css";
+import "./Faq.css";
 
 export default function FAQ() {
   const faqs = [

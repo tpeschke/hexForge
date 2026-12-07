@@ -1,8 +1,7 @@
 import { useLocation } from "react-router-dom";
 
-export default function View() {
-  const { pathname } = useLocation();
-  const [ , , , mapID] = pathname.split('/')
+export default function View({ pathname }: { pathname: string }) {
+  const [, , , mapID] = pathname.split('/')
 
   return (
     <div className="view page">

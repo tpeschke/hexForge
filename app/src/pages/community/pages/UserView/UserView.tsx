@@ -7,8 +7,7 @@ import { useEffect, useState } from "react";
 import { UserWithFollow } from "@hexforge/common/interfaces/users";
 import { communityUserURL } from "../../../../../frontend-config";
 
-export default function UserView() {
-  const { pathname } = useLocation();
+export default function UserView({pathname}: {pathname: string}) {
   const [ , , , userID] = pathname.split('/')
 
   useEffect(() => {

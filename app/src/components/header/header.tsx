@@ -1,9 +1,8 @@
-import { Link, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
 import "./header.css";
 import ProfilePic from "../profilePic/profilePic";
 
-export default function Header() {
-  const { pathname } = useLocation();
+export default function Header({ pathname }: { pathname: string }) {
 
   return (
     <div className="header">

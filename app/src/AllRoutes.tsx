@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import Home from "./pages/Home/Home";
 import Header from "./components/header/header";
 import Footer from "./components/footer/footer";
@@ -9,15 +9,22 @@ import FAQ from "./pages/Faq/Faq";
 import PrivacyPolicy from "./pages/PrivacyPolicy/PrivacyPolicy";
 import TermsOfService from "./pages/TermsOfService/TermsofService";
 import Contact from "./pages/Contact/Contact";
+import { useEffect } from "react";
 
 function RootLayout({
+    pathname,
     children,
 }: Readonly<{
+    pathname: string,
     children: React.ReactNode;
 }>) {
+    useEffect(() => {
+        window.scrollTo(0, 0);
+    }, [pathname]);
+
     return (
         <div className="body">
-            <Header />
+            <Header pathname={pathname} />
             {children}
             <Footer />
         </div>
@@ -25,47 +32,49 @@ function RootLayout({
 }
 
 export default () => {
+    const { pathname } = useLocation();
+
     return (
         <Routes>
             <Route index element={
-                <RootLayout>
+                <RootLayout pathname={pathname}>
                     <Home />
                 </RootLayout>
             } />
             <Route path='community'>
                 <Route index element={
-                    <RootLayout>
+                    <RootLayout pathname={pathname}>
                         <Community />
                     </RootLayout>
                 } />
                 <Route path='view/:mapID' element={
-                    <RootLayout>
-                        <View />
+                    <RootLayout pathname={pathname}>
+                        <View pathname={pathname} />
                     </RootLayout>
                 } />
                 <Route path='user/:userID' element={
-                    <RootLayout>
-                        <UserView />
+                    <RootLayout pathname={pathname}>
+                        <UserView pathname={pathname} />
                     </RootLayout>
                 } />
             </Route>
             <Route path='faq' element={
-                <RootLayout>
+                <RootLayout pathname={pathname}>
                     <FAQ />
                 </RootLayout>
             } />
             <Route path='privacyPolicy' element={
-                <RootLayout>
+                <RootLayout pathname={pathname}>
                     <PrivacyPolicy />
                 </RootLayout>
             } />
             <Route path='termsOfService' element={
-                <RootLayout>
+                <RootLayout pathname={pathname}>
                     <TermsOfService />
                 </RootLayout>
             } />
             <Route path='contact' element={
-                <RootLayout>
+                <RootLayout pathname={pathname}>
                     <Contact />
                 </RootLayout>
             } />
