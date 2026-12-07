@@ -1,9 +1,11 @@
 import "./community.css";
 import { Link } from "react-router-dom";
 import ProfilePic from "../../components/profilePic/profilePic";
-import type { MapObject } from "../../components/viewMaps/ViewMaps";
 import { getHelper } from "../../utils/requestHelper";
 import MapIcon from "./components/mapIcon";
+import { communityMapsURL } from "../../../frontend-config";
+import { useState, useEffect } from "react";
+import { CommunityMaps, MapObject } from "@hexforge/common/interfaces/maps";
 
 export interface CommunityCreations {
   popular: MapObject[];
@@ -17,11 +19,17 @@ interface UserInfo {
 }
 
 export default function Community() {
-  // const communityCreations: CommunityCreations = getHelper(
-  //   "/api/maps/community"
-  // );
+  const [communityCreations, setCommunityCreations] = useState<CommunityMaps | null>(null)
 
-  return <></>
+  useEffect(() => {
+    if (!communityCreations) {
+      getHelper(communityMapsURL).then((data) => {
+        setCommunityCreations(data)
+      });
+    }
+  })
+
+  if (!communityCreations) return <></>
 
   const { popular, latest, popularCreators } = communityCreations;
 

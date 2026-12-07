@@ -10,5 +10,6 @@ const apiURL = baseURL + '/api'
 const mapURL = apiURL + '/maps'
 
 export const featuredMapsURL = mapURL + '/featured'
+export const communityMapsURL = mapURL + '/community'
 
 

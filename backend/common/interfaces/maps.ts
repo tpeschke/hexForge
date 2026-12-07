@@ -1,3 +1,5 @@
+import { BaseUserInfo } from "./users";
+
 export interface MapObject {
   id: string;
   name: string;
@@ -8,8 +10,8 @@ export interface MapObject {
   userID: string;
 }
 
-export interface FeaturedMaps {
+export interface CommunityMaps {
   popular: MapObject[],
   latest: MapObject[],
-  popularCreators: MapObject[]
+  popularCreators: BaseUserInfo[]
 }
