@@ -7,7 +7,7 @@
 }
 
 .owned-maps .following-recent h1 {
-  font-family: "UnifrakturMaguntia", cursive;
+  font-family: var(--main-font);
 }
 
 .owned-maps .following-recent p {

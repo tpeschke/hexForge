@@ -4,7 +4,7 @@
 }
 
 .user-view h1 {
-  font-family: "UnifrakturMaguntia", cursive;
+  font-family: var(--main-font);
 }
 
 .user-view p {

@@ -19,5 +19,5 @@
 }
 
 .modal-shell > div h1 {
-  font-family: "UnifrakturMaguntia", cursive;
+  font-family: var(--main-font);
 }

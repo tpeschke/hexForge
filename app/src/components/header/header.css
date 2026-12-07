@@ -16,7 +16,7 @@
 }
 
 .header h1 em {
-  font-family: "UnifrakturCook", cursive;
+  font-family: var(--main-font);
   font-style: unset;
   font-size: 28px;
   color: var(--highlight);
@@ -25,7 +25,6 @@
 
 .header h1 em:last-child {
   margin-left: -5px;
-  font-style: italic;
 }
 
 .header a:hover h1 {

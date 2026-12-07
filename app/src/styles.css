@@ -57,7 +57,7 @@ button.delete:disabled {
 h1,
 button.h1,
 .label input.h1 {
-  font-family: "UnifrakturMaguntia", cursive;
+  font-family: var(--main-font);
   font-size: 16px;
   font-weight: unset;
   margin: 0;

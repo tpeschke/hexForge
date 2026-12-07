@@ -20,7 +20,7 @@
 }
 
 .contact h1 {
-  font-family: "UnifrakturMaguntia", cursive;
+  font-family: var(--main-font);
 }
 
 .contact a {

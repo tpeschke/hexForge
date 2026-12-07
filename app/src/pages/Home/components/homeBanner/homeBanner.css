@@ -15,7 +15,7 @@
 }
 
 .home .home-banner .subtitle h2 {
-  font-family: "UnifrakturMaguntia", cursive;
+  font-family: var(--main-font);
   color: var(--primary-hover);
   text-align: center;
 }

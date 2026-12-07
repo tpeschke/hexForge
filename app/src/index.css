@@ -1,5 +1,10 @@
-@import url("https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=UnifrakturMaguntia&family=UnifrakturCook:wght@700&display=swap");
+/* @import url("https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=UnifrakturMaguntia&family=UnifrakturCook:wght@700&display=swap"); */
 @import url("https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,200..900;1,200..900");
+
+@font-face {
+	font-family: 'PrinceValiant';
+	src: url('./assets/PrinceValiant-nA7rY.ttf') format("truetype");
+}
 
 :root {
   --basic: whitesmoke;
@@ -14,7 +19,7 @@
   --secondary: #383643;
   --secondary-hover: #4f4c5f;
 
-  --main-font: "UnifrakturMaguntia", cursive;
+  --main-font: "PrinceValiant";
   --secondary-font: "IM Fell English", serif;
 }
 

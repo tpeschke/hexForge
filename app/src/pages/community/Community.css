@@ -7,7 +7,7 @@
 }
 
 .community h1 {
-  font-family: "UnifrakturMaguntia", cursive;
+  font-family: var(--main-font);
   color: var(--highlight);
   margin-bottom: 10px;
 }
