@@ -6,7 +6,7 @@ export const LAKE_STYLE = {
     shallow: [86, 116, 136] as RGB,
     deep: [44, 68, 92] as RGB,
     foam: [226, 236, 240] as RGB,
-    ink: [24, 26, 30] as RGB,
+    ink: [105, 105, 105] as RGB,  
     sand: [214, 200, 156] as RGB,
     wetSand: [176, 164, 124] as RGB,
 
@@ -171,8 +171,8 @@ export function paintLake(
                     );
                 }
 
-                // Ink outline centered on the water edge
-                over(S.ink, clamp01(1 - Math.abs(f) / S.outlineWidth) * 0.9 * w);
+                // Outline centered on the water edge: solid, with a ~1px anti-aliased edge
+                over(S.ink, clamp01((S.outlineWidth - Math.abs(f)) * RES + 0.5) * w);
             }
 
             const k = (j * W + i) * 4;

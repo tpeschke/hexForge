@@ -62,7 +62,6 @@ function Blur({ hexIndex, index, background, colorPalette }: { hexIndex: number,
                 left: `${left}`,
                 position: "absolute",
                 filter: `blur(${blur}rem)`,
-                zIndex: 1,
             }}
         >
             {tinted && (
