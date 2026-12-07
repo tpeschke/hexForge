@@ -12,6 +12,10 @@ export interface User {
     }[];
 }
 
+export interface UserWithFollow extends User {
+    userIsFollowing: boolean
+}
+
 export interface BaseUserInfo {
     userInfo: { id: string, user: string },
     maps: MapObject[];

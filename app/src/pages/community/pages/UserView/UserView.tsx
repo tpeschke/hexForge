@@ -1,38 +1,27 @@
-import "./communityUserProfile.css";
-import { Link } from "react-router-dom";
+import "./UserView.css";
+import { Link, useLocation } from "react-router-dom";
 import ProfilePic from "../../../../components/profilePic/profilePic";
-import type { MapObject } from "../../../../components/viewMaps/ViewMaps";
 import ViewMaps from "../../../../components/viewMaps/ViewMaps";
 import { getHelper } from "../../../../utils/requestHelper";
 import { useEffect, useState } from "react";
-
-interface User {
-  id: string;
-  user: string;
-  userIsFollowing: boolean;
-  discordTag: string | null;
-  priceTier?: number;
-  maps: MapObject[];
-  following: {
-    id: string;
-    user: string;
-  }[];
-}
+import { UserWithFollow } from "@hexforge/common/interfaces/users";
+import { communityUserURL } from "../../../../../frontend-config";
 
 export default function UserView() {
-  const { userID } = { userID: "" };
+  const { pathname } = useLocation();
+  const [ , , , userID] = pathname.split('/')
 
   useEffect(() => {
     if (userID && userID !== userInfo?.id) {
-      getHelper(`/api/user/community/${userID}`).then(
-        (returnedUserInfo: User) => {
+      getHelper(communityUserURL + userID).then(
+        (returnedUserInfo: UserWithFollow) => {
           setUserInfo(returnedUserInfo);
         }
       );
     }
   }, [userID]);
 
-  const [userInfo, setUserInfo] = useState<User | null>(null);
+  const [userInfo, setUserInfo] = useState<UserWithFollow | null>(null);
 
   const toggleFollow = () => {
     if (userInfo) {

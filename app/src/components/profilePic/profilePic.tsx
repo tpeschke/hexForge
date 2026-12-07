@@ -22,7 +22,7 @@ export default function ProfilePic({ userID, size = "medium" }: Props) {
         width={sizeDictionary[size]}
         height={sizeDictionary[size]}
         className="hidden md:block"
-        alt="an example of the editor in action"
+        alt="user icon"
         onError={() => {
           setImageSource("404");
         }}

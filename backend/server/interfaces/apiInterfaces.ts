@@ -13,9 +13,7 @@ interface App {
 }
 
 interface Parameters {
-    beastId: any
-    id: number,
-    beastid: string,
+    userID: any
 }
 
 export interface User {

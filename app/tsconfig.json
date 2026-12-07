@@ -18,6 +18,6 @@
       "strict": true,
       "noFallthroughCasesInSwitch": true
   },
-  "include": ["src"],
+  "include": ["src", "../backend/server/controllers/user/fakeUserDB.ts"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

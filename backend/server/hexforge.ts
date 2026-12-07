@@ -20,9 +20,10 @@ import { callbackURL, clientID, clientSecret, domain, fakeAuth, secret, server }
 import authRoutesWithoutPassword from './authentication'
 
 import query from './db/database'
-import userSQL from './controllers/user/user'
+import userSQL from './controllers/user/userSQL'
 import { Profile } from './interfaces/apiInterfaces'
 import mapRoutes from './controllers/maps/mapRoutes'
+import userRoutes from './controllers/user/userRoutes'
 
 const app = express()
 app.use(bodyParser.json({ limit: '10mb' }))
@@ -70,6 +71,7 @@ app.use(fakeAuth)
 
 app.use('/api/auth', authRoutesWithoutPassword(passport))
 app.use('/api/maps', mapRoutes)
+app.use('/api/users', userRoutes)
 
 // @ts-ignore
 app.use(express.static(__dirname + `/../../app/dist`));

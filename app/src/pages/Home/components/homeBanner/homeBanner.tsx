@@ -9,7 +9,7 @@ export default function HomeBanner() {
         width={1690}
         height={1250}
         className="hidden md:block"
-        alt="an example of the editor in action"
+        alt="home banner"
       />
       <div className="subtitle">
         <h2>Beautiful Maps, Made Simple</h2>
