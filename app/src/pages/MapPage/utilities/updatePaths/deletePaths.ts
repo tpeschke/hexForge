@@ -13,9 +13,10 @@ export default function deletePaths(
         ...hex,
         groundCover: {
           ...hex.groundCover,
-          paths: hex.groundCover.paths.map((element) =>
-            element === pathType ? 0 : element
-          ),
+          paths: {
+            ...hex.groundCover.paths,
+            [pathType]: [0, 0, 0, 0, 0]
+          }
         },
       };
     }
@@ -31,99 +32,47 @@ function updateConnections(
   hexes: HexInfo[],
   pathType: PathTypes
 ): HexInfo {
-  const isOddColumn = Math.floor(index / hexesPerRow) % 2 === 1;
+  const isOddRow = Math.floor(index / hexesPerRow) % 2 === 1;
+  const offset = isOddRow ? 1 : 0;
 
-  const northHex = hexes[index - hexesPerRow * 2];
+  // [neighbor of the deleted hex, side of that neighbor which faces back]
+  const neighbors: [HexInfo | undefined, number][] = [
+    [hexes[index - hexesPerRow * 2], 3], // north
+    [hexes[index - hexesPerRow + offset], 4], // north east
+    [hexes[index + hexesPerRow + offset], 5], // south east
+    [hexes[index + hexesPerRow * 2], 0], // south
+    [hexes[index + hexesPerRow + offset - 1], 1], // south west
+    [hexes[index - hexesPerRow + offset - 1], 2], // north west
+  ];
 
-  let northEastHex = isOddColumn
-    ? hexes[index - hexesPerRow + 1]
-    : hexes[index - hexesPerRow];
-  let southEastHex = isOddColumn
-    ? hexes[index + hexesPerRow + 1]
-    : hexes[index + hexesPerRow];
+  const match = neighbors.find(([neighbor]) => neighbor?.id === hex.id);
 
-  let southHex = hexes[index + hexesPerRow * 2];
-
-  let southWestHex = isOddColumn
-    ? hexes[index + hexesPerRow]
-    : hexes[index + hexesPerRow - 1];
-  let northWestHex = isOddColumn
-    ? hexes[index - hexesPerRow]
-    : hexes[index - hexesPerRow - 1];
-
-  if (northHex && northHex.id === hex.id && northHex.groundCover.paths) {
-    return clearFacings(northHex, northHex.groundCover.paths, pathType, 3);
-  } else if (
-    northEastHex &&
-    northEastHex.id === hex.id &&
-    northEastHex.groundCover.paths
-  ) {
-    return clearFacings(
-      northEastHex,
-      northEastHex.groundCover.paths,
-      pathType,
-      4
-    );
-  } else if (
-    southEastHex &&
-    southEastHex.id === hex.id &&
-    southEastHex.groundCover.paths
-  ) {
-    return clearFacings(
-      southEastHex,
-      southEastHex.groundCover.paths,
-      pathType,
-      5
-    );
-  } else if (southHex && southHex.id === hex.id && southHex.groundCover.paths) {
-    return clearFacings(southHex, southHex.groundCover.paths, pathType, 0);
-  } else if (
-    southWestHex &&
-    southWestHex.id === hex.id &&
-    southWestHex.groundCover.paths
-  ) {
-    return clearFacings(
-      southWestHex,
-      southWestHex.groundCover.paths,
-      pathType,
-      1
-    );
-  } else if (
-    northWestHex &&
-    northWestHex.id === hex.id &&
-    northWestHex.groundCover.paths
-  ) {
-    return clearFacings(
-      northWestHex,
-      northWestHex.groundCover.paths,
-      pathType,
-      2
-    );
-  }
-
-  return hex;
+  return match ? clearFacings(hex, pathType, match[1]) : hex;
 }
 
 function clearFacings(
   hex: HexInfo,
-  path: PathTypes[] | undefined,
   pathType: PathTypes,
   pathIndex: number
 ): HexInfo {
-  if (!path) {
+  const paths = hex.groundCover.paths;
+  const facings = paths?.[pathType];
+
+  if (!facings) {
     return hex;
   }
 
-  let updatedPath = [...path];
-  if (updatedPath[pathIndex] === pathType) {
-    updatedPath[pathIndex] = 0;
-  }
+  const updatedFacings = [...facings];
+  updatedFacings[pathIndex] = 0;
 
   return {
     ...hex,
     groundCover: {
       ...hex.groundCover,
-      paths: updatedPath,
+      paths: {
+        ...paths,
+        [pathType]: updatedFacings,
+      },
     },
   };
 }
