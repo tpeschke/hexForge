@@ -10,6 +10,7 @@ import PrivacyPolicy from "./pages/PrivacyPolicy/PrivacyPolicy";
 import TermsOfService from "./pages/TermsOfService/TermsofService";
 import Contact from "./pages/Contact/Contact";
 import { useEffect } from "react";
+import UserMaps from "./pages/User/maps/UserMaps";
 
 function RootLayout({
     pathname,
@@ -41,6 +42,13 @@ export default () => {
                     <Home />
                 </RootLayout>
             } />
+            <Route path='user'>
+                <Route path='maps' element={
+                    <RootLayout pathname={pathname}>
+                        <UserMaps />
+                    </RootLayout>
+                } />
+            </Route>
             <Route path='community'>
                 <Route index element={
                     <RootLayout pathname={pathname}>

@@ -12,7 +12,7 @@ const mapURL = apiURL + '/maps'
 export const featuredMapsURL = mapURL + '/featured'
 export const communityMapsURL = mapURL + '/community'
 
-const userURL = apiURL + '/users'
+const usersURL = apiURL + '/users'
 
-export const communityUserURL = userURL + '/community/'
-
+export const communityUserURL = usersURL + '/community/'
+export const userURL = usersURL + '/user'

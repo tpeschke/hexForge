@@ -1,0 +1,54 @@
+.owned-maps {
+  background: black;
+}
+
+.owned-maps .following-recent {
+  padding: 25px;
+}
+
+.owned-maps .following-recent h1 {
+  font-family: "UnifrakturMaguntia", cursive;
+}
+
+.owned-maps .following-recent p {
+  margin: 15px;
+}
+
+.owned-maps .following-recent a {
+  color: var(--primary);
+  transition: 0.6s;
+}
+
+.owned-maps .following-recent a:hover {
+  color: var(--primary-hover);
+}
+
+.owned-maps .map-scroll-shell {
+  display: flex;
+  overflow: auto;
+}
+
+.owned-maps .map-scroll-shell > a {
+  margin-right: 5px;
+}
+
+.owned-maps .map-scroll-shell::-webkit-scrollbar {
+  width: 1px;
+  height: 5px;
+}
+
+.owned-maps .map-scroll-shell::-webkit-scrollbar-track {
+  box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.3);
+  background: black;
+}
+
+.owned-maps .map-scroll-shell::-webkit-scrollbar-thumb {
+  background-color: var(--secondary);
+  border-radius: 3px;
+}
+
+.owned-maps .map-scroll-shell .community-icon.image-shell {
+  display: flex;
+  flex-direction: column;
+  max-height: unset;
+}

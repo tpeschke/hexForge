@@ -20,3 +20,8 @@ export interface BaseUserInfo {
     userInfo: { id: string, user: string },
     maps: MapObject[];
 }
+
+export interface UserMapInfoReturn {
+  userMaps: MapObject[];
+  recentFromFollowing: MapObject[];
+}
