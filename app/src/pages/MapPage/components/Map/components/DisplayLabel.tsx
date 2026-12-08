@@ -14,7 +14,7 @@ export default function DisplayLabel({ label }: Props) {
       className="label"
       style={{
         top: `${top - 5}px`,
-        left: `${left + 5}px`,
+        left: `${left + 10}px`,
         color,
       }}
     >
