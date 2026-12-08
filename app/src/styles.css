@@ -76,31 +76,6 @@ button.h2,
   margin: 0;
 }
 
-.render-button {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin: 5px 15px 15px;
-}
-
-.render-button button {
-  padding: 4px 16px;
-}
-
-.render-button > p {
-  margin: 0;
-}
-
-.render-button button:last-child {
-  background-color: var(--highlight);
-  color: var(--basic);
-  width: 225px;
-}
-
-.render-button button:last-child:hover {
-  background-color: var(--highlight-hover);
-}
-
 .shortcuts h2 {
   text-align: center;
 }

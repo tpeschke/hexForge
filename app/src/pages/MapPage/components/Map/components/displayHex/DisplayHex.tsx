@@ -77,7 +77,12 @@ export default ({
                     />
                 ))}
 
-                <DisplayWater hexes={renderedHexes} hexesPerRow={hexesPerRow} renderSeed={seed} swampColors={swampArrays} />
+                <DisplayWater
+                    hexes={renderedHexes}
+                    hexesPerRow={hexesPerRow}
+                    renderSeed={seed}
+                    swampColors={swampArrays}
+                />
 
                 {renderedHexes.map((hex) => (
                     <DisplayHexDecoration

@@ -41,18 +41,13 @@ function useCenterOffset(sampleIndex: number | undefined, hexesPerRow: number) {
     return offset;
 }
 
-export default ({
-    hexes,
-    hexesPerRow,
-    renderSeed = 0,
-    swampColors
-}: Props) => {
+export default ({ hexes, hexesPerRow, renderSeed = 0, swampColors }: Props) => {
     const waterHexes = useMemo(() => hexes.filter(isLakeHex), [hexes]);
     const offset = useCenterOffset(waterHexes[0]?.index, hexesPerRow);
 
     const lakes = useMemo(
-        () => (offset ? buildLakes(waterHexes, hexesPerRow, offset) : []),
-        [waterHexes, hexesPerRow, offset]
+        () => (offset ? buildLakes(waterHexes, hexesPerRow, offset, hexes) : []),
+        [waterHexes, hexesPerRow, offset, hexes]
     );
 
     return (

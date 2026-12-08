@@ -13,14 +13,15 @@ export interface CenterOffset {
 }
 
 export interface Lake {
-    id: number;            // lowest hex index in the lake, so it is stable
+    id: number;
     hexIds: number[];
-    x: number; y: number;  // bounding box in map pixels
+    x: number; y: number;
     w: number; h: number;
-    polys: Pt[][];         // hex outlines (water and swamp), relative to the bounding box
-    swampPolys: Pt[][];    // only the swamp hexes' outlines
-    shoreEdges: Edge[];    // edges that touch land, relative to the bounding box
-    spines: Edge[];        // center-to-center lines between connected hexes
+    polys: Pt[][];
+    swampPolys: Pt[][];
+    shoreEdges: Edge[];    // edges that touch land
+    openEdges: Edge[];     // edges on the map boundary: water continues past these
+    spines: Edge[];
 }
 
 // Where DisplayHex places a hex (same math as DisplayHexBlur)
@@ -45,15 +46,45 @@ function corners([cx, cy]: Pt): Pt[] {
 
 const edgeKey = (a: Pt, b: Pt) => `${Math.round(a[0] + b[0])},${Math.round(a[1] + b[1])}`;
 
-/** `waterHexes` holds every water AND swamp hex. Swamp is detected from the hex's background. */
+/**
+ * `waterHexes` holds every water AND swamp hex (swamp is detected from the background).
+ * `allHexes` is every hex in the map, used to find which edges sit on the map boundary.
+ */
 export function buildLakes(
     waterHexes: HexInfo[],
     hexesPerRow: number,
-    offset: CenterOffset
+    offset: CenterOffset,
+    allHexes: HexInfo[]
 ): Lake[] {
     const swampIds = new Set(
         waterHexes.filter(h => h.groundCover.background === ("swamp" as any)).map(h => h.index)
     );
+
+    const centerOf = (i: number): Pt => {
+        const [ox, oy] = hexOrigin(i, hexesPerRow);
+        return [ox + offset.dx, oy + offset.dy];
+    };
+
+    // Every hex center on the map, bucketed so "is there a hex at (x, y)?" is cheap
+    const BUCKET = 20;
+    const buckets = new Map<string, Pt[]>();
+    for (const h of allHexes) {
+        const c = centerOf(h.index);
+        const key = `${Math.floor(c[0] / BUCKET)},${Math.floor(c[1] / BUCKET)}`;
+        const list = buckets.get(key);
+        if (list) list.push(c);
+        else buckets.set(key, [c]);
+    }
+    const hexExistsAt = (x: number, y: number) => {
+        const bx = Math.floor(x / BUCKET), by = Math.floor(y / BUCKET);
+        for (let i = -1; i <= 1; i++) {
+            for (let j = -1; j <= 1; j++) {
+                const list = buckets.get(`${bx + i},${by + j}`);
+                if (list && list.some(c => Math.hypot(c[0] - x, c[1] - y) < 8)) return true;
+            }
+        }
+        return false;
+    };
 
     // 1. Union-find: hexes that share an edge belong to the same lake
     const parent = new Map<number, number>();
@@ -68,11 +99,10 @@ export function buildLakes(
 
     const polys = new Map<number, Pt[]>();
     const centers = new Map<number, Pt>();
-    const links: [number, number][] = [];   // pairs of hexes that share an edge
+    const links: [number, number][] = [];
     const owners = new Map<string, number>();
     for (const hex of waterHexes) {
-        const [ox, oy] = hexOrigin(hex.index, hexesPerRow);
-        const center: Pt = [ox + offset.dx, oy + offset.dy];
+        const center = centerOf(hex.index);
         const poly = corners(center);
         polys.set(hex.index, poly);
         centers.set(hex.index, center);
@@ -94,7 +124,7 @@ export function buildLakes(
         groups.set(root, [...(groups.get(root) ?? []), hex.index]);
     }
 
-    // 3. Per lake: bounding box + shoreline (edges used by exactly one hex) + spines
+    // 3. Per lake: bounding box + shoreline + open (map boundary) edges + spines
     return [...groups.values()].map((ids) => {
         const idSet = new Set(ids);
         const allPts = ids.flatMap(i => polys.get(i)!);
@@ -104,15 +134,22 @@ export function buildLakes(
         const h = Math.ceil(Math.max(...allPts.map(p => p[1]))) - y;
         const rel = (p: Pt): Pt => [p[0] - x, p[1] - y];
 
-        const edgeCount = new Map<string, { e: Edge; n: number }>();
+        const edgeCount = new Map<string, { e: Edge; n: number; open: boolean }>();
         for (const i of ids) {
             const poly = polys.get(i)!;
+            const c = centers.get(i)!;
             for (let k = 0; k < 6; k++) {
-                const a = rel(poly[k]), b = rel(poly[(k + 1) % 6]);
+                const pa = poly[k], pb = poly[(k + 1) % 6];
+                const a = rel(pa), b = rel(pb);
                 const key = edgeKey(a, b);
                 const found = edgeCount.get(key);
                 if (found) found.n++;
-                else edgeCount.set(key, { e: { a, b }, n: 1 });
+                else {
+                    // The neighbor across this edge is centered at the mirror of our center
+                    const nx = pa[0] + pb[0] - c[0];
+                    const ny = pa[1] + pb[1] - c[1];
+                    edgeCount.set(key, { e: { a, b }, n: 1, open: !hexExistsAt(nx, ny) });
+                }
             }
         }
 
@@ -120,13 +157,16 @@ export function buildLakes(
             .filter(([a, b]) => idSet.has(a) && idSet.has(b))
             .map(([a, b]) => ({ a: rel(centers.get(a)!), b: rel(centers.get(b)!) }));
 
+        const boundary = [...edgeCount.values()].filter(v => v.n === 1);
+
         return {
             id: Math.min(...ids),
             hexIds: ids,
             x, y, w, h,
             polys: ids.map(i => polys.get(i)!.map(rel)),
             swampPolys: ids.filter(i => swampIds.has(i)).map(i => polys.get(i)!.map(rel)),
-            shoreEdges: [...edgeCount.values()].filter(v => v.n === 1).map(v => v.e),
+            shoreEdges: boundary.filter(v => !v.open).map(v => v.e),
+            openEdges: boundary.filter(v => v.open).map(v => v.e),
             spines,
         };
     });
@@ -236,12 +276,18 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     const smoothChance = opts.smoothChance ?? 0.45;
     const seed = (opts.seed ?? 0) * 7919 + lake.id + 1;
 
-    // The un-smoothed field. Outside the hexes it continues as a negative
-    // distance, so blurring near the lake's outer edge behaves sensibly.
     const raw = (x: number, y: number) => {
         let d = Infinity;
         for (const e of lake.shoreEdges) d = Math.min(d, distToSeg(x, y, e));
-        if (!lake.polys.some(p => inPoly(x, y, p))) return -inset - d;
+        d = Math.min(d, 60);   // a lake with no shore at all is still finite
+
+        if (!lake.polys.some(p => inPoly(x, y, p))) {
+            // Past a map-boundary edge the water just keeps going, so the blur
+            // doesn't pull the lake away from the edge of the map.
+            let o = Infinity;
+            for (const e of lake.openEdges) o = Math.min(o, distToSeg(x, y, e));
+            return o < d ? d - inset : -inset - d;
+        }
 
         const fade = Math.min(1, d / inset);   // noise fades out near land
         const base = d - inset + fbm(x * scale, y * scale, seed) * wobble * fade;
