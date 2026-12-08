@@ -11,7 +11,6 @@ import DisplayPath from "./components/DisplayPath";
 import DisplayWater from "./components/DisplayWater";
 import { makeHexNeighbors } from "../utils/makeHexNeighbors";
 import type { ColorObject } from "./components/interfaces/color";
-import React from "react";
 
 interface Props {
     seed: number;
