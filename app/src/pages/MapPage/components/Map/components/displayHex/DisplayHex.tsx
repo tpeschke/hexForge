@@ -11,6 +11,7 @@ import DisplayPath from "./components/DisplayPath";
 import DisplayWater from "./components/DisplayWater";
 import { makeHexNeighbors } from "../utils/makeHexNeighbors";
 import type { ColorObject } from "./components/interfaces/color";
+import { heightMultipler, widthMultipler } from "../utils/multiplicationAmounts";
 
 interface Props {
     seed: number;
@@ -46,8 +47,8 @@ export default ({
 
         return (
             <div className="container" style={{
-                height: `${rows * 33}px`,
-                width: `${hexesPerRow * 110.5}px`,
+                height: `${rows * heightMultipler}px`,
+                width: `${hexesPerRow * widthMultipler}px`,
             }}>
                 {renderedHexes.map((hex) => (
                     <DisplayBaseHex

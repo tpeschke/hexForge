@@ -43,7 +43,7 @@ export default function PaintableHex({
     (isOddColumn ? 1 : 0);
   const row = Math.floor(index / 14) + 1;
 
-  const left = (index % hexesPerRow) * 108 + (!isOddRow ? 54 : 0);
+  const left = (index % hexesPerRow) * 107 + (!isOddRow ? 53 : 0);
   const top = Math.floor(index / hexesPerRow) * 31;
 
   const getDefaultBackground = (terrain: TerrainWithSubtype): { image: string | null, color: string } => {
@@ -85,7 +85,7 @@ export default function PaintableHex({
 
   return (
     <div
-      className="hex painting plains"
+      className="hex painting"
       style={{
         ...style,
         background: `${color} url(${baseHex}) center / 216% auto no-repeat`,

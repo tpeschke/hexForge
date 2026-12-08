@@ -5,6 +5,7 @@ import type Label from "../../interfaces/LabelInfo";
 import EditableLabel from "./components/EditableLabel";
 import { useEffect, useState } from "react";
 import DisplayHex from "./components/displayHex/DisplayHex";
+import { heightMultipler, widthMultipler } from "./components/utils/multiplicationAmounts";
 
 interface Props {
   seed: number;
@@ -56,8 +57,8 @@ export default function Map({
       <div
         className="container"
         style={{
-          height: `${rows * 33}px`,
-          width: `${hexesPerRow * 110.5}px`,
+          height: `${rows * heightMultipler}px`,
+          width: `${hexesPerRow * widthMultipler}px`,
         }}
         onMouseDown={(_) => setIsPainting(true)}
         onMouseUp={(_) => setIsPainting(false)}

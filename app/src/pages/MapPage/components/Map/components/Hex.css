@@ -38,7 +38,7 @@
 }
 
 .container > .hex.painting:hover {
-  border: 3px solid var(--highlight);
+  /* border: 3px solid var(--highlight); */
   z-index: 9;
 }
 

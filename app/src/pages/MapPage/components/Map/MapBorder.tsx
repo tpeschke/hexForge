@@ -37,7 +37,7 @@ export default function MapBorder({ children, rows, hexesPerRow }: Props) {
             className="border-clip"
             style={{
               height: `${(rows - 1.9) * 33}px`,
-              width: `${hexesPerRow * 106}px`,
+              width: `${hexesPerRow * 104.5}px`,
             }}>
             {children}
           </div>
