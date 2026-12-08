@@ -1,4 +1,3 @@
-"use client";
 import "./Faq.css";
 
 export default function FAQ() {

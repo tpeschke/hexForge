@@ -3,7 +3,7 @@ import { checkForContentTypeBeforeSending } from "../../utils/sendingFunctions";
 import shuffle from "../../utils/shuffle";
 import currentMaps from "../maps/fakeMapDB";
 import users from "./fakeUserDB";
-import loggedInUser from './loggedInuser'
+import loggedInUser from './loggedInUser'
 
 export async function getUserView(
     request: BasicParamsRequest,

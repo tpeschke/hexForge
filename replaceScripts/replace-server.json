@@ -1,0 +1,5 @@
+{
+    "files": "backend/server/dist/server/bestiary.js",
+    "from": "//../../app/dist/g",
+    "to": "/../../../../app/dist"
+}

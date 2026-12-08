@@ -1,0 +1,9 @@
+{
+    "files": [
+        "app/dist/**/*.js",
+        "backend/common/dist/**/*.js",
+        "backend/server/dist/**/*.js"
+    ],
+    "from": "/@hexforge/common//g",
+    "to": "@hexforge/common/dist/common/"
+}

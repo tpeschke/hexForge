@@ -1,4 +1,4 @@
-import { MapObject } from "../page";
+import { MapObject } from "@hexforge/common/interfaces/maps";
 
 export default (maps: MapObject[], orderDirection: boolean): MapObject[] => {
   if (orderDirection) {

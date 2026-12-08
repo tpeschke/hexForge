@@ -5,6 +5,7 @@
 
 .user-view h1 {
   font-family: var(--main-font);
+  text-align: left;
 }
 
 .user-view p {

@@ -1,4 +1,5 @@
-import { MapObject, orderOptions } from "../../../user/maps/page";
+import { MapObject } from "@hexforge/common/interfaces/maps";
+import { orderOptions } from "../ViewMaps";
 import sortByCreatedOn from "./sortByCreatedOn";
 import sortByName from "./sortByName";
 import sortByRecent from "./sortByRecent";
