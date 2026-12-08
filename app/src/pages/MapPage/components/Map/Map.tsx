@@ -34,16 +34,9 @@ export default function Map({
   deleteLabel,
 }: Props) {
   const [showHexPosition, setShowHexPosition] = useState(false);
-  const [zoom, setZoom] = useState(1);
 
   const handleKeyDown = (event: any) => {
-    if (event.key === "-" && zoom > 0.2) {
-      setZoom(zoom - 0.1);
-    } else if ((event.key === "=" || event.key === "+") && zoom < 3) {
-      setZoom(zoom + 0.1);
-    } else if (event.key === `~` || event.key === "`") {
-      setZoom(1);
-    } else if (event.key === "2" && !displayMap) {
+    if (event.key === "2" && !displayMap) {
       setShowHexPosition(!showHexPosition);
     }
   };
@@ -55,21 +48,17 @@ export default function Map({
   });
 
   if (displayMap) {
-    return <DisplayHex seed={seed} renderedHexes={renderedHexes} labels={labels} rows={rows} hexesPerRow={hexesPerRow} zoom={zoom} />
+    return <DisplayHex seed={seed} renderedHexes={renderedHexes} labels={labels} rows={rows} hexesPerRow={hexesPerRow} />
   }
 
   return (
-    <div
-      id="map"
-      className="map"
-      style={{
-        height: `${rows * 33}px`,
-        width: `${hexesPerRow * 110.5}px`,
-        transform: `scale(${zoom})`,
-      }}
-    >
+    <>
       <div
         className="container"
+        style={{
+          height: `${rows * 33}px`,
+          width: `${hexesPerRow * 110.5}px`,
+        }}
         onMouseDown={(_) => setIsPainting(true)}
         onMouseUp={(_) => setIsPainting(false)}
         onDragOver={(e) => {
@@ -99,6 +88,6 @@ export default function Map({
           ))}
         </>
       </div>
-    </div>
+    </>
   );
 }

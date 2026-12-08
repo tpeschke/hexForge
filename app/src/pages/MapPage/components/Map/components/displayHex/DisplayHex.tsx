@@ -18,7 +18,6 @@ interface Props {
     labels: Label[];
     rows: number;
     hexesPerRow: number;
-    zoom: number
 }
 
 export default ({
@@ -27,7 +26,6 @@ export default ({
     labels,
     rows,
     hexesPerRow,
-    zoom
 }: Props) => {
     const neighborIndices = useMemo(() => makeHexNeighbors(rows, hexesPerRow), [rows, hexesPerRow]);
     const childComponents = useMemo(() => {
@@ -47,7 +45,10 @@ export default ({
         const swampArrays = getTwoColors(colorDictionary.swampWater)
 
         return (
-            <div className="container">
+            <div className="container" style={{
+                height: `${rows * 33}px`,
+                width: `${hexesPerRow * 110.5}px`,
+            }}>
                 {renderedHexes.map((hex) => (
                     <DisplayBaseHex
                         key={hex.id}
@@ -94,11 +95,6 @@ export default ({
         <div
             id="map"
             className="map"
-            style={{
-                height: `${rows * 33}px`,
-                width: `${hexesPerRow * 110.5}px`,
-                transform: `scale(${zoom})`,
-            }}
         >
             {childComponents}
         </div>

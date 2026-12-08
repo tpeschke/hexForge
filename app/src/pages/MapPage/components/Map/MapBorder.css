@@ -1,10 +1,20 @@
+.zoom-handler {
+  overflow: auto;
+}
+
 .map-border {
   margin: 5px auto 0;
   max-height: 650px;
   overflow: auto;
   background: black;
+  display: flex;
+  justify-content: center;
+  align-items: center;
 }
 
-.map-border>div {
-  margin: auto;
+.map-border .border-clip {
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: center;
 }

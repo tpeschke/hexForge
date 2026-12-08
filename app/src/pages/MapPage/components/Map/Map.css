@@ -1,8 +1,5 @@
-.map {
-  overflow: hidden;
-}
-
 .container {
+  flex-shrink: 0;
   --s: 72px;
   --g: calc(0px + var(--s) / 2);
   position: relative;

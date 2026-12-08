@@ -11,7 +11,7 @@ interface Props {
 
 }
 
-export default function MapPage({  }: Props) {
+export default function MapPage({ }: Props) {
   const rows = 15
   const hexesPerRow = 7
 
@@ -66,7 +66,9 @@ export default function MapPage({  }: Props) {
         </button>
       </div>
 
-      <MapBorder>
+      <MapBorder
+        rows={rows}
+        hexesPerRow={hexesPerRow}>
         <Map
           seed={seed}
           displayMap={displayMap}
