@@ -47,6 +47,7 @@ button.delete {
 
 button.delete:hover {
   background: var(--warn-hover);
+  color: lightgray !important
 }
 
 button.delete:disabled {

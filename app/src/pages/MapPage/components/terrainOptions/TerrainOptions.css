@@ -46,11 +46,11 @@
   margin: 0;
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
+  background: var(--secondary-hover);
 }
 
 .terrain-palette .tab-window .tab-control button:hover {
   color: var(--basic);
-  background: var(--secondary-hover);
 }
 
 .terrain-palette .tab-window .tab-control button:disabled {
@@ -89,11 +89,16 @@
 .terrain-palette .tab-to-display > div button {
   margin-right: 10px;
   width: 100px;
+  color: black;
 }
 
-.terrain-palette .tab-to-display > div button:disabled {
+.terrain-palette .tab-to-display > div button:hover {
+  color: lightgray
+}
+
+.terrain-palette .tab-to-display > div button:disabled, .terrain-palette .tab-to-display > div button:hover:disabled {
   background: lightgray;
-  color: gray;
+  color: black;
 }
 
 .terrain-palette .label-options {
