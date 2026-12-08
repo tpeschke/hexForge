@@ -51,7 +51,7 @@ export default function MapPage({ }: Props) {
   };
 
   return (
-    <div className="map-edit">
+    <div className={"map-edit" + (isPainting ? ' painting-cursor' : '')}>
       <div className="render-button">
         {!displayMap && <p>Click and Hold Over Map to Paint</p>}
 

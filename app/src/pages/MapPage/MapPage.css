@@ -1,6 +1,10 @@
 .map-edit {
-    background: black;
-    padding-top: 15px;
+  background: black;
+  padding-top: 15px;
+}
+
+.map-edit.painting-cursor {
+  cursor: url("./assets/paintbrush-solid-full.svg") 16 16, auto;
 }
 
 .render-button {
@@ -14,7 +18,7 @@
   padding: 4px 16px;
 }
 
-.render-button > p {
+.render-button>p {
   margin: 0;
 }
 

@@ -10,8 +10,8 @@
 
 .home .home-banner .subtitle {
   position: absolute;
-  background: radial-gradient(circle, var(--basic) 80%, transparent 100%);
-  padding: 5px 35px;
+  background: radial-gradient(circle, var(--basic) 75%, transparent 100%);
+  padding: 5px 150px;
 }
 
 .home .home-banner .subtitle h2 {
