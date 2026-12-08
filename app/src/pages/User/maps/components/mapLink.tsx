@@ -1,7 +1,7 @@
 import { MapObject } from "@hexforge/common/interfaces/maps";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import mapNotFoundImage from '../../assets/mapNotFound.png'
+import mapNotFoundImage from '../../../../assets/mapNotFound.png'
 
 interface Props {
   map: MapObject;

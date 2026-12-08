@@ -2,8 +2,8 @@ import "./ViewMaps.css";
 import { useState } from "react";
 import reorderMaps from "./utilities/reorderMaps";
 import { Link } from "react-router-dom";
-import DeleteMap from "../../user/components/deleteMap";
-import MapLink from "../../user/components/mapLink";
+import DeleteMap from "../../pages/User/maps/components/deleteMap";
+import MapLink from "../../pages/User/maps/components/mapLink";
 import Modal from "../modal/Modal";
 import { MapObject } from '@hexforge/common/interfaces/maps'
 

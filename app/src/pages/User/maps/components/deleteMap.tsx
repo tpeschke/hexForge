@@ -1,4 +1,4 @@
-import type { MapObject } from "../../components/viewMaps/ViewMaps";
+import { MapObject } from "@hexforge/common/interfaces/maps";
 
 interface Props {
   map: MapObject;
