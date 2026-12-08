@@ -1,5 +1,6 @@
 import { useState } from "react";
 import "./profilePic.css";
+import placeholderImage from './placeholder.png'
 
 interface Props {
   userID: string;
@@ -13,19 +14,25 @@ export default function ProfilePic({ userID, size = "medium" }: Props) {
     large: 100,
   };
 
-  const [imageSource, setImageSource] = useState(userID);
+  const [imageSource, setImageSource] = useState(userID);  
+  const [hasError, setHasError] = useState(false);
+
+  const handleError = () => {
+    if (!hasError) {
+      setImageSource(placeholderImage);
+      setHasError(true)
+    }
+  };
 
   return (
     <div className={"profile-pic " + size}>
       <img
-        src={`/users/${imageSource}.jpg`}
+        src={imageSource}
         width={sizeDictionary[size]}
         height={sizeDictionary[size]}
         className="hidden md:block"
         alt="user icon"
-        onError={() => {
-          setImageSource("404");
-        }}
+        onError={handleError}
       />
     </div>
   );

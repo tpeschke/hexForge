@@ -1,5 +1,7 @@
+import { MapObject } from "@hexforge/common/interfaces/maps";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import type { MapObject } from "../../components/viewMaps/ViewMaps";
+import mapNotFoundImage from '../../assets/mapNotFound.png'
 
 interface Props {
   map: MapObject;
@@ -9,6 +11,16 @@ interface Props {
 export default function MapLink({ map, isOwner }: Props) {
   const { id, src, name } = map;
 
+  const [imageSource, setImageSource] = useState(src);
+  const [hasError, setHasError] = useState(false);
+
+  const handleError = () => {
+    if (!hasError) {
+      setImageSource(mapNotFoundImage);
+      setHasError(true)
+    }
+  };
+
   const linkEndpoint = isOwner ? `/user/editor/${id}` : `/community/view/${id}`;
 
   return (
@@ -16,7 +28,7 @@ export default function MapLink({ map, isOwner }: Props) {
       <Link to={linkEndpoint}>
         <div className="image-shell">
           <img
-            src={`/maps${src}`}
+            src={imageSource}
             width={250}
             height={0}
             sizes="100%"
@@ -25,6 +37,7 @@ export default function MapLink({ map, isOwner }: Props) {
             }}
             className="hidden md:block"
             alt={name}
+            onError={handleError}
           />
           <div className="overlay">
             <p>→</p>

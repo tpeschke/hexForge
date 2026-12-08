@@ -1,7 +1,9 @@
 import "./mapIcon.css";
 import { Link } from "react-router-dom";
-import type { MapObject } from "../../../components/viewMaps/ViewMaps";
 import ProfilePic from "../../../components/profilePic/profilePic";
+import { MapObject } from "@hexforge/common/interfaces/maps";
+import { useState } from "react";
+import mapNotFoundImage from '../../../assets/mapNotFound.png'
 
 interface Props {
   map: MapObject;
@@ -12,11 +14,21 @@ interface Props {
 export default function MapIcon({ map, showName, showCreator }: Props) {
   const { id, src, name, user, userID } = map;
 
+  const [imageSource, setImageSource] = useState(src);
+  const [hasError, setHasError] = useState(false);
+
+  const handleError = () => {
+    if (!hasError) {
+      setImageSource(mapNotFoundImage);
+      setHasError(true)
+    }
+  };
+
   return (
     <div className="community-icon image-shell">
       <Link to={`/community/view/${id}`}>
         <img
-          src={`/maps${src}`}
+          src={imageSource}
           width={250}
           height={0}
           sizes="100%"
@@ -25,6 +37,7 @@ export default function MapIcon({ map, showName, showCreator }: Props) {
           }}
           className="hidden md:block"
           alt={name}
+          onError={handleError}
         />
         <div className="overlay">
           <p>→</p>
