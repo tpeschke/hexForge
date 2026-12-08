@@ -2,7 +2,7 @@ import CommunityCreations from "./components/communityCreations/CommunityCreatio
 import HomeBanner from "./components/homeBanner/homeBanner";
 import Pricing from "./components/pricing/pricing";
 import TryYourself from "./components/tryYourself/tryYourself";
-import "./home.css";
+import "./Home.css";
 
 export default function Home() {
   return (

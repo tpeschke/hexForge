@@ -1,4 +1,4 @@
-import "./community.css";
+import "./Community.css";
 import { Link } from "react-router-dom";
 import ProfilePic from "../../components/profilePic/profilePic";
 import { getHelper } from "../../utils/requestHelper";

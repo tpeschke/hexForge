@@ -1,5 +1,5 @@
 import type { JSX } from "react/jsx-runtime";
-import "./modal.css";
+import "./Modal.css";
 
 interface Props {
   showModal: boolean;
