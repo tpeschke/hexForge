@@ -1,48 +1,52 @@
 import "./Label.css";
+import type { MouseEvent } from "react";
 import type Label from "../../../interfaces/LabelInfo";
 
 interface Props {
   label: Label;
   editLabel: Function;
   deleteLabel: Function;
+  startDragging: (event: MouseEvent, label: Label) => void;
+  dragging: boolean
 }
+
+const LEFT_MOUSE_BUTTON = 0;
 
 export default function EditableLabel({
   label,
   editLabel,
   deleteLabel,
+  startDragging,
+  dragging
 }: Props) {
   const { id, labelString, type, top, left, color } = label;
 
-  const trackMouse = (event: any) => {
+  const onMouseDown = (event: MouseEvent) => {
+    // Never let a click on a label start painting the map
     event.stopPropagation();
 
-    const screen = document.getElementById("map-border")?.clientWidth ?? 0;
-    const screenWithMargin = screen * 1.0361;
-    const mapContainer = document.getElementById("map")?.clientWidth ?? 0;
-    const leftOffset = Math.max(0, (screenWithMargin - mapContainer) / 2);
+    if (event.button !== LEFT_MOUSE_BUTTON) return;
 
-    const bannerOffset = 5 + 23 + 15 + 5;
+    // Let the text input and buttons behave normally
+    if ((event.target as HTMLElement).closest("input, button")) return;
 
-    const y = event.clientY - bannerOffset;
-    const x = event.clientX - leftOffset;
-
-    editLabel(id, { top: y, left: x });
+    startDragging(event, label);
+    event.preventDefault();
   };
 
   return (
     <div
       className="label editable"
-      onMouseDown={(event) => event.stopPropagation()}
-      onDragEnd={trackMouse}
-      draggable="true"
+      onMouseDown={onMouseDown}
       style={{
         top: `${top - 5}px`,
         left: `${left - 15}px`,
       }}
     >
       <div>
-        <p id={id} className="drag-circle"></p>
+        <div id={id} className={"drag-circle" + (dragging ? ' dragging' : '')}>
+          <i className="fa-regular fa-grip-lines"></i>
+        </div>
         <input
           className={`${type} ${color}`}
           value={labelString}

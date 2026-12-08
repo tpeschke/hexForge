@@ -70,8 +70,7 @@
   border-bottom: 1px solid white;
 }
 
-.label p {
-  background: transparent;
+.label div.drag-circle {
   padding: 2px;
   margin: 0;
   width: 15px;
@@ -79,6 +78,11 @@
   text-align: center;
   border-radius: 15px;
   cursor: grab;
+  margin-right: 5px;
+}
+
+.label div.drag-circle.dragging {
+  cursor: grabbing;
 }
 
 .label:hover p.black {
@@ -89,12 +93,21 @@
   background: white;
 }
 
-.label:hover p.drag-circle {
+.label div.drag-circle .fa-grip-lines {
+  color: transparent
+}
+
+.label:hover div.drag-circle {
+  border-radius: 100%;
   background: var(--highlight);
   box-shadow: 1px 1px 2px #000, 0px 0px 2px #000;
 }
 
-.label p.drag-circle:hover {
+.label:hover div.drag-circle .fa-grip-lines {
+  color: var(--basic)
+}
+
+.label div.drag-circle:hover {
   background: var(--highlight-hover);
 }
 

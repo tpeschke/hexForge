@@ -16,8 +16,8 @@ export default function labelHooks(): HookReturn {
         labelString: "New Label",
         type,
         color: "white",
-        top: 10,
-        left: 10,
+        top: 35,
+        left: 35,
       } as Label,
     ];
 

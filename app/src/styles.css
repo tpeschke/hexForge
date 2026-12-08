@@ -62,6 +62,7 @@ button.h1,
   font-size: 16px;
   font-weight: unset;
   margin: 0;
+  letter-spacing: 2px;
 }
 
 h2 {
