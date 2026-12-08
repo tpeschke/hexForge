@@ -9,7 +9,7 @@
     "build": "lerna run build && npm run replace",
     "replace": "npm run replace-common && npm run replace-server",
     "replace-server": "replace-in-file --configFile=replaceScripts/replace-server.json --verbose",
-    "replace-common": "replace-in-file --configFile=replaceScripts/replace-common-syntax.json --verbose",
+    "replace-common": "replace-in-file --configFile=replaceScripts/replace-common.json --verbose",
     "lint": "eslint .",
     "server": "npx tsx backend/server/hexforge.ts",
     "restart-server": "pm2 restart backend/server/dist/hexforge.js",
@@ -32,7 +32,8 @@
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.7"
+    "react-router-dom": "^7.18.7",
+    "replace-in-file": "^9.0.0"
   },
   "devDependencies": {
     "@babel/core": "^7.29.13",
