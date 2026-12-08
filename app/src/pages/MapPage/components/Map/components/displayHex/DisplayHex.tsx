@@ -11,6 +11,7 @@ import DisplayPath from "./components/DisplayPath";
 import DisplayWater from "./components/DisplayWater";
 import { makeHexNeighbors } from "../utils/makeHexNeighbors";
 import type { ColorObject } from "./components/interfaces/color";
+import React from "react";
 
 interface Props {
     seed: number;
@@ -30,32 +31,23 @@ export default ({
     zoom
 }: Props) => {
     const neighborIndices = useMemo(() => makeHexNeighbors(rows, hexesPerRow), [rows, hexesPerRow]);
+    const childComponents = useMemo(() => {
+        const colorPalette: ColorObject = {
+            swampWaterColor: colorDictionary.swampWater[getRandom(0, colorDictionary.swampWater.length - 1)],
+            hillColor: colorDictionary.dirt[getRandom(0, colorDictionary.dirt.length - 1)],
+            mountainColor: colorDictionary.stone[getRandom(0, colorDictionary.stone.length - 1)]
+        }
 
-    const colorPalette: ColorObject = {
-        swampWaterColor: colorDictionary.swampWater[getRandom(0, colorDictionary.swampWater.length - 1)],
-        hillColor: colorDictionary.dirt[getRandom(0, colorDictionary.dirt.length - 1)],
-        mountainColor: colorDictionary.stone[getRandom(0, colorDictionary.stone.length - 1)]
-    }
+        function getTwoColors(colors: string[]): [string, string] {
+            const first = Math.floor(Math.random() * colors.length);
+            let second = Math.floor(Math.random() * (colors.length - 1));
+            if (second >= first) second++;
+            return [colors[first], colors[second]];
+        }
 
-    function getTwoColors(colors: string[]): [string, string] {
-        const first = Math.floor(Math.random() * colors.length);
-        let second = Math.floor(Math.random() * (colors.length - 1));
-        if (second >= first) second++;
-        return [colors[first], colors[second]];
-    }
+        const swampArrays = getTwoColors(colorDictionary.swampWater)
 
-    const swampArrays = getTwoColors(colorDictionary.swampWater)
-
-    return (
-        <div
-            id="map"
-            className="map"
-            style={{
-                height: `${rows * 33}px`,
-                width: `${hexesPerRow * 110.5}px`,
-                transform: `scale(${zoom})`,
-            }}
-        >
+        return (
             <div className="container">
                 {renderedHexes.map((hex) => (
                     <DisplayBaseHex
@@ -96,6 +88,20 @@ export default ({
                     />
                 ))}
             </div>
+        )
+    }, [seed, renderedHexes, labels, rows, hexesPerRow])
+
+    return (
+        <div
+            id="map"
+            className="map"
+            style={{
+                height: `${rows * 33}px`,
+                width: `${hexesPerRow * 110.5}px`,
+                transform: `scale(${zoom})`,
+            }}
+        >
+            {childComponents}
         </div>
     );
 }
