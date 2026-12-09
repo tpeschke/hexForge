@@ -27,9 +27,9 @@ interface Props {
 
 export default function PaintableHex({
   hex,
-  updateHex,
   hexesPerRow,
   showHexPosition,
+  updateHex,
 }: Props) {
   const { id, index, style, groundCover } = hex;
 

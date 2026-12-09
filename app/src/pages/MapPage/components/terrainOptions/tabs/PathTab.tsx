@@ -2,7 +2,6 @@ import type { PathObject } from "../../../hooks/hexHooks";
 import type { PathTypes } from "../../../interfaces/HexInfo";
 
 interface Props {
-  displayMap: boolean;
   isPaintingPath: PathObject | null;
   togglePath: Function;
 }
@@ -13,7 +12,6 @@ interface PathOption {
 }
 
 export default function PathTab({
-  displayMap,
   isPaintingPath,
   togglePath,
 }: Props) {
@@ -31,8 +29,7 @@ export default function PathTab({
               <button
                 disabled={
                   (isPaintingPath?.action === "add" &&
-                    isPaintingPath?.type === option) ||
-                  displayMap
+                    isPaintingPath?.type === option)
                 }
                 onClick={(_) => togglePath({ action: "add", type: option })}
               >
@@ -41,8 +38,7 @@ export default function PathTab({
               <button
                 disabled={
                   (isPaintingPath?.action === "delete" &&
-                    isPaintingPath?.type === option) ||
-                  displayMap
+                    isPaintingPath?.type === option)
                 }
                 onClick={(_) => togglePath({ action: "delete", type: option })}
                 className="delete"
@@ -53,7 +49,7 @@ export default function PathTab({
           );
         })}
       </div>
-      <p className={displayMap ? "disabled" : ""}>
+      <p>
         Paths on an edge hex will automatically go off the edge on display if
         they terminate
       </p>

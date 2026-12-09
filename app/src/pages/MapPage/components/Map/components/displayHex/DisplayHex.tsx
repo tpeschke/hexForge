@@ -12,6 +12,7 @@ import DisplayWater from "./components/DisplayWater";
 import { makeHexNeighbors } from "../utils/makeHexNeighbors";
 import type { ColorObject } from "./components/interfaces/color";
 import { heightMultipler, widthMultipler } from "../utils/multiplicationAmounts";
+import DisplayHexBorders from "./components/DisplayHexBorders";
 
 interface Props {
     seed: number;
@@ -19,6 +20,7 @@ interface Props {
     labels: Label[];
     rows: number;
     hexesPerRow: number;
+    showHexOnDisplay: boolean
 }
 
 export default ({
@@ -27,6 +29,7 @@ export default ({
     labels,
     rows,
     hexesPerRow,
+    showHexOnDisplay
 }: Props) => {
     const neighborIndices = useMemo(() => makeHexNeighbors(rows, hexesPerRow), [rows, hexesPerRow]);
     const childComponents = useMemo(() => {
@@ -35,47 +38,44 @@ export default ({
             mountainColor: colorDictionary.stone[getRandom(0, colorDictionary.stone.length - 1)]
         }
 
-        function getTwoColors(colors: string[]): [string, string] {
-            const first = Math.floor(Math.random() * colors.length);
-            let second = Math.floor(Math.random() * (colors.length - 1));
-            if (second >= first) second++;
-            return [colors[first], colors[second]];
-        }
-
-
         const swampArrays: [string, string] = [colorDictionary.water[0], colorDictionary.swampWater[getRandom(0, colorDictionary.swampWater.length - 1)]]
 
         return (
-            <div className="container" style={{
-                height: `${rows * heightMultipler}px`,
-                width: `${hexesPerRow * widthMultipler}px`,
-            }}>
-                {renderedHexes.map((hex) => (
-                    <DisplayBaseHex
-                        key={hex.id}
-                        hex={hex}
-                        hexesPerRow={hexesPerRow}
-                    />
-                ))}
-                {labels.map((label) => (
-                    <DisplayLabel key={label.id} label={label} />
-                ))}
-                {renderedHexes.map((hex) => (
-                    <DisplayHexBlur
-                        key={hex.id}
-                        hex={hex}
-                        hexesPerRow={hexesPerRow}
-                        colorPalette={colorPalette}
-                    />
-                ))}
-                {renderedHexes.map((hex) => (
-                    <DisplayPath
-                        key={hex.id}
-                        hex={hex}
-                        hexesPerRow={hexesPerRow}
-                        seed={seed}
-                    />
-                ))}
+            <>
+                {
+                    renderedHexes.map((hex) => (
+                        <DisplayBaseHex
+                            key={`${hex.id}-base`}
+                            hex={hex}
+                            hexesPerRow={hexesPerRow}
+                        />
+                    ))
+                }
+                {
+                    labels.map((label) => (
+                        <DisplayLabel key={`${label.id}-label`} label={label} />
+                    ))
+                }
+                {
+                    renderedHexes.map((hex) => (
+                        <DisplayHexBlur
+                            key={`${hex.id}-blur`}
+                            hex={hex}
+                            hexesPerRow={hexesPerRow}
+                            colorPalette={colorPalette}
+                        />
+                    ))
+                }
+                {
+                    renderedHexes.map((hex) => (
+                        <DisplayPath
+                            key={`${hex.id}-path`}
+                            hex={hex}
+                            hexesPerRow={hexesPerRow}
+                            seed={seed}
+                        />
+                    ))
+                }
 
                 <DisplayWater
                     hexes={renderedHexes}
@@ -84,16 +84,18 @@ export default ({
                     swampColors={swampArrays}
                 />
 
-                {renderedHexes.map((hex) => (
-                    <DisplayHexDecoration
-                        key={hex.id}
-                        hex={hex}
-                        neighborIndices={neighborIndices}
-                        hexesPerRow={hexesPerRow}
-                        colorPalette={colorPalette}
-                    />
-                ))}
-            </div>
+                {
+                    renderedHexes.map((hex) => (
+                        <DisplayHexDecoration
+                            key={`${hex.id}-decor`}
+                            hex={hex}
+                            neighborIndices={neighborIndices}
+                            hexesPerRow={hexesPerRow}
+                            colorPalette={colorPalette}
+                        />
+                    ))
+                }
+            </>
         )
     }, [seed, renderedHexes, labels, rows, hexesPerRow])
 
@@ -102,7 +104,21 @@ export default ({
             id="map"
             className="map"
         >
-            {childComponents}
+            <div className="container" style={{
+                height: `${rows * heightMultipler}px`,
+                width: `${hexesPerRow * widthMultipler}px`,
+            }}>
+                {childComponents}
+                {
+                    showHexOnDisplay && renderedHexes.map((hex) => (
+                        <DisplayHexBorders
+                            key={`${hex.id}-border`}
+                            hex={hex}
+                            hexesPerRow={hexesPerRow}
+                        />
+                    ))
+                }
+            </div>
         </div>
     );
 }

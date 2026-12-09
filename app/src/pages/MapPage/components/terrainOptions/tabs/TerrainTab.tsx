@@ -7,13 +7,11 @@ interface TerrainOption {
 }
 
 interface Props {
-  displayMap: boolean;
   terrainToPaint: TerrainWithSubtype | null;
   toggleTerrain: Function;
 }
 
 export default function TerrainTab({
-  displayMap,
   terrainToPaint,
   toggleTerrain,
 }: Props) {
@@ -74,8 +72,7 @@ export default function TerrainTab({
                   onClick={(_) => toggleTerrain(terrain, subtype)}
                   disabled={
                     (terrainToPaint?.background === terrain &&
-                      terrainToPaint?.subtype === subtype) ||
-                    displayMap
+                      terrainToPaint?.subtype === subtype)
                   }
                 >
                   {label}

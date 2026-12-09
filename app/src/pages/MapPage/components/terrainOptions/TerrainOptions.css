@@ -7,7 +7,7 @@
 }
 
 .terrain-palette.disabled {
-  visibility: hidden;
+  display: none;
 }
 
 .terrain-palette > div {

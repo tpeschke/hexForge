@@ -6,13 +6,11 @@ interface LandmarkOption {
 }
 
 interface Props {
-  displayMap: boolean;
   isPaintingLandmark: LandmarkBackgrounds | null | "remove";
   toggleLandmark: Function;
 }
 
 export default function LandmarkTab({
-  displayMap,
   isPaintingLandmark,
   toggleLandmark,
 }: Props) {
@@ -46,7 +44,7 @@ export default function LandmarkTab({
               return (
                 <button
                   key={landmark}
-                  disabled={isPaintingLandmark === landmark || displayMap}
+                  disabled={isPaintingLandmark === landmark}
                   onClick={(_) => toggleLandmark(landmark)}
                 >
                   {label}
@@ -58,7 +56,7 @@ export default function LandmarkTab({
       })}
       <div>
         <button
-          disabled={isPaintingLandmark === "remove" || displayMap}
+          disabled={isPaintingLandmark === "remove"}
           onClick={(_) => toggleLandmark("remove")}
           className="delete"
         >

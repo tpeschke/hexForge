@@ -6,6 +6,7 @@ import hexHooks from "./hooks/hexHooks";
 import labelHooks from "./hooks/labelHooks";
 import mapHooks from "./hooks/mapHooks";
 import { useEffect } from "react";
+import DisplayOptions from './components/terrainOptions/DisplayOptions';
 
 interface Props {
 
@@ -28,7 +29,7 @@ export default function MapPage({ }: Props) {
     [terrainToPaint, setTerrainToPaint],
   ] = hexHooks(rows, hexesPerRow);
 
-  const [displayMap, seed, rerenderDrawnMap, toggleDisplayMap] = mapHooks(
+  const [displayMap, seed, rerenderDrawnMap, toggleDisplayMap, showHexOnDisplay, setShowHexOnDisplay] = mapHooks(
     hexes,
     setRenderedHexes,
     setIsPainting
@@ -81,19 +82,30 @@ export default function MapPage({ }: Props) {
           updateHex={updateHex}
           editLabel={editLabel}
           deleteLabel={deleteLabel}
+          showHexOnDisplay={showHexOnDisplay}
         />
       </MapBorder>
 
-      <TerrainOptions
-        displayMap={displayMap}
-        terrainToPaint={terrainToPaint}
-        setTerrainToPaint={setTerrainToPaint}
-        isPaintingPath={isPaintingPath}
-        setIsPaintingPath={setIsPaintingPath}
-        isPaintingLandmark={isPaintingLandmark}
-        setIsPaintingLandmark={setIsPaintingLandmark}
-        addLabel={addLabel}
-      />
+      {displayMap ? (
+        <div className="terrain-palette">
+          <DisplayOptions
+            showHexOnDisplay={showHexOnDisplay}
+            setShowHexOnDisplay={setShowHexOnDisplay}
+          />
+        </div>
+      ) : (
+        <div className="terrain-palette">
+          <TerrainOptions
+            terrainToPaint={terrainToPaint}
+            setTerrainToPaint={setTerrainToPaint}
+            isPaintingPath={isPaintingPath}
+            setIsPaintingPath={setIsPaintingPath}
+            isPaintingLandmark={isPaintingLandmark}
+            setIsPaintingLandmark={setIsPaintingLandmark}
+            addLabel={addLabel}
+          />
+        </div>
+      )}
 
       <div className="shortcuts">
         <h2>Shortcuts</h2>
@@ -114,6 +126,6 @@ export default function MapPage({ }: Props) {
           </div>
         </div>
       </div>
-    </div>
+    </div >
   );
 }

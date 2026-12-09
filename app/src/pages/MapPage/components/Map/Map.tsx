@@ -19,6 +19,7 @@ interface Props {
   updateHex: Function;
   editLabel: Function;
   deleteLabel: Function;
+  showHexOnDisplay: boolean
 }
 
 export default function Map({
@@ -33,6 +34,7 @@ export default function Map({
   setIsPainting,
   editLabel,
   deleteLabel,
+  showHexOnDisplay
 }: Props) {
   const [showHexPosition, setShowHexPosition] = useState(false);
 
@@ -104,7 +106,16 @@ export default function Map({
   });
 
   if (displayMap) {
-    return <DisplayHex seed={seed} renderedHexes={renderedHexes} labels={labels} rows={rows} hexesPerRow={hexesPerRow} />
+    return (
+      <DisplayHex
+        seed={seed}
+        renderedHexes={renderedHexes}
+        labels={labels}
+        rows={rows}
+        hexesPerRow={hexesPerRow}
+        showHexOnDisplay={showHexOnDisplay}
+      />
+    )
   }
 
   return (

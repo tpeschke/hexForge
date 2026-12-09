@@ -8,7 +8,6 @@ import type { LandmarkBackgrounds } from "../../interfaces/HexInterfaces/landmar
 import type { TerrainWithSubtype, Terrain, SubtypeTypes } from "../../interfaces/HexInterfaces/terrain";
 
 interface Props {
-  displayMap: boolean;
   terrainToPaint: TerrainWithSubtype | null;
   setTerrainToPaint: Function;
   isPaintingPath: PathObject | null;
@@ -19,7 +18,6 @@ interface Props {
 }
 
 export default function TerrainOptions({
-  displayMap,
   terrainToPaint,
   setTerrainToPaint,
   isPaintingPath,
@@ -56,72 +54,65 @@ export default function TerrainOptions({
 
   return (
     <>
-      <div className={"terrain-palette" + (displayMap ? " disabled" : "")}>
-        <div className="tab-window">
-          <div className="tab-control">
-            <button
-              disabled={displayMap || tab === 0}
-              onClick={(_) => setTab(0)}
-            >
-              Terrain
-            </button>
-            <button
-              disabled={displayMap || tab === 1}
-              onClick={(_) => setTab(1)}
-            >
-              Landmarks
-            </button>
-            <button
-              disabled={displayMap || tab === 2}
-              onClick={(_) => setTab(2)}
-            >
-              Paths
-            </button>
-          </div>
-          <div className="tab-to-display">
-            {tab === 0 && (
-              <TerrainTab
-                displayMap={displayMap}
-                terrainToPaint={terrainToPaint}
-                toggleTerrain={toggleTerrain}
-              />
-            )}
-            {tab === 1 && (
-              <LandmarkTab
-                displayMap={displayMap}
-                isPaintingLandmark={isPaintingLandmark}
-                toggleLandmark={toggleLandmark}
-              />
-            )}
-            {tab === 2 && (
-              <PathTab
-                displayMap={displayMap}
-                isPaintingPath={isPaintingPath}
-                togglePath={togglePath}
-              />
-            )}
-          </div>
+      <div className="tab-window">
+        <div className="tab-control">
+          <button
+            disabled={tab === 0}
+            onClick={(_) => setTab(0)}
+          >
+            Terrain
+          </button>
+          <button
+            disabled={tab === 1}
+            onClick={(_) => setTab(1)}
+          >
+            Landmarks
+          </button>
+          <button
+            disabled={tab === 2}
+            onClick={(_) => setTab(2)}
+          >
+            Paths
+          </button>
         </div>
-        <div className="label-options">
-          <button
-            disabled={displayMap}
-            className="h1"
-            onClick={(_) => addLabel("h1")}
-          >
-            H1 Label
-          </button>
-          <button
-            disabled={displayMap}
-            className="h2"
-            onClick={(_) => addLabel("h2")}
-          >
-            H2 Label
-          </button>
+        <div className="tab-to-display">
+          {tab === 0 && (
+            <TerrainTab
+              terrainToPaint={terrainToPaint}
+              toggleTerrain={toggleTerrain}
+            />
+          )}
+          {tab === 1 && (
+            <LandmarkTab
+              isPaintingLandmark={isPaintingLandmark}
+              toggleLandmark={toggleLandmark}
+            />
+          )}
+          {tab === 2 && (
+            <PathTab
+              isPaintingPath={isPaintingPath}
+              togglePath={togglePath}
+            />
+          )}
+        </div>
+      </div>
+      <div className="label-options">
+        <button
+          className="h1"
+          onClick={(_) => addLabel("h1")}
+        >
+          H1 Label
+        </button>
+        <button
+          className="h2"
+          onClick={(_) => addLabel("h2")}
+        >
+          H2 Label
+        </button>
 
-          <p className={displayMap ? "disabled" : ""}>
-            While hovering over a label, grab the gold circle to move it around
-          </p>
-        </div>
+        <p>
+          While hovering over a label, grab the gold circle to move it around
+        </p>
       </div>
     </>
   );
