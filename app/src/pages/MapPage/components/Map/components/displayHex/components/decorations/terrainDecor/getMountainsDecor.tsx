@@ -25,11 +25,10 @@ export default (hexIndex: number, neighbors: number[], color: string) => {
 }
 
 export function getMountainObject(hexIndex: number, index: number | string): Mountain {
-    const size = getRandom(35, 80);
-    const top = getRandom(15 - (size / 2), 15 + (size / 2));
-    const left = getRandom((size / 2) - 10, 15 + (size / 2))
+    const size = getRandom(100, 120);
+    const top = getRandom(0, 24);
+    const left = getRandom(15, 90 - size)
 
-        ;
     const mountain = mountains[getRandom(0, mountains.length - 1)];
 
     const isFlipped = getRandom(0, 1) === 1;

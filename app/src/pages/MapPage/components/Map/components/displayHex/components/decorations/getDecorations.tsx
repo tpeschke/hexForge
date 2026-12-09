@@ -27,7 +27,7 @@ export default (groundCover: GroundCover, hexIndex: number, neighbors: number[],
     } else if (background === HILLS) {
         return Array.from({ length: getRandom(5, 8) }).reduce(getHillsDecor(hexIndex, hillColor), startingDecor);
     } else if (background === MOUNTAINS) {
-        return Array.from({ length: getRandom(8, 10) }).reduce(getMountainsDecor(hexIndex, neighbors, mountainColor), startingDecor);
+        return Array.from({ length: getRandom(2, 3) }).reduce(getMountainsDecor(hexIndex, neighbors, mountainColor), startingDecor);
     }
 
     return []
