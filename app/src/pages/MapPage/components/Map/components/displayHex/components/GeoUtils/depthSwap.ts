@@ -417,7 +417,7 @@ function warnIfTrapped(target: Element, root: Element) {
  * Keeps z-indexes up to date whenever anything on the page moves or changes.
  * Call it once per group of objects (e.g. once per hex, or once for the whole map).
  */
-export function useDepthZIndex(classNames: string[], options: DepthOptions = {}) {
+export function useDepthZIndex(decorationNumber: number, classNames: string[], options: DepthOptions = {}) {
   const key = classNames.filter(Boolean).join(" ");
   const optionsRef = useRef(options);
   optionsRef.current = options;
@@ -428,7 +428,7 @@ export function useDepthZIndex(classNames: string[], options: DepthOptions = {})
     const run = () => applyDepthZIndex(names, optionsRef.current);
     run();
     return subscribe(run);
-  }, [key]);
+  }, [key, decorationNumber]);
 }
 
 /**

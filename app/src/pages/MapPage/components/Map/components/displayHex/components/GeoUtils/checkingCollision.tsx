@@ -542,40 +542,76 @@ type DepthInfo = {
   target: HTMLElement;
   rect: DOMRect;                   // on-screen box of the visible picture
   baseZ: number;                   // z from the object's lowest point
+  footX: number;                   // screen x of the lowest point of the hit shape
+  footY: number;                   // map-space y of that point
   groundAt: (screenX: number) => number; // map-space y of the object's ground at this screen x
 };
+
+// Screen points along the bottom of the red hit shape ([] if it has no readable shape)
+function hitShapePoints(anchor: Element): Point[] {
+  const selector = "canvas, img, path, polygon, polyline, circle, ellipse, rect";
+  const el = anchor.matches(selector) || maskSrcOf(anchor)
+    ? anchor
+    : anchor.querySelector(selector) ?? anchor;
+
+  if (el instanceof SVGGeometryElement) {
+    const ctm = el.getScreenCTM();
+    if (!ctm) return [];
+    const length = el.getTotalLength();
+    return Array.from({ length: 401 }, (_, i) => {
+      const p = el.getPointAtLength((i / 400) * length).matrixTransform(ctm);
+      return { x: p.x, y: p.y };
+    });
+  }
+
+  const mask = maskOf(el);
+  if (!mask) return [];
+  const f = getFrame(el);
+  const points: Point[] = [];
+  columnBottoms(mask).forEach((bottom, ix) => {
+    if (bottom >= 0) points.push(toScreen(f, ((ix + 0.5) / mask.w) * f.w, bottom * f.h));
+  });
+  return points;
+}
 
 function depthInfo(obj: DepthObject, rootEl: Element, rootFrame: Frame, base: number): DepthInfo {
   const { el, anchor } = obj;
   const pic = pictureOf(el);
   const toMapY = (p: Point) => toLocal(rootFrame, p.x, p.y).y;
-  const foot = anchor ? footOf(anchor) : visibleFootOf(el);
-  const footY = toMapY(foot);
 
-  let groundAt = (_x: number) => footY;
+  // With a hit area, use only its shape. Without one, use the picture.
+  const points = hitShapePoints(anchor ?? pic).map(p => ({ x: p.x, y: toMapY(p) }));
 
-  // No base div: follow the image's own visible bottom, column by column
-  const mask = anchor ? null : maskOf(pic);
-  if (mask) {
-    const cols = columnBottoms(mask);
-    const f = getFrame(pic);
-    groundAt = (screenX: number) => {
-      const lx = toLocal(f, screenX, f.cy).x;
-      let ix = Math.max(0, Math.min(mask.w - 1, Math.floor((lx / f.w) * mask.w)));
-      // Empty column (transparent edge): use the nearest column with art in it
-      for (let d = 0; cols[ix] < 0 && d < mask.w; d++) {
-        if (ix - d >= 0 && cols[ix - d] >= 0) { ix -= d; break; }
-        if (ix + d < mask.w && cols[ix + d] >= 0) { ix += d; break; }
-      }
-      if (cols[ix] < 0) return footY;
-      return toMapY(toScreen(f, lx, cols[ix] * f.h));
+  let footX: number;
+  let footY: number;
+  let groundAt: (screenX: number) => number;
+
+  if (points.length) {
+    footY = points.reduce((max, p) => Math.max(max, p.y), -Infinity);
+    const lowest = points.filter(p => p.y >= footY - 1);
+    footX = lowest.reduce((sum, p) => sum + p.x, 0) / lowest.length;
+
+    // Bottom edge of the shape at this x (nearest edge if x is outside it)
+    groundAt = (x: number) => {
+      const nearest = points.reduce((d, p) => Math.min(d, Math.abs(p.x - x)), Infinity);
+      return points.reduce(
+        (max, p) => (Math.abs(p.x - x) <= nearest + 2 ? Math.max(max, p.y) : max),
+        -Infinity
+      );
     };
+  } else {
+    const foot = anchor ? footOf(anchor) : visibleFootOf(el);
+    footX = foot.x;
+    footY = toMapY(foot);
+    groundAt = () => footY;
   }
 
   return {
     target: layerOf(el, rootEl),
     rect: pic.getBoundingClientRect(),
     baseZ: Math.max(0, Math.round(footY + base)),
+    footX,
+    footY,
     groundAt,
   };
 }
@@ -584,12 +620,11 @@ function depthInfo(obj: DepthObject, rootEl: Element, rootFrame: Frame, base: nu
  * Sets each object's z-index so that whichever object stands lower on the map
  * draws on top.
  *
- * Each object starts from a z-index equal to how far down the map its lowest
- * point is, which keeps hexes consistent with each other. Then every pair of
- * overlapping objects is compared at the place where they overlap: objects with
- * a base div use that, image objects without one use the bottom of their
- * visible pixels in that column. So a tree beside a castle's raised side wall
- * goes in front, even though the castle's front wall is lower than the tree.
+ * Each object starts from a z-index equal to how far down the map the lowest
+ * point of its hit shape is, which keeps hexes consistent with each other. Then
+ * every pair of overlapping objects is compared where the narrower one stands:
+ * its lowest point against the wider one's hit shape at that x. Objects without
+ * a hit area use the visible pixels of their image instead.
  * z-indexes are only ever raised from the starting value to satisfy those pairs.
  *
  * If the matched element isn't positioned, its nearest positioned ancestor gets
@@ -612,14 +647,20 @@ export function applyDepthZIndex(classNames: string[], options: DepthOptions = {
   const behind: number[][] = info.map(() => []);
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < n; j++) {
-      const a = info[i].rect, b = info[j].rect;
-      if (!rectsOverlap(a, b)) continue;
-      const x = (Math.max(a.left, b.left) + Math.min(a.right, b.right)) / 2;
-      const gi = info[i].groundAt(x);
-      const gj = info[j].groundAt(x);
+      if (!rectsOverlap(info[i].rect, info[j].rect)) continue;
+
+      // Compare where the narrower object stands
+      const [s, l] = info[i].rect.width <= info[j].rect.width ? [i, j] : [j, i];
+      const small = info[s], large = info[l];
+      const largeGround = large.groundAt(small.footX);
+
       // Ties fall back to the starting z, then DOM order (later = on top)
-      const iInFront = gi !== gj ? gi > gj : info[i].baseZ > info[j].baseZ;
-      if (iInFront) behind[i].push(j); else behind[j].push(i);
+      const smallInFront =
+        small.footY !== largeGround ? small.footY > largeGround :
+        small.baseZ !== large.baseZ ? small.baseZ > large.baseZ :
+        s > l;
+
+      if (smallInFront) behind[s].push(l); else behind[l].push(s);
     }
   }
 
