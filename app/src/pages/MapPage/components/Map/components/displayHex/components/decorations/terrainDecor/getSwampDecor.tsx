@@ -16,9 +16,9 @@ interface Swamp {
     isFlipped: boolean
 }
 
-export default (hexIndex: number, neighbors: number[], color: string) => {
+export default (hexIndex: number, neighbors: number[]) => {
     return (swampPieces: React.JSX.Element[], _: any, index: number) => {        
-        return [...swampPieces, <SwampGrass key={`hex-${hexIndex}-swamp-${index}`} neighbors={neighbors} color={color} {...getGrassObject(hexIndex, index)} />]
+        return [...swampPieces, <SwampGrass key={`hex-${hexIndex}-swamp-${index}`} neighbors={neighbors} {...getGrassObject(hexIndex, index)} />]
     }
 }
 
@@ -44,7 +44,6 @@ function getGrassObject(hexIndex: number, index: number | string): Swamp {
 
 interface Props extends Swamp {
     neighbors: number[],
-    color: string
 }
 
 function SwampGrass({ hexIndex, index, neighbors, size, top, left, swamp, isFlipped }: Props): React.JSX.Element {

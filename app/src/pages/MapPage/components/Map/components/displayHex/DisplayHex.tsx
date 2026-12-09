@@ -31,7 +31,6 @@ export default ({
     const neighborIndices = useMemo(() => makeHexNeighbors(rows, hexesPerRow), [rows, hexesPerRow]);
     const childComponents = useMemo(() => {
         const colorPalette: ColorObject = {
-            swampWaterColor: colorDictionary.swampWater[getRandom(0, colorDictionary.swampWater.length - 1)],
             hillColor: colorDictionary.dirt[getRandom(0, colorDictionary.dirt.length - 1)],
             mountainColor: colorDictionary.stone[getRandom(0, colorDictionary.stone.length - 1)]
         }
@@ -43,7 +42,8 @@ export default ({
             return [colors[first], colors[second]];
         }
 
-        const swampArrays = getTwoColors(colorDictionary.swampWater)
+
+        const swampArrays: [string, string] = [colorDictionary.water[0], colorDictionary.swampWater[getRandom(0, colorDictionary.swampWater.length - 1)]]
 
         return (
             <div className="container" style={{

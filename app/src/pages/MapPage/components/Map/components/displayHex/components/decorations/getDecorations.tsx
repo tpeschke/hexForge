@@ -12,14 +12,14 @@ import getSwampDecor from "./terrainDecor/getSwampDecor";
 
 export default (groundCover: GroundCover, hexIndex: number, neighbors: number[], colorPalette: ColorObject) => {
     const { background, landmark, subtype } = groundCover;
-    const { swampWaterColor, hillColor, mountainColor } = colorPalette
+    const { hillColor, mountainColor } = colorPalette
 
     const startingDecor = landmark ? getLandmarkDecor(landmark, hexIndex) : [] as React.JSX.Element[];
 
     if (background === PLAINS) {
         return Array.from({ length: getRandomWeighted([0, 0, 0, 1, 1, 1, 2]) }).reduce(getPlainsDecor(hexIndex), startingDecor);
     } else if (background === SWAMP) {
-        return Array.from({ length: getRandom(15, 20) }).reduce(getSwampDecor(hexIndex, neighbors, swampWaterColor), startingDecor);
+        return Array.from({ length: getRandom(15, 20) }).reduce(getSwampDecor(hexIndex, neighbors), startingDecor);
     } else if (background === FOREST && subtype === LIGHT) {
         return Array.from({ length: getRandom(8, 10) }).reduce(getForestDecor(hexIndex, neighbors), startingDecor);
     } else if (background === FOREST) {
