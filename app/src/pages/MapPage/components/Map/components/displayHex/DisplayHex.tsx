@@ -97,7 +97,7 @@ export default ({
                 }
             </>
         )
-    }, [seed, renderedHexes, labels, rows, hexesPerRow])
+    }, [seed])
 
     return (
         <div
