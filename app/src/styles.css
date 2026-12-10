@@ -45,7 +45,6 @@ button.delete:disabled {
   background: var(--warn-hover);
 }
 
-h1,
 button.h1,
 .label input.h1 {
   font-family: var(--main-font);
