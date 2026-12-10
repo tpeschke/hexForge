@@ -103,6 +103,18 @@ export default ({
         )
     }, [seed])
 
+    const hexBorders = useMemo(() => {
+        return (
+            showHexOnDisplay && renderedHexes.map((hex) => (
+                <DisplayHexBorders
+                    key={`${hex.id}-border`}
+                    hex={hex}
+                    hexesPerRow={hexesPerRow}
+                />
+            ))
+        )
+    }, [showHexOnDisplay])
+
     return (
         <div
             id="map"
@@ -113,15 +125,7 @@ export default ({
                 width: `${hexesPerRow * widthMultipler}px`,
             }}>
                 {childComponents}
-                {
-                    showHexOnDisplay && renderedHexes.map((hex) => (
-                        <DisplayHexBorders
-                            key={`${hex.id}-border`}
-                            hex={hex}
-                            hexesPerRow={hexesPerRow}
-                        />
-                    ))
-                }
+                {hexBorders}
             </div>
         </div>
     );
