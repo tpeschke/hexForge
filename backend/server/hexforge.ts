@@ -46,7 +46,7 @@ passport.use(new Auth0Strategy({
 }, async (accessToken: string, refreshToken: string, extraParams: Object, profile: Profile, finishingCallback: Function) => {
     accessToken; refreshToken; extraParams;
     const { displayName, user_id: userID, emails } = profile;
-
+    
     const [user]: User[] = await query(userSQL.find, userID) 
 
     if (!user) {
@@ -69,7 +69,7 @@ passport.deserializeUser(async (id: any, done: any) => {
 // ================================== \\
 app.use(fakeAuth)
 
-app.use('/api/auth', authRoutesWithoutPassword(passport))
+app.use('/auth', authRoutesWithoutPassword(passport))
 app.use('/api/maps', mapRoutes)
 app.use('/api/users', userRoutes)
 
