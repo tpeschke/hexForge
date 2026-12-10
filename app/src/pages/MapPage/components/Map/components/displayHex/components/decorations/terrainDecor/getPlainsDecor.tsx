@@ -1,9 +1,9 @@
 import '../Decor.css'
-import getRandom from "../../../../../../../utilities/getRandom";
 import bushes from "../images/bushes";
 import { useTintedImage } from "../utils/tintImage";
 import colorDictionary from '../colors/colorDictionary';
 import { useOverlapsClasses } from '../../GeoUtils/checkingCollision';
+import getRandom, { Rng } from '../../../../../../../utilities/getRandom';
 
 interface Bush {
     hexIndex: number,
@@ -16,23 +16,23 @@ interface Bush {
     isFlipped: boolean
 }
 
-export default (hexIndex: number) => {
+export default (rng: Rng, hexIndex: number) => {
     return (bushes: React.JSX.Element[], _: any, index: number) => {
-        const mainBush = getBushObject(hexIndex, index);
+        const mainBush = getBushObject(rng, hexIndex, index);
 
         return [...bushes, <Bush key={`hex-${hexIndex}-bush-${index}`} {...mainBush} />]
     }
 }
 
-export function getBushObject(hexIndex: number, index: number | string, mainTop?: number, mainLeft?: number): Bush {
-    const size = getRandom(40, 50);
-    const top = mainTop ? getRandom(mainTop - 2, mainTop - 3) : getRandom(37 - (size / 2), 115 - (size / 2));
-    const left = mainLeft ? getRandom(mainLeft + 3, mainLeft - 3) : getRandom(37 - (size / 2), 115 - (size / 2));
+export function getBushObject(rng: Rng, hexIndex: number, index: number | string, mainTop?: number, mainLeft?: number): Bush {
+    const size = getRandom(rng, 40, 50);
+    const top = mainTop ? getRandom(rng, mainTop - 2, mainTop - 3) : getRandom(rng, 37 - (size / 2), 115 - (size / 2));
+    const left = mainLeft ? getRandom(rng, mainLeft + 3, mainLeft - 3) : getRandom(rng, 37 - (size / 2), 115 - (size / 2));
 
-    const color = colorDictionary.plants[getRandom(0, colorDictionary.plants.length - 1)];
-    const bush = bushes[getRandom(0, bushes.length - 1)];
+    const color = colorDictionary.plants[getRandom(rng, 0, colorDictionary.plants.length - 1)];
+    const bush = bushes[getRandom(rng, 0, bushes.length - 1)];
 
-    const isFlipped = getRandom(0, 1) === 1;
+    const isFlipped = getRandom(rng, 0, 1) === 1;
 
     return {
         hexIndex,

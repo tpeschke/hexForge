@@ -1,10 +1,10 @@
 import '../Decor.css'
-import getRandom from "../../../../../../../utilities/getRandom";
 import { useOverlapsClasses } from "../../GeoUtils/checkingCollision";
 import trees from "../images/trees";
 import { useTintedImage } from "../utils/tintImage";
 import colorDictionary from '../colors/colorDictionary';
 import { useMemo } from 'react';
+import getRandom, { Rng } from '../../../../../../../utilities/getRandom';
 
 interface Tree {
     hexIndex: number,
@@ -17,23 +17,23 @@ interface Tree {
     isFlipped: boolean
 }
 
-export default (hexIndex: number, neighbors: number[]) => {
+export default (rng: Rng, hexIndex: number, neighbors: number[]) => {
     return (trees: React.JSX.Element[], _: any, index: number) => {
-        const mainTree = getTreeObject(hexIndex, index);
+        const mainTree = getTreeObject(rng, hexIndex, index);
 
         return [...trees, <Tree key={`hex-${hexIndex}-tree-${index}`} neighbors={neighbors} {...mainTree} />]
     }
 }
 
-function getTreeObject(hexIndex: number, index: number | string, mainTop?: number, mainLeft?: number): Tree {
-    const size = getRandom(20, 30);
-    const top = mainTop ? getRandom(mainTop - 4, mainTop - 8) : getRandom(37 - (size), 115 - (size));
-    const left = mainLeft ? getRandom(mainLeft + 10, mainLeft - 10) : getRandom(37 - (size / 2), 115 - (size / 2));
+function getTreeObject(rng: Rng, hexIndex: number, index: number | string, mainTop?: number, mainLeft?: number): Tree {
+    const size = getRandom(rng, 20, 30);
+    const top = mainTop ? getRandom(rng, mainTop - 4, mainTop - 8) : getRandom(rng, 37 - (size), 115 - (size));
+    const left = mainLeft ? getRandom(rng, mainLeft + 10, mainLeft - 10) : getRandom(rng, 37 - (size / 2), 115 - (size / 2));
 
-    const color = colorDictionary.plants[getRandom(0, colorDictionary.plants.length - 1)];
-    const tree = trees[getRandom(0, trees.length - 1)];
+    const color = colorDictionary.plants[getRandom(rng, 0, colorDictionary.plants.length - 1)];
+    const tree = trees[getRandom(rng, 0, trees.length - 1)];
 
-    const isFlipped = getRandom(0, 1) === 1;
+    const isFlipped = getRandom(rng, 0, 1) === 1;
 
     return {
         hexIndex,

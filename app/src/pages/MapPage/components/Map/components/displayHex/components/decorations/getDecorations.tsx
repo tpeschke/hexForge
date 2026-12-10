@@ -1,6 +1,6 @@
 import type { GroundCover } from "../../../../../../interfaces/HexInfo";
 import { PLAINS, FOREST, LIGHT, HILLS, MOUNTAINS, SWAMP } from "../../../../../../interfaces/HexInterfaces/terrain";
-import getRandom, { getRandomWeighted } from "../../../../../../utilities/getRandom";
+import getRandom, { Rng } from "../../../../../../utilities/getRandom";
 import type { ColorObject } from "../interfaces/color";
 import getForestDecor from "./terrainDecor/getForestDecor";
 import getHillsDecor from "./terrainDecor/getHillsDecor";
@@ -10,24 +10,24 @@ import getPlainsDecor from "./terrainDecor/getPlainsDecor";
 import getSwampDecor from "./terrainDecor/getSwampDecor";
 
 
-export default (groundCover: GroundCover, hexIndex: number, neighbors: number[], colorPalette: ColorObject) => {
+export default (rng: Rng, groundCover: GroundCover, hexIndex: number, neighbors: number[], colorPalette: ColorObject) => {
     const { background, landmark, subtype } = groundCover;
     const { hillColor, mountainColor } = colorPalette
 
-    const startingDecor = landmark ? getLandmarkDecor(landmark, hexIndex) : [] as React.JSX.Element[];
+    const startingDecor = landmark ? getLandmarkDecor(rng, landmark, hexIndex) : [] as React.JSX.Element[];
 
     if (background === PLAINS) {
-        return Array.from({ length: getRandomWeighted([0, 0, 0, 1, 1, 1, 2]) }).reduce(getPlainsDecor(hexIndex), startingDecor);
+        return Array.from({ length: getRandom(rng, [0, 0, 0, 1, 1, 1, 2]) }).reduce(getPlainsDecor(rng, hexIndex), startingDecor);
     } else if (background === SWAMP) {
-        return Array.from({ length: getRandom(15, 20) }).reduce(getSwampDecor(hexIndex, neighbors), startingDecor);
+        return Array.from({ length: getRandom(rng, 15, 20) }).reduce(getSwampDecor(rng, hexIndex, neighbors), startingDecor);
     } else if (background === FOREST && subtype === LIGHT) {
-        return Array.from({ length: getRandom(8, 10) }).reduce(getForestDecor(hexIndex, neighbors), startingDecor);
+        return Array.from({ length: getRandom(rng, 8, 10) }).reduce(getForestDecor(rng, hexIndex, neighbors), startingDecor);
     } else if (background === FOREST) {
-        return Array.from({ length: getRandom(25, 35) }).reduce(getForestDecor(hexIndex, neighbors), startingDecor);
+        return Array.from({ length: getRandom(rng, 25, 35) }).reduce(getForestDecor(rng, hexIndex, neighbors), startingDecor);
     } else if (background === HILLS) {
-        return Array.from({ length: getRandom(5, 8) }).reduce(getHillsDecor(hexIndex, hillColor), startingDecor);
+        return Array.from({ length: getRandom(rng, 5, 8) }).reduce(getHillsDecor(rng, hexIndex, hillColor), startingDecor);
     } else if (background === MOUNTAINS) {
-        return Array.from({ length: getRandom(2, 3) }).reduce(getMountainsDecor(hexIndex, neighbors, mountainColor), startingDecor);
+        return Array.from({ length: getRandom(rng, 2, 3) }).reduce(getMountainsDecor(rng, hexIndex, neighbors, mountainColor), startingDecor);
     }
 
     return []

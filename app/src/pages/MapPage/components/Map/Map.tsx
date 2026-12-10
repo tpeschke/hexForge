@@ -100,9 +100,9 @@ export default function Map({
   };
 
   useEffect((): any => {
-    document.addEventListener("keydown", handleKeyDown, true);
+    document.addEventListener("keydown", handleKeyDown, false);
 
-    return () => document.removeEventListener("keydown", handleKeyDown, true);
+    return () => document.removeEventListener("keydown", handleKeyDown, false);
   });
 
   if (displayMap) {

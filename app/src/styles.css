@@ -1,17 +1,5 @@
 @import url("https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=UnifrakturMaguntia&display=swap");
 
-:root {
-  --basic: whitesmoke;
-  --warn: #ab5a56;
-  --warn-hover: #814442;
-  --highlight: #bb9451;
-  --highlight-hover: #a07f46;
-  --primary: #6391b5;
-  --primary-hover: #4a6f8b;
-  --secondary: #383643;
-  --secondary-hover: #4f4c5f;
-}
-
 body {
   margin: 0;
   background: #222;

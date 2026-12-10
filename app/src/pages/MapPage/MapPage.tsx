@@ -29,18 +29,18 @@ export default function MapPage({ }: Props) {
     [terrainToPaint, setTerrainToPaint],
   ] = hexHooks(rows, hexesPerRow);
 
-  const [displayMap, seed, rerenderDrawnMap, toggleDisplayMap, showHexOnDisplay, setShowHexOnDisplay] = mapHooks(
+  const [displayMap, userSeed, randomSeed, setUserSeed, rerenderDrawnMap, toggleDisplayMap, showHexOnDisplay, setShowHexOnDisplay] = mapHooks(
     hexes,
     setRenderedHexes,
     setIsPainting
   );
 
+  const seed = userSeed ?? randomSeed
   const [labels, addLabel, editLabel, deleteLabel] = labelHooks();
 
   useEffect((): any => {
-    document.addEventListener("keydown", handleKeyDown, true);
-
-    return () => document.removeEventListener("keydown", handleKeyDown, true);
+    document.addEventListener("keydown", handleKeyDown, false);
+    return () => document.removeEventListener("keydown", handleKeyDown, false);
   });
 
   const handleKeyDown = (event: any) => {
@@ -56,8 +56,35 @@ export default function MapPage({ }: Props) {
       <div className="render-button">
         {!displayMap && <p>Click and Hold Over Map to Paint</p>}
 
-        {displayMap && (
-          <button onClick={(_) => rerenderDrawnMap()}>Redraw Map</button>
+        {(displayMap && !userSeed) && (
+          <div>
+            <button onClick={(_) => rerenderDrawnMap()}>Redraw Map</button>
+          </div>
+        )}
+        {(displayMap && userSeed) && (
+          <div>
+            <button onClick={(_) => setUserSeed(null)}>Reset Seed</button>
+          </div>
+        )}
+
+        {displayMap ? (
+          <span className='seed-display'>
+            <p>
+              {seed}
+              {userSeed ? (
+                <i className="fa-solid fa-lock" onClick={(_) => setUserSeed(null)}></i>
+              ) : (
+                <i className="fa-solid fa-lock-open" onClick={(_) => setUserSeed(seed)}></i>
+              )}
+            </p>
+          </span>
+        ) : (
+          <input type='number' placeholder='Map Seed' value={userSeed ?? ''}
+            onKeyDown={(e) => e.stopPropagation()} 
+            onChange={event => {
+              const newSeed = +event.target.value
+              setUserSeed(newSeed === 0 ? null : newSeed)
+            }} />
         )}
 
         <button onClick={(_) => toggleDisplayMap()}>

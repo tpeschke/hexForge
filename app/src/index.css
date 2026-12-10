@@ -58,6 +58,16 @@ input {
   border: unset;
 }
 
+input {
+  border-radius: 5px;
+  padding: 5px 5px;
+  background: var(--basic-light-gray)
+}
+
+input::placeholder {
+  color: var(--secondary)
+}
+
 ::-webkit-scrollbar {
   width: 5px;
   height: 3px;

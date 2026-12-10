@@ -1,5 +1,4 @@
 import '../Decor.css'
-import getRandom from "../../../../../../../utilities/getRandom";
 import { useTintedImage } from "../utils/tintImage";
 import { cities, ruins, type LandmarkImage } from '../images/landmarks';
 import colorDictionary from '../colors/colorDictionary';
@@ -11,20 +10,20 @@ interface Landmark {
     isFlipped: boolean
 }
 
-export default (landmark: LandmarkBackgrounds, hexIndex: number): React.JSX.Element[] => {
-    return [<Landmark key={`hex-${hexIndex}-landmark`} {...getLandmarkObject(landmark, hexIndex)} />]
+export default (rng: Function, landmark: LandmarkBackgrounds, hexIndex: number): React.JSX.Element[] => {
+    return [<Landmark key={`hex-${hexIndex}-landmark`} rng={rng} {...getLandmarkObject(rng, landmark, hexIndex)} />]
 }
 
-export function getLandmarkObject(landmark: LandmarkBackgrounds, hexIndex: number): Landmark {
+export function getLandmarkObject(rng: Function, landmark: LandmarkBackgrounds, hexIndex: number): Landmark {
     let landmarkPieces = [] as LandmarkImage[]
 
     if (landmark === 'city') {
-        landmarkPieces = cities[getRandom(0, cities.length - 1)];
+        landmarkPieces = cities[rng(0, cities.length - 1)];
     } else if (landmark === 'ruins') {
-        landmarkPieces = ruins[getRandom(0, ruins.length - 1)];
+        landmarkPieces = ruins[rng(0, ruins.length - 1)];
     }
 
-    const isFlipped = getRandom(0, 1) === 1;
+    const isFlipped = rng(0, 1) === 1;
 
     return {
         hexIndex,
@@ -33,8 +32,11 @@ export function getLandmarkObject(landmark: LandmarkBackgrounds, hexIndex: numbe
     }
 }
 
-export function Landmark({ hexIndex, landmarkPieces, isFlipped }: Landmark): React.JSX.Element {
+interface LandmarkPlus extends Landmark {
+    rng: Function
+}
 
+export function Landmark({ rng, hexIndex, landmarkPieces, isFlipped }: LandmarkPlus): React.JSX.Element {
     return (
         <div
             key={`hex-${hexIndex}-landmark`}
@@ -45,15 +47,15 @@ export function Landmark({ hexIndex, landmarkPieces, isFlipped }: Landmark): Rea
                 transform: isFlipped ? "scaleX(-1)" : "none",
             }}>
             {
-                landmarkPieces.map((landmarkPiece, index) => <ImgElement key={index} landmarkPiece={landmarkPiece} hexIndex={landmarkPiece.material === 'base' ? hexIndex : undefined} />)
+                landmarkPieces.map((landmarkPiece, index) => <ImgElement key={index} rng={rng} landmarkPiece={landmarkPiece} hexIndex={landmarkPiece.material === 'base' ? hexIndex : undefined} />)
             }
         </div>
     )
 }
 
-function ImgElement({ landmarkPiece, hexIndex }: { landmarkPiece: LandmarkImage, hexIndex?: number }) {
+function ImgElement({ rng, landmarkPiece, hexIndex }: { rng: Function, landmarkPiece: LandmarkImage, hexIndex?: number }) {
     const colors = colorDictionary[landmarkPiece.material]
-    const color = colors[getRandom(0, colors.length - 1)];
+    const color = colors[rng(0, colors.length - 1)];
     const tinted = useTintedImage(landmarkPiece.image, color);
 
     const isBase = hexIndex !== undefined

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type HexInfo from "../../../../interfaces/HexInfo";
 import type Label from "../../../../interfaces/LabelInfo";
-import getRandom from "../../../../utilities/getRandom";
+import getRandom, { createRng } from "../../../../utilities/getRandom";
 import DisplayLabel from "../DisplayLabel";
 import colorDictionary from "./components/decorations/colors/colorDictionary";
 import DisplayBaseHex from "./components/DisplayBaseHex";
@@ -33,12 +33,14 @@ export default ({
 }: Props) => {
     const neighborIndices = useMemo(() => makeHexNeighbors(rows, hexesPerRow), [rows, hexesPerRow]);
     const childComponents = useMemo(() => {
+        const rng = createRng(seed)
+
         const colorPalette: ColorObject = {
-            hillColor: colorDictionary.dirt[getRandom(0, colorDictionary.dirt.length - 1)],
-            mountainColor: colorDictionary.stone[getRandom(0, colorDictionary.stone.length - 1)]
+            hillColor: colorDictionary.dirt[getRandom(rng, 0, colorDictionary.dirt.length - 1)],
+            mountainColor: colorDictionary.stone[getRandom(rng, 0, colorDictionary.stone.length - 1)]
         }
 
-        const swampArrays: [string, string] = [colorDictionary.water[0], colorDictionary.swampWater[getRandom(0, colorDictionary.swampWater.length - 1)]]
+        const swampArrays: [string, string] = [colorDictionary.water[0], colorDictionary.swampWater[getRandom(rng, 0, colorDictionary.swampWater.length - 1)]]
 
         return (
             <>
@@ -62,6 +64,7 @@ export default ({
                             key={`${hex.id}-blur`}
                             hex={hex}
                             hexesPerRow={hexesPerRow}
+                            rng={rng}
                             colorPalette={colorPalette}
                         />
                     ))
@@ -92,6 +95,7 @@ export default ({
                             neighborIndices={neighborIndices}
                             hexesPerRow={hexesPerRow}
                             colorPalette={colorPalette}
+                            rng={rng}
                         />
                     ))
                 }

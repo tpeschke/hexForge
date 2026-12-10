@@ -1,10 +1,10 @@
 import '../Decor.css'
-import getRandom from "../../../../../../../utilities/getRandom";
 import { useOverlapsClasses } from "../../GeoUtils/checkingCollision";
 import { useTintedImage } from "../utils/tintImage";
 import { useMemo } from 'react';
 import { swampGrasses } from '../images/swamp/swampPieces';
 import colorDictionary from '../colors/colorDictionary';
+import getRandom, { Rng } from '../../../../../../../utilities/getRandom';
 
 interface Swamp {
     hexIndex: number,
@@ -16,20 +16,20 @@ interface Swamp {
     isFlipped: boolean
 }
 
-export default (hexIndex: number, neighbors: number[]) => {
+export default (rng: Rng, hexIndex: number, neighbors: number[]) => {
     return (swampPieces: React.JSX.Element[], _: any, index: number) => {        
-        return [...swampPieces, <SwampGrass key={`hex-${hexIndex}-swamp-${index}`} neighbors={neighbors} {...getGrassObject(hexIndex, index)} />]
+        return [...swampPieces, <SwampGrass key={`hex-${hexIndex}-swamp-${index}`} neighbors={neighbors} rng={rng} {...getGrassObject(rng, hexIndex, index)} />]
     }
 }
 
-function getGrassObject(hexIndex: number, index: number | string): Swamp {
-    const size = getRandom(10, 25);
-    const top = getRandom(32 - (size / 2), 70 + (size / 2));
-    const left = getRandom(32 + (size / 2), 70 + (size / 2))
+function getGrassObject(rng: Rng, hexIndex: number, index: number | string): Swamp {
+    const size = getRandom(rng, 10, 25);
+    const top = getRandom(rng, 32 - (size / 2), 70 + (size / 2));
+    const left = getRandom(rng, 32 + (size / 2), 70 + (size / 2))
 
-    const swamp = swampGrasses[getRandom(0, swampGrasses.length - 1)];
+    const swamp = swampGrasses[getRandom(rng, 0, swampGrasses.length - 1)];
 
-    const isFlipped = getRandom(0, 1) === 1;
+    const isFlipped = getRandom(rng, 0, 1) === 1;
 
     return {
         hexIndex,
@@ -43,10 +43,11 @@ function getGrassObject(hexIndex: number, index: number | string): Swamp {
 }
 
 interface Props extends Swamp {
+    rng: Rng
     neighbors: number[],
 }
 
-function SwampGrass({ hexIndex, index, neighbors, size, top, left, swamp, isFlipped }: Props): React.JSX.Element {
+function SwampGrass({ rng, hexIndex, index, neighbors, size, top, left, swamp, isFlipped }: Props): React.JSX.Element {
     const classes = useMemo(() => {
         const hexes = [hexIndex, ...neighbors];
         return [...hexes.flatMap(h => [`hex-${h}-landmark`, `hex-path-${h}`]), "hex-water"];
@@ -57,7 +58,7 @@ function SwampGrass({ hexIndex, index, neighbors, size, top, left, swamp, isFlip
     });
 
     const colorOptions = [...colorDictionary.lushPlants, ...colorDictionary.plants]
-    const color = colorOptions[getRandom(0, colorOptions.length - 1)];
+    const color = colorOptions[getRandom(rng, 0, colorOptions.length - 1)];
     const tinted = useTintedImage(`${swamp}`, color);
 
     const yOffsetIsAcceptable = top + (offset?.y ?? 0) > 12 || top + (offset?.y ?? 0) < 74

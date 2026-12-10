@@ -1,5 +1,5 @@
 import '../Decor.css'
-import getRandom from "../../../../../../../utilities/getRandom";
+import getRandom, { Rng } from "../../../../../../../utilities/getRandom";
 import mountains from "../images/mountains";
 import { useTintedImage } from "../utils/tintImage";
 import { useOverlapsClasses } from '../../GeoUtils/checkingCollision';
@@ -16,22 +16,22 @@ interface Mountain {
     isFlipped: boolean
 }
 
-export default (hexIndex: number, neighbors: number[], color: string) => {
+export default (rng: Rng, hexIndex: number, neighbors: number[], color: string) => {
     return (mountains: React.JSX.Element[], _: any, index: number) => {
-        const mainMountain = getMountainObject(hexIndex, index);
+        const mainMountain = getMountainObject(rng, hexIndex, index);
 
-        return [...mountains, <Mountain key={`hex-${hexIndex}-mountain-${index}`} neighbors={neighbors} color={color} {...mainMountain} />]
+        return [...mountains, <Mountain key={`hex-${hexIndex}-mountain-${index}`} rng={rng} neighbors={neighbors} color={color} {...mainMountain} />]
     }
 }
 
-export function getMountainObject(hexIndex: number, index: number | string): Mountain {
-    const size = getRandom(100, 120);
-    const top = getRandom(0, 24);
-    const left = getRandom(15, 90 - size)
+export function getMountainObject(rng: Rng, hexIndex: number, index: number | string): Mountain {
+    const size = getRandom(rng, 100, 120);
+    const top = getRandom(rng, 0, 24);
+    const left = getRandom(rng, 15, 90 - size)
 
-    const mountain = mountains[getRandom(0, mountains.length - 1)];
+    const mountain = mountains[getRandom(rng, 0, mountains.length - 1)];
 
-    const isFlipped = getRandom(0, 1) === 1;
+    const isFlipped = getRandom(rng, 0, 1) === 1;
 
     return {
         hexIndex,
@@ -45,11 +45,12 @@ export function getMountainObject(hexIndex: number, index: number | string): Mou
 }
 
 interface Props extends Mountain {
+    rng: Rng;
     neighbors: number[];
     color: string
 }
 
-export function Mountain({ hexIndex, index, neighbors, size, top, left, color, mountain, isFlipped }: Props): React.JSX.Element {
+export function Mountain({ rng, hexIndex, index, neighbors, size, top, left, color, mountain, isFlipped }: Props): React.JSX.Element {
     const classes = useMemo(() => {
         const hexes = [hexIndex, ...neighbors];
         return [...hexes.flatMap(h => [`hex-${h}-pool`, `hex-${h}-landmark`, `hex-path-${h}`]), "hex-water"];
@@ -59,7 +60,7 @@ export function Mountain({ hexIndex, index, neighbors, size, top, left, color, m
         step: size
     });
 
-    const shade = shadeColor(color, getRandom(-25, 25))
+    const shade = shadeColor(color, getRandom(rng, -25, 25))
 
     const tinted = useTintedImage(`${mountain}`, shade);
 

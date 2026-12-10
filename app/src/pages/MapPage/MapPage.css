@@ -28,6 +28,12 @@
   width: 225px;
 }
 
-.render-button button:last-child:hover {
-  background-color: var(--highlight-hover);
+.render-button .seed-display i {
+  margin-left: 5px;
+  transition: 0.6s;
+  cursor: pointer;
+}
+
+.render-button .seed-display i:hover {
+  color: var(--highlight)
 }
