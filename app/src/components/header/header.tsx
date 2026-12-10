@@ -55,11 +55,9 @@ export default function Header({ pathname }: { pathname: string }) {
                 </Link>
               </li>
               <li>
-                <Link to="/">
-                  <a className='header-spacer' href={signOutURL} data-tooltip-id="my-tooltip" data-tooltip-content="Log Out">
-                    <button className="invisible">Sign Out</button>
-                  </a>
-                </Link>
+                <a className='header-spacer' href={signOutURL} data-tooltip-id="my-tooltip" data-tooltip-content="Log Out">
+                  <button className="invisible">Sign Out</button>
+                </a>
               </li>
             </ul>
           </li>
