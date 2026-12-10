@@ -10,13 +10,13 @@
 
 .home .home-banner .subtitle {
   position: absolute;
-  background: radial-gradient(circle, var(--basic) 75%, transparent 100%);
+  background: radial-gradient(circle, var(--primary-hover) 75%, transparent 100%);
   padding: 5px 150px;
 }
 
 .home .home-banner .subtitle h2 {
   font-family: var(--main-font);
-  color: var(--primary-hover);
+  color: var(--basic);
   text-align: center;
   font-size: 50px;
 }
