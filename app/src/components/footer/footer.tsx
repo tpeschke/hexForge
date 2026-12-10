@@ -1,7 +1,12 @@
 import { Link } from "react-router-dom";
 import "./footer.css";
+import { useSelector } from "react-redux";
+import { isUserLoggedOn } from "../../store/slices/userSlice";
+import { signInURL, signOutURL } from "../../../frontend-config";
 
 export default function Footer() {
+  const userIsLoggedIn = useSelector(isUserLoggedOn)
+
   const pages = [
     {
       link: "/",
@@ -12,7 +17,7 @@ export default function Footer() {
       name: "Community",
     },
     {
-      link: "/user/maps",
+      link: "",
       name: "Sign In / Up",
     },
     {
@@ -49,6 +54,20 @@ export default function Footer() {
       </div>
       <div className="other-links">
         {pages.map(({ link, name }, index) => {
+          if (link === "" && userIsLoggedIn) {
+            return (
+              <a href={signOutURL} key={index}>
+                <button>Sign Out</button>
+              </a>
+            );
+          } else if (link === "" && !userIsLoggedIn) {
+            return (
+              <a href={signInURL} key={index}>
+                <button>Sign In / Up</button>
+              </a>
+            );
+          }
+
           return (
             <Link to={link} key={index}>
               <button>{name}</button>

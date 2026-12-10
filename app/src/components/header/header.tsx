@@ -1,8 +1,12 @@
 import { Link } from "react-router-dom";
 import "./header.css";
 import ProfilePic from "../profilePic/profilePic";
+import { signInURL, signOutURL } from "../../../frontend-config";
+import { useSelector } from "react-redux";
+import { isUserLoggedOn } from "../../store/slices/userSlice";
 
 export default function Header({ pathname }: { pathname: string }) {
+  const userIsLoggedIn = useSelector(isUserLoggedOn)
 
   return (
     <div className="header">
@@ -19,14 +23,14 @@ export default function Header({ pathname }: { pathname: string }) {
             </button>
           </Link>
         </li>
-        {pathname === "/" && (
+        {!userIsLoggedIn && (
           <li className="hidden-menu-parent">
-            <Link to="/user/maps">
+            <a className='header-spacer' href={signInURL} data-tooltip-id="my-tooltip" data-tooltip-content="Log In">
               <button>Sign In / Up</button>
-            </Link>
+            </a>
           </li>
         )}
-        {pathname !== "/" && (
+        {userIsLoggedIn && (
           <li className="hidden-menu-parent">
             <ProfilePic userID="TTkZiqVTRX" size="small" />
             <ul className="hidden-menu">
@@ -52,7 +56,9 @@ export default function Header({ pathname }: { pathname: string }) {
               </li>
               <li>
                 <Link to="/">
-                  <button className="invisible">Sign Out</button>
+                  <a className='header-spacer' href={signOutURL} data-tooltip-id="my-tooltip" data-tooltip-content="Log Out">
+                    <button className="invisible">Sign Out</button>
+                  </a>
                 </Link>
               </li>
             </ul>

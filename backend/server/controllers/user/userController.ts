@@ -1,9 +1,22 @@
-import { BasicParamsRequest, Response } from "../../interfaces/apiInterfaces";
+import { BasicParamsRequest, Request, Response } from "../../interfaces/apiInterfaces";
 import { checkForContentTypeBeforeSending } from "../../utils/sendingFunctions";
 import shuffle from "../../utils/shuffle";
 import currentMaps from "../maps/fakeMapDB";
 import users from "./fakeUserDB";
 import loggedInUser from './loggedInuser'
+import { isJustMainOwner } from "./utils/ownerFunctions";
+
+export async function checkIfLoggedIn(request: Request, response: Response) {
+    const { user } = request
+
+    const userInfo = {
+        isUserLoggedIn: user && user.id,
+        patreon: user?.patreon ? user.patreon : 0,
+        isOwner: isJustMainOwner(user?.id)
+    }
+
+    checkForContentTypeBeforeSending(response, userInfo)
+}
 
 export async function getUserView(
     request: BasicParamsRequest,

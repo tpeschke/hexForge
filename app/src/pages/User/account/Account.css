@@ -73,6 +73,7 @@
   border-bottom: 1px solid var(--highlight);
   color: var(--basic);
   font-size: 14px;
+  border-radius: 0;
 }
 
 .account input::placeholder {

@@ -99,10 +99,6 @@ export default function Account() {
               onChange={(event) => updateInfo("discordTag", event.target.value)}
             />
           </span>
-          <span>
-            <div></div>
-            <button>Update Profile Picture</button>
-          </span>
 
           <div className="confirm-button-shell">
             {infoHasChanged && (
