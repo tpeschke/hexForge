@@ -11,7 +11,7 @@ import DisplayPath from "./components/DisplayPath";
 import DisplayWater from "./components/DisplayWater";
 import { makeHexNeighbors } from "../utils/makeHexNeighbors";
 import type { ColorObject } from "./components/interfaces/color";
-import { heightMultipler, widthMultipler } from "../utils/multiplicationAmounts";
+import { getMapSize } from "../utils/multiplicationAmounts";
 import DisplayHexBorders from "./components/DisplayHexBorders";
 
 interface Props {
@@ -115,15 +115,14 @@ export default ({
         )
     }, [showHexOnDisplay])
 
+    const { container } = getMapSize(rows, hexesPerRow)
+
     return (
         <div
             id="map"
             className="map"
         >
-            <div className="container" style={{
-                height: `${rows * heightMultipler}px`,
-                width: `${hexesPerRow * widthMultipler}px`,
-            }}>
+            <div className="container" style={container}>
                 {childComponents}
                 {hexBorders}
             </div>

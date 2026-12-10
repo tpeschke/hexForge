@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import "./MapBorder.css";
+import { getMapSize } from "./components/utils/multiplicationAmounts";
 
 interface Props {
   children: React.JSX.Element;
@@ -26,6 +27,8 @@ export default function MapBorder({ children, rows, hexesPerRow }: Props) {
     return () => document.removeEventListener("keydown", handleKeyDown, true);
   });
 
+  const { clip } = getMapSize(rows, hexesPerRow);
+
   return (
     <div className="zoom-handler">
       <div style={{
@@ -35,10 +38,7 @@ export default function MapBorder({ children, rows, hexesPerRow }: Props) {
         <div className="map-border">
           <div
             className="border-clip"
-            style={{
-              height: `${(rows - 1.9) * 33}px`,
-              width: `${hexesPerRow * 104.5}px`,
-            }}>
+            style={clip}>
             {children}
           </div>
         </div>

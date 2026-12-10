@@ -5,7 +5,7 @@ import type Label from "../../interfaces/LabelInfo";
 import EditableLabel from "./components/EditableLabel";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import DisplayHex from "./components/displayHex/DisplayHex";
-import { heightMultipler, widthMultipler } from "./components/utils/multiplicationAmounts";
+import { getMapSize } from "./components/utils/multiplicationAmounts";
 
 interface Props {
   seed: number;
@@ -105,6 +105,8 @@ export default function Map({
     return () => document.removeEventListener("keydown", handleKeyDown, false);
   });
 
+  const { container } = getMapSize(rows, hexesPerRow)
+
   if (displayMap) {
     return (
       <DisplayHex
@@ -123,10 +125,7 @@ export default function Map({
       <div
         className="container"
         ref={shellDiv}
-        style={{
-          height: `${rows * heightMultipler}px`,
-          width: `${hexesPerRow * widthMultipler}px`,
-        }}
+        style={container}
         onMouseDown={(_) => setIsPainting(true)}
         onMouseMove={onMouseMove}
         onMouseUp={onMouseUp}
