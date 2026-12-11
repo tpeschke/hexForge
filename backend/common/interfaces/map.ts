@@ -1,7 +1,15 @@
-// import HexInfo from "./hex";
+import HexInfo from "./hex";
 
-// interface SentMap {
-//     name: string,
-//     seed: number | undefined,
-//     hexes: HexInfo[]
-// }
+interface ApiMap {
+    name: string,
+}
+
+export interface SentMap extends ApiMap {
+    hexes: HexInfo[],
+    seed: number | undefined
+}
+
+export interface RenderedMap extends ApiMap {
+    hexes: HexInfo[],
+    seed: number
+}

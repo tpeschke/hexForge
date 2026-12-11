@@ -24,6 +24,7 @@ import userSQL from './controllers/user/userSQL'
 import { Profile } from './interfaces/apiInterfaces'
 import mapRoutes from './controllers/maps/mapRoutes'
 import userRoutes from './controllers/user/userRoutes'
+import renderRoutes from './controllers/render/renderRoutes'
 
 const app = express()
 app.use(bodyParser.json({ limit: '10mb' }))
@@ -76,6 +77,7 @@ app.use(fakeAuth)
 app.use('/auth', authRoutesWithoutPassword(passport))
 app.use('/api/maps', mapRoutes)
 app.use('/api/users', userRoutes)
+app.use('/api/render', renderRoutes)
 
 // @ts-ignore
 app.use(express.static(__dirname + `/../../app/dist`));
