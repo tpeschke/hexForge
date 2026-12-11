@@ -1,15 +1,19 @@
-import HexInfo from "./hex";
+import HexInfo, { RenderedHex } from "./hex";
 
 interface ApiMap {
     name: string,
+    dimensions: {
+        rows: number,
+        hexesPerRow: number
+    }
 }
 
-export interface SentMap extends ApiMap {
+export interface RawMap extends ApiMap {
     hexes: HexInfo[],
     seed: number | undefined
 }
 
 export interface RenderedMap extends ApiMap {
-    hexes: HexInfo[],
+    hexes: RenderedHex[],
     seed: number
 }

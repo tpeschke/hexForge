@@ -7,7 +7,7 @@ import hillsDefault from './terrainImages/hills.png'
 import mountainsDefault from './terrainImages/mountains.png'
 import LandmarkDisplay from "./components/LandmarkDisplay";
 import PathDot from "./components/PathDot";
-import colorDictionary from "../displayHex/components/decorations/colors/colorDictionary";
+import colorDictionary from "../../../../../../../../backend/server/controllers/render/colors/colorDictionary";
 import HexInfo from "@hexforge/common/interfaces/hex";
 import { TerrainWithSubtype, WATER, SWAMP, FOREST, HILLS, MOUNTAINS } from "@hexforge/common/interfaces/hexInnards/terrain";
 

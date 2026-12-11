@@ -2,8 +2,8 @@ import '../Decor.css'
 import hills from "../images/hills";
 import { useTintedImage } from "../utils/tintImage";
 import { useOverlapsClasses } from '../../GeoUtils/checkingCollision';
-import shadeColor from '../colors/shadeColor';
-import getRandom, { Rng } from '../../../../../../../utilities/getRandom';
+import shadeColor from '../../../../../../../../../../../backend/server/controllers/render/colors/shadeColor';
+import getRandom, { Rng } from '../../../../../../../../../../../backend/server/controllers/render/utils/getRandom';
 
 interface Hill {
     hexIndex: number,

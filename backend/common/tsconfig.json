@@ -2,5 +2,8 @@
   "compilerOptions": {
     "outDir": "./dist",
   },
+  "include": [
+    "images.d.ts"
+  ],
   "extends": "../../tsconfig.json",
 }

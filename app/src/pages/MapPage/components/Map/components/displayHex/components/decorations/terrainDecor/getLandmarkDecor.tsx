@@ -1,7 +1,7 @@
 import '../Decor.css'
 import { useTintedImage } from "../utils/tintImage";
 import { cities, ruins, type LandmarkImage } from '../images/landmarks';
-import colorDictionary from '../colors/colorDictionary';
+import colorDictionary from '../../../../../../../../../../../backend/server/controllers/render/colors/colorDictionary';
 import { LandmarkBackgrounds } from '@hexforge/common/interfaces/hexInnards/landmarks';
 
 interface Landmark {

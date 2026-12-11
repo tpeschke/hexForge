@@ -6,11 +6,11 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 import DisplayHex from "./components/displayHex/DisplayHex";
 import { getMapSize } from "./components/utils/multiplicationAmounts";
 import HexInfo from '@hexforge/common/interfaces/hex'
+import { RenderedMap } from "@hexforge/common/interfaces/map";
 
 interface Props {
-  seed: number;
-  hexes: HexInfo[];
-  renderedHexes: HexInfo[];
+  rawHexes: HexInfo[];
+  renderedMap: RenderedMap | null;
   labels: Label[];
   displayMap: boolean;
   rows: number;
@@ -23,9 +23,8 @@ interface Props {
 }
 
 export default function Map({
-  seed,
-  hexes,
-  renderedHexes,
+  rawHexes,
+  renderedMap,
   labels,
   displayMap,
   rows,
@@ -110,8 +109,7 @@ export default function Map({
   if (displayMap) {
     return (
       <DisplayHex
-        seed={seed}
-        renderedHexes={renderedHexes}
+        renderedMap={renderedMap}
         labels={labels}
         rows={rows}
         hexesPerRow={hexesPerRow}
@@ -141,7 +139,7 @@ export default function Map({
               dragging={label.id === dragging?.id}
             />
           ))}
-          {hexes.map((hex) => (
+          {rawHexes.map((hex) => (
             <PaintableHex
               key={hex.id}
               hex={hex}

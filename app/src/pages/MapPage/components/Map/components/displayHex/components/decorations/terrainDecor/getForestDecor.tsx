@@ -2,9 +2,9 @@ import '../Decor.css'
 import { useOverlapsClasses } from "../../GeoUtils/checkingCollision";
 import trees from "../images/trees";
 import { useTintedImage } from "../utils/tintImage";
-import colorDictionary from '../colors/colorDictionary';
+import colorDictionary from '../../../../../../../../../../../backend/server/controllers/render/colors/colorDictionary';
 import { useMemo } from 'react';
-import getRandom, { Rng } from '../../../../../../../utilities/getRandom';
+import getRandom, { Rng } from '../../../../../../../../../../../backend/server/controllers/render/utils/getRandom';
 
 interface Tree {
     hexIndex: number,

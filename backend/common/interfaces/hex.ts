@@ -1,10 +1,15 @@
 import { LandmarkBackgrounds } from "./hexInnards/landmarks";
 import { Terrain, SubtypeTypes } from "./hexInnards/terrain";
+import Blur from "./render/blur";
 
 export default interface HexInfo {
   id: string;
   index: number;
   groundCover: GroundCover;
+}
+
+export interface RenderedHex extends HexInfo {
+  blurs: Blur[]
 }
 
 export type River = 'rivers';

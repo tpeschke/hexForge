@@ -12,7 +12,7 @@ import ruins1Base from './landmarks/ruin/ruin1/ruins1Base.png'
 import ruins1Walls from './landmarks/ruin/ruin1/ruins1Walls.png'
 import ruins1Weeds from './landmarks/ruin/ruin1/ruins1Weeds.png'
 
-import type { colorOptions } from '../colors/colorDictionary'
+import type { colorOptions } from '../../../../../../../../../../../backend/server/controllers/render/colors/colorDictionary'
 
 export interface LandmarkImage {
     image: string,

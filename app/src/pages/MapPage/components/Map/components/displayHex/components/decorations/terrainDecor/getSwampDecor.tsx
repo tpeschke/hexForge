@@ -3,8 +3,8 @@ import { useOverlapsClasses } from "../../GeoUtils/checkingCollision";
 import { useTintedImage } from "../utils/tintImage";
 import { useMemo } from 'react';
 import { swampGrasses } from '../images/swamp/swampPieces';
-import colorDictionary from '../colors/colorDictionary';
-import getRandom, { Rng } from '../../../../../../../utilities/getRandom';
+import colorDictionary from '../../../../../../../../../../../backend/server/controllers/render/colors/colorDictionary';
+import getRandom, { Rng } from '../../../../../../../../../../../backend/server/controllers/render/utils/getRandom';
 
 interface Swamp {
     hexIndex: number,

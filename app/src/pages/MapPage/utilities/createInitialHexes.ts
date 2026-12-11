@@ -9,12 +9,6 @@ export function createInitialHexes(numberOfInitialHexes: number): HexInfo[] {
       index,
       groundCover: {
         background: PLAINS,
-        overlays: [null, null, null, null, null, null],
-        facings: [],
-      },
-      style: {
-        background: PLAINS,
-        color: "unset",
       },
     };
   });

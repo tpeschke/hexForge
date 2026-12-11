@@ -26,7 +26,7 @@
   "include": [
     "src",
     "../backend/server/controllers/user/fakeUserDB.ts"
-  ],
+, "../backend/server/controllers/render/utils/makeHexNeighbors.ts", "../backend/server/controllers/render/utils/getRandom.ts", "../backend/server/controllers/render/colors"  ],
   "references": [
     {
       "path": "./tsconfig.node.json"

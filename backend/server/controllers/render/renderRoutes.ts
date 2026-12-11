@@ -4,6 +4,6 @@ import { renderMap } from './renderController'
 
 const renderRoutes = express.Router()
 
-renderRoutes.get('/map', renderMap)
+renderRoutes.post('/map', renderMap)
 
 export default renderRoutes

@@ -1,9 +1,9 @@
 import '../Decor.css'
-import getRandom, { Rng } from "../../../../../../../utilities/getRandom";
+import getRandom, { Rng } from "../../../../../../../../../../../backend/server/controllers/render/utils/getRandom";
 import mountains from "../images/mountains";
 import { useTintedImage } from "../utils/tintImage";
 import { useOverlapsClasses } from '../../GeoUtils/checkingCollision';
-import shadeColor from '../colors/shadeColor';
+import shadeColor from '../../../../../../../../../../../backend/server/controllers/render/colors/shadeColor';
 import { useMemo } from 'react';
 
 interface Mountain {

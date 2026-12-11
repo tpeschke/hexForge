@@ -1,30 +1,26 @@
-import HexInfo from "@hexforge/common/interfaces/hex";
-import { Rng } from "../../../../../utilities/getRandom";
-import getBlur from "./blurs/getBlur";
-import type { ColorObject } from "./interfaces/color";
+import { RenderedHex } from "@hexforge/common/interfaces/hex";
+import Blur from "./blurs/Blur";
 
 interface Props {
-    hex: HexInfo;
+    hex: RenderedHex;
     hexesPerRow: number;
-    colorPalette: ColorObject;
-    rng: Rng
 }
 
-
-export default ({ hex, hexesPerRow, colorPalette, rng }: Props) => {
-    const { index, groundCover } = hex;
-    const { background } = groundCover;
+export default ({ hex, hexesPerRow }: Props) => {
+    const { index, blurs } = hex;
     const isOddRow = Math.ceil((index + 1) / hexesPerRow) % 2;
 
     const left = (index % hexesPerRow) * 108 + (!isOddRow ? 13 : -41);
     const top = Math.floor(index / hexesPerRow) * 31 - 35;
-    
+
     return (
         <div
             className="square blur"
             style={{ left: `${left}px`, top: `${top}px` }}
         >
-            {...getBlur(index, background, colorPalette, rng)}
+            {blurs.map(blur => (
+                <Blur hexIndex={0} index={0} blurInfo={blur} />
+            ))}
         </div>
     );
 }

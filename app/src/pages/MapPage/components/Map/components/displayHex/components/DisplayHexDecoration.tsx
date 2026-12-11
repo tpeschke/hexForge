@@ -1,7 +1,7 @@
 import getDecorations from "./decorations/getDecorations";
-import type { ColorObject } from "./interfaces/color";
+import { ColorObject } from "@hexforge/common/interfaces/color";
 import { useDepthZIndex } from "./GeoUtils/depthSwap";
-import { Rng } from "../../../../../utilities/getRandom";
+import { Rng } from "../../../../../../../../../backend/server/controllers/render/utils/getRandom";
 import HexInfo from "@hexforge/common/interfaces/hex";
 
 interface Props {

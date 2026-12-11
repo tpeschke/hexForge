@@ -1,9 +1,9 @@
 import '../Decor.css'
 import bushes from "../images/bushes";
 import { useTintedImage } from "../utils/tintImage";
-import colorDictionary from '../colors/colorDictionary';
+import colorDictionary from '../../../../../../../../../../../backend/server/controllers/render/colors/colorDictionary';
 import { useOverlapsClasses } from '../../GeoUtils/checkingCollision';
-import getRandom, { Rng } from '../../../../../../../utilities/getRandom';
+import getRandom, { Rng } from '../../../../../../../../../../../backend/server/controllers/render/utils/getRandom';
 
 interface Bush {
     hexIndex: number,

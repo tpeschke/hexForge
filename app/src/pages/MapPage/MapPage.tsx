@@ -8,16 +8,15 @@ import mapHooks from "./hooks/mapHooks";
 import { useEffect } from "react";
 import DisplayOptions from './components/terrainOptions/DisplayOptions';
 
-interface Props {
-
-}
+interface Props { }
 
 export default function MapPage({ }: Props) {
   const rows = 15
   const hexesPerRow = 7
 
   const [
-    [hexes, renderedHexes, updateHex, setRenderedHexes],
+    [userSeed, randomSeed, setUserSeed],
+    [rawHexes, updateHex],
     [
       isPainting,
       setIsPainting,
@@ -29,13 +28,19 @@ export default function MapPage({ }: Props) {
     [terrainToPaint, setTerrainToPaint],
   ] = hexHooks(rows, hexesPerRow);
 
-  const [displayMap, userSeed, randomSeed, setUserSeed, rerenderDrawnMap, toggleDisplayMap, showHexOnDisplay, setShowHexOnDisplay] = mapHooks(
-    hexes,
-    setRenderedHexes,
+  const seed = userSeed ?? randomSeed
+
+  const [
+    [renderedMap],
+    [displayMap, toggleDisplayMap],
+    [showHexOnDisplay, setShowHexOnDisplay]
+  ] = mapHooks(
+    seed,
+    { rows, hexesPerRow },
+    rawHexes,
     setIsPainting
   );
 
-  const seed = userSeed ?? randomSeed
   const [labels, addLabel, editLabel, deleteLabel] = labelHooks();
 
   useEffect((): any => {
@@ -47,7 +52,7 @@ export default function MapPage({ }: Props) {
     if (event.key === "1") {
       toggleDisplayMap();
     } else if (event.key === "2" && displayMap) {
-      rerenderDrawnMap();
+      // rerenderDrawnMap();
     }
   };
 
@@ -58,7 +63,7 @@ export default function MapPage({ }: Props) {
 
         {(displayMap && !userSeed) && (
           <div>
-            <button onClick={(_) => rerenderDrawnMap()}>Redraw Map</button>
+            {/* <button onClick={(_) => rerenderDrawnMap()}>Redraw Map</button> */}
           </div>
         )}
         {(displayMap && userSeed) && (
@@ -80,7 +85,7 @@ export default function MapPage({ }: Props) {
           </span>
         ) : (
           <input type='number' placeholder='Map Seed' value={userSeed ?? ''}
-            onKeyDown={(e) => e.stopPropagation()} 
+            onKeyDown={(e) => e.stopPropagation()}
             onChange={event => {
               const newSeed = +event.target.value
               setUserSeed(newSeed === 0 ? null : newSeed)
@@ -98,10 +103,9 @@ export default function MapPage({ }: Props) {
         rows={rows}
         hexesPerRow={hexesPerRow}>
         <Map
-          seed={seed}
           displayMap={displayMap}
-          hexes={hexes}
-          renderedHexes={renderedHexes}
+          rawHexes={rawHexes}
+          renderedMap={renderedMap}
           labels={labels}
           rows={rows}
           hexesPerRow={hexesPerRow}

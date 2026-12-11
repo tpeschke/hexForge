@@ -1,7 +1,7 @@
 import { GroundCover } from "@hexforge/common/interfaces/hex";
 import { PLAINS, SWAMP, FOREST, LIGHT, HILLS, MOUNTAINS } from "@hexforge/common/interfaces/hexInnards/terrain";
-import getRandom, { Rng } from "../../../../../../utilities/getRandom";
-import type { ColorObject } from "../interfaces/color";
+import getRandom, { Rng } from "../../../../../../../../../../backend/server/controllers/render/utils/getRandom";
+import { ColorObject } from "@hexforge/common/interfaces/color";
 import getForestDecor from "./terrainDecor/getForestDecor";
 import getHillsDecor from "./terrainDecor/getHillsDecor";
 import getLandmarkDecor from "./terrainDecor/getLandmarkDecor";

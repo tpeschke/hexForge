@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { createInitialHexes } from "../utilities/createInitialHexes";
 import updateHexStyles, {
   updateLandmarkHexStyle,
@@ -8,9 +8,11 @@ import deletePaths from "../utilities/updatePaths/deletePaths";
 import HexInfo, { PathTypes } from "@hexforge/common/interfaces/hex";
 import { LandmarkBackgrounds } from "@hexforge/common/interfaces/hexInnards/landmarks";
 import { TerrainWithSubtype, WATER } from "@hexforge/common/interfaces/hexInnards/terrain";
+import { RenderedMap } from "@hexforge/common/interfaces/map";
 
 type HookReturn = [
-  [HexInfo[], HexInfo[], Function, Function],
+  [number | null, number, Function],
+  [HexInfo[], Function],
   [
     boolean,
     Function,
@@ -33,10 +35,16 @@ export default function hexHooks(
   rows: number,
   hexesPerRow: number
 ): HookReturn {
-  const [hexes, setHexes] = useState<HexInfo[]>(
+  const [rawHexes, setRawHexes] = useState<HexInfo[]>(
     createInitialHexes(rows * hexesPerRow)
   );
-  const [renderedHexes, setRenderedHexes] = useState<HexInfo[]>(hexes);
+
+  const [userSeed, setUserSeed] = useState<number | null>(null);
+  const [toggleSeedRandomSeed, setToggleSeedRandomSeed] = useState(false)
+
+  let randomSeed = useMemo(() => (
+    Math.floor(Math.random() * 100000)
+  ), [toggleSeedRandomSeed])
 
   const [isPainting, setIsPainting] = useState(false);
 
@@ -55,13 +63,13 @@ export default function hexHooks(
 
   const updateHex = (id: string, index: number, clickOverride?: boolean) => {
     if ((isPainting || clickOverride) && terrainToPaint) {
-      const newHexes = hexes.map(updateHexStyles(id, terrainToPaint));
-      setHexes(newHexes);
+      const newHexes = rawHexes.map(updateHexStyles(id, terrainToPaint));
+      setRawHexes(newHexes);
     } else if (
       (isPainting || clickOverride) &&
       isPaintingPath?.action === "add"
     ) {
-      const newHexes = hexes.map(
+      const newHexes = rawHexes.map(
         addPaths(
           id,
           previousHexIndex,
@@ -70,25 +78,26 @@ export default function hexHooks(
           isPaintingPath.type
         )
       );
-      setHexes(newHexes);
+      setRawHexes(newHexes);
     } else if (
       (isPainting || clickOverride) &&
       isPaintingPath?.action === "delete"
     ) {
-      const newHexes = hexes.map(
+      const newHexes = rawHexes.map(
         deletePaths(id, index, hexesPerRow, isPaintingPath.type)
       );
-      setHexes(newHexes);
+      setRawHexes(newHexes);
     } else if ((isPainting || clickOverride) && isPaintingLandmark) {
-      const newHexes = hexes.map(
+      const newHexes = rawHexes.map(
         updateLandmarkHexStyle(id, isPaintingLandmark)
       );
-      setHexes(newHexes);
+      setRawHexes(newHexes);
     }
   };
 
   return [
-    [hexes, renderedHexes, updateHex, setRenderedHexes],
+    [userSeed, randomSeed, setUserSeed],
+    [rawHexes, updateHex],
     [
       isPainting,
       setIsPainting,

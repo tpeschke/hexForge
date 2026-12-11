@@ -1,22 +1,17 @@
 import { useMemo } from "react";
 import type Label from "../../../../interfaces/LabelInfo";
-import getRandom, { createRng } from "../../../../utilities/getRandom";
 import DisplayLabel from "../DisplayLabel";
-import colorDictionary from "./components/decorations/colors/colorDictionary";
 import DisplayBaseHex from "./components/DisplayBaseHex";
 import DisplayHexBlur from "./components/DisplayHexBlur";
 import DisplayHexDecoration from "./components/DisplayHexDecoration";
 import DisplayPath from "./components/DisplayPath";
 import DisplayWater from "./components/DisplayWater";
-import { makeHexNeighbors } from "../utils/makeHexNeighbors";
-import type { ColorObject } from "./components/interfaces/color";
 import { getMapSize } from "../utils/multiplicationAmounts";
 import DisplayHexBorders from "./components/DisplayHexBorders";
-import HexInfo from "@hexforge/common/interfaces/hex";
+import { RenderedMap } from "@hexforge/common/interfaces/map";
 
 interface Props {
-    seed: number;
-    renderedHexes: HexInfo[];
+    renderedMap: RenderedMap | null;
     labels: Label[];
     rows: number;
     hexesPerRow: number;
@@ -24,28 +19,23 @@ interface Props {
 }
 
 export default ({
-    seed,
-    renderedHexes,
+    renderedMap,
     labels,
     rows,
     hexesPerRow,
     showHexOnDisplay
 }: Props) => {
-    const neighborIndices = useMemo(() => makeHexNeighbors(rows, hexesPerRow), [rows, hexesPerRow]);
+    if (!renderedMap) {
+        return <></>
+    }
+
     const childComponents = useMemo(() => {
-        const rng = createRng(seed)
-
-        const colorPalette: ColorObject = {
-            hillColor: colorDictionary.dirt[getRandom(rng, 0, colorDictionary.dirt.length - 1)],
-            mountainColor: colorDictionary.stone[getRandom(rng, 0, colorDictionary.stone.length - 1)]
-        }
-
-        const swampArrays: [string, string] = [colorDictionary.water[0], colorDictionary.swampWater[getRandom(rng, 0, colorDictionary.swampWater.length - 1)]]
+        const { hexes } = renderedMap
 
         return (
             <>
                 {
-                    renderedHexes.map((hex) => (
+                    hexes.map((hex) => (
                         <DisplayBaseHex
                             key={`${hex.id}-base`}
                             hex={hex}
@@ -59,17 +49,15 @@ export default ({
                     ))
                 }
                 {
-                    renderedHexes.map((hex) => (
+                    hexes.map((hex) => (
                         <DisplayHexBlur
                             key={`${hex.id}-blur`}
                             hex={hex}
                             hexesPerRow={hexesPerRow}
-                            rng={rng}
-                            colorPalette={colorPalette}
                         />
                     ))
                 }
-                {
+                {/* {
                     renderedHexes.map((hex) => (
                         <DisplayPath
                             key={`${hex.id}-path`}
@@ -78,16 +66,16 @@ export default ({
                             seed={seed}
                         />
                     ))
-                }
+                } */}
 
-                <DisplayWater
+                {/* <DisplayWater
                     hexes={renderedHexes}
                     hexesPerRow={hexesPerRow}
                     renderSeed={seed}
                     swampColors={swampArrays}
-                />
+                /> */}
 
-                {
+                {/* {
                     renderedHexes.map((hex) => (
                         <DisplayHexDecoration
                             key={`${hex.id}-decor`}
@@ -98,14 +86,14 @@ export default ({
                             rng={rng}
                         />
                     ))
-                }
+                } */}
             </>
         )
-    }, [seed])
+    }, [renderedMap])
 
     const hexBorders = useMemo(() => {
         return (
-            showHexOnDisplay && renderedHexes.map((hex) => (
+            showHexOnDisplay && renderedMap.hexes.map((hex) => (
                 <DisplayHexBorders
                     key={`${hex.id}-border`}
                     hex={hex}
