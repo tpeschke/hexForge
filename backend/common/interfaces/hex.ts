@@ -1,5 +1,5 @@
-import { type LandmarkBackgrounds } from "./HexInterfaces/landmark";
-import { type Terrain, type SubtypeTypes } from "./HexInterfaces/terrain";
+import { LandmarkBackgrounds } from "./hexInnards/landmarks";
+import { Terrain, SubtypeTypes } from "./hexInnards/terrain";
 
 export default interface HexInfo {
   id: string;

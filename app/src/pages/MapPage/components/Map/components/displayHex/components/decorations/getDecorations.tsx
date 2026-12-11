@@ -1,5 +1,5 @@
-import type { GroundCover } from "../../../../../../interfaces/HexInfo";
-import { PLAINS, FOREST, LIGHT, HILLS, MOUNTAINS, SWAMP } from "../../../../../../interfaces/HexInterfaces/terrain";
+import { GroundCover } from "@hexforge/common/interfaces/hex";
+import { PLAINS, SWAMP, FOREST, LIGHT, HILLS, MOUNTAINS } from "@hexforge/common/interfaces/hexInnards/terrain";
 import getRandom, { Rng } from "../../../../../../utilities/getRandom";
 import type { ColorObject } from "../interfaces/color";
 import getForestDecor from "./terrainDecor/getForestDecor";

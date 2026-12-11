@@ -4,8 +4,8 @@ import TerrainTab from "./tabs/TerrainTab";
 import LandmarkTab from "./tabs/LandmarkTab";
 import PathTab from "./tabs/PathTab";
 import type { PathObject } from "../../hooks/hexHooks";
-import type { LandmarkBackgrounds } from "../../interfaces/HexInterfaces/landmark";
-import type { TerrainWithSubtype, Terrain, SubtypeTypes } from "../../interfaces/HexInterfaces/terrain";
+import { LandmarkBackgrounds } from "@hexforge/common/interfaces/hexInnards/landmarks";
+import { TerrainWithSubtype, Terrain, SubtypeTypes } from "@hexforge/common/interfaces/hexInnards/terrain";
 
 interface Props {
   terrainToPaint: TerrainWithSubtype | null;

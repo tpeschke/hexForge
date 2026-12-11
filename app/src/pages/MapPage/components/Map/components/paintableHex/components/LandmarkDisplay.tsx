@@ -1,12 +1,8 @@
+import { LandmarkBackgrounds, CITY, RUINS } from '@hexforge/common/interfaces/hexInnards/landmarks';
+import { SubtypeTypes } from '@hexforge/common/interfaces/hexInnards/terrain';
 import './LandmarkDisplay.css'
-import {
-  CITY,
-  RUINS,
-  type LandmarkBackgrounds,
-} from "../../../../../interfaces/HexInterfaces/landmark";
 import cityDefault from "./landmarkImages/city.png";
 import ruinsDefault from "./landmarkImages/ruins.png";
-import type { SubtypeTypes } from '../../../../../interfaces/HexInterfaces/terrain';
 
 interface Props {
   landmark?: LandmarkBackgrounds | null;

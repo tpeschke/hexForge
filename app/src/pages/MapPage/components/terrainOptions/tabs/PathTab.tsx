@@ -1,5 +1,5 @@
+import { PathTypes } from "@hexforge/common/interfaces/hex";
 import type { PathObject } from "../../../hooks/hexHooks";
-import type { PathTypes } from "../../../interfaces/HexInfo";
 
 interface Props {
   isPaintingPath: PathObject | null;

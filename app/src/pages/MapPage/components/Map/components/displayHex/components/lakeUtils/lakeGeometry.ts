@@ -1,4 +1,4 @@
-import type HexInfo from "../../../../../../interfaces/HexInfo";
+import HexInfo from "@hexforge/common/interfaces/hex";
 
 // Flat-top hex: corners at (±HEX_W, 0) and (±HEX_W/2, ±HEX_H)
 export const HEX_W = 36;

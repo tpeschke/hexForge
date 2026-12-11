@@ -1,4 +1,4 @@
-import type HexInfo from "../../../../../interfaces/HexInfo";
+import HexInfo from "@hexforge/common/interfaces/hex";
 import { Rng } from "../../../../../utilities/getRandom";
 import getBlur from "./blurs/getBlur";
 import type { ColorObject } from "./interfaces/color";

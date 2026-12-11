@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type HexInfo from "../../../../../interfaces/HexInfo";
 import { type CenterOffset, hexOrigin, buildLakes, type Lake, makeLakeField, makeSwampMask } from "./lakeUtils/lakeGeometry";
 import { paintLake } from "./lakeUtils/lakeRender";
+import HexInfo from "@hexforge/common/interfaces/hex";
 
 interface Props {
     hexes: HexInfo[];       // ALL hexes, not only the visible ones

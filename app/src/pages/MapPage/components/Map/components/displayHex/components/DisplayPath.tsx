@@ -1,9 +1,9 @@
 import "../../Hex.css";
-import type HexInfo from "../../../../../interfaces/HexInfo";
 import RenderPath from "./path/RenderPath";
 import { buildHexPaths } from "./path/utils/pathGeometry";
 import { hexEdgeKeys } from "./path/utils/hexEdgeKeys";
 import { useMemo } from "react";
+import HexInfo from "@hexforge/common/interfaces/hex";
 
 interface Props {
     hex: HexInfo;

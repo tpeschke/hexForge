@@ -1,4 +1,4 @@
-import type { PathTypes } from "../../../../../../interfaces/HexInfo";
+import { PathTypes } from "@hexforge/common/interfaces/hex";
 import Bridge from "./components/Bridge";
 import Hinge from "./components/Hinge";
 import Junction from "./components/Junction";

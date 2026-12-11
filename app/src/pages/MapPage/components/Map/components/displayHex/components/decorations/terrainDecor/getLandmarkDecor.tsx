@@ -2,7 +2,7 @@ import '../Decor.css'
 import { useTintedImage } from "../utils/tintImage";
 import { cities, ruins, type LandmarkImage } from '../images/landmarks';
 import colorDictionary from '../colors/colorDictionary';
-import type { LandmarkBackgrounds } from '../../../../../../../interfaces/HexInterfaces/landmark';
+import { LandmarkBackgrounds } from '@hexforge/common/interfaces/hexInnards/landmarks';
 
 interface Landmark {
     hexIndex: number,

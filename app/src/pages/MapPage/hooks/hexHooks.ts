@@ -5,10 +5,9 @@ import updateHexStyles, {
 } from "../utilities/updateHexStyles";
 import addPaths from "../utilities/updatePaths/addPaths";
 import deletePaths from "../utilities/updatePaths/deletePaths";
-import type HexInfo from "../interfaces/HexInfo";
-import type { PathTypes } from "../interfaces/HexInfo";
-import type { LandmarkBackgrounds } from "../interfaces/HexInterfaces/landmark";
-import { type TerrainWithSubtype, WATER } from "../interfaces/HexInterfaces/terrain";
+import HexInfo, { PathTypes } from "@hexforge/common/interfaces/hex";
+import { LandmarkBackgrounds } from "@hexforge/common/interfaces/hexInnards/landmarks";
+import { TerrainWithSubtype, WATER } from "@hexforge/common/interfaces/hexInnards/terrain";
 
 type HookReturn = [
   [HexInfo[], HexInfo[], Function, Function],

@@ -1,4 +1,4 @@
-import { CITY, RUINS, type LandmarkBackgrounds } from "../../../interfaces/HexInterfaces/landmark";
+import { LandmarkBackgrounds, CITY, RUINS } from "@hexforge/common/interfaces/hexInnards/landmarks";
 
 interface LandmarkOption {
   landmark: LandmarkBackgrounds;

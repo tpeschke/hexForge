@@ -1,5 +1,4 @@
-import type HexInfo from "../../interfaces/HexInfo";
-import type { PathTypes } from "../../interfaces/HexInfo";
+import HexInfo, { PathTypes } from "@hexforge/common/interfaces/hex";
 
 export default function deletePaths(
   id: string,

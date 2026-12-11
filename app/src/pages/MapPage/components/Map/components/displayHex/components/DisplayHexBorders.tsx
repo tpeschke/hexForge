@@ -1,4 +1,4 @@
-import HexInfo from "../../../../../interfaces/HexInfo";
+import HexInfo from "@hexforge/common/interfaces/hex";
 
 interface Props {
     hex: HexInfo;

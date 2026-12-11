@@ -1,11 +1,11 @@
 import "./Map.css";
-import type HexInfo from "../../interfaces/HexInfo";
 import PaintableHex from "./components/paintableHex/PaintableHex";
 import type Label from "../../interfaces/LabelInfo";
 import EditableLabel from "./components/EditableLabel";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import DisplayHex from "./components/displayHex/DisplayHex";
 import { getMapSize } from "./components/utils/multiplicationAmounts";
+import HexInfo from '@hexforge/common/interfaces/hex'
 
 interface Props {
   seed: number;

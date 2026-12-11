@@ -1,4 +1,4 @@
-import { type Terrain, type ForestVariations, type TerrainWithSubtype, PLAINS, FOREST, LIGHT, HEAVY, WATER, MOUNTAINS, HILLS, SWAMP } from "../../../interfaces/HexInterfaces/terrain";
+import { FOREST, ForestVariations, HEAVY, HILLS, LIGHT, MOUNTAINS, PLAINS, SWAMP, Terrain, TerrainWithSubtype, WATER } from '@hexforge/common/interfaces/hexInnards/terrain'
 
 interface TerrainOption {
   terrain: Terrain;

@@ -1,5 +1,4 @@
-import type { PathFacingOptions, PathTypes } from "../../interfaces/HexInfo";
-import type HexInfo from "../../interfaces/HexInfo";
+import HexInfo, { PathTypes, PathFacingOptions } from "@hexforge/common/interfaces/hex";
 
 export default function addPaths(
   id: string,

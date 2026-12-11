@@ -1,5 +1,5 @@
+import HexInfo from "@hexforge/common/interfaces/hex";
 import "../../Hex.css";
-import type HexInfo from "../../../../../interfaces/HexInfo";
 
 interface Props {
   hex: HexInfo;

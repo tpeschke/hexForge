@@ -1,4 +1,4 @@
-import { FOREST, HILLS, MOUNTAINS, SWAMP, type Terrain } from "../../../../../../interfaces/HexInterfaces/terrain";
+import { FOREST, HILLS, MOUNTAINS, SWAMP, Terrain } from "@hexforge/common/interfaces/hexInnards/terrain";
 
 import blur1 from "./blur1.png";
 import blur2 from "./blur2.png";

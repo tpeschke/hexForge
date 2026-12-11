@@ -1,5 +1,5 @@
+import { PathFacingOptions, PathTypes } from "@hexforge/common/interfaces/hex";
 import { Fragment } from "react";
-import { type PathFacingOptions, type PathTypes } from "../../../../../interfaces/HexInfo";
 
 interface Props {
   paths: PathFacingOptions[] | undefined;

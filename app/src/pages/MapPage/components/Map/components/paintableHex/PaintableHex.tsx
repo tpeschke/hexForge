@@ -5,18 +5,11 @@ import swampDefault from './terrainImages/swamp.png'
 import forestDefault from "./terrainImages/forest.png";
 import hillsDefault from './terrainImages/hills.png'
 import mountainsDefault from './terrainImages/mountains.png'
-import {
-  FOREST,
-  HILLS,
-  MOUNTAINS,
-  SWAMP,
-  WATER,
-  type TerrainWithSubtype,
-} from "../../../../interfaces/HexInterfaces/terrain";
 import LandmarkDisplay from "./components/LandmarkDisplay";
 import PathDot from "./components/PathDot";
-import type HexInfo from "../../../../interfaces/HexInfo";
 import colorDictionary from "../displayHex/components/decorations/colors/colorDictionary";
+import HexInfo from "@hexforge/common/interfaces/hex";
+import { TerrainWithSubtype, WATER, SWAMP, FOREST, HILLS, MOUNTAINS } from "@hexforge/common/interfaces/hexInnards/terrain";
 
 interface Props {
   hex: HexInfo;

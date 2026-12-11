@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react";
-import type HexInfo from "../../../../../interfaces/HexInfo";
 import getDecorations from "./decorations/getDecorations";
 import type { ColorObject } from "./interfaces/color";
 import { useDepthZIndex } from "./GeoUtils/depthSwap";
 import { Rng } from "../../../../../utilities/getRandom";
+import HexInfo from "@hexforge/common/interfaces/hex";
 
 interface Props {
     hex: HexInfo;

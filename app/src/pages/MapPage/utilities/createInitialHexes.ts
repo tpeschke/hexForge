@@ -1,5 +1,5 @@
-import type HexInfo from "../interfaces/HexInfo";
-import { PLAINS } from "../interfaces/HexInterfaces/terrain";
+import HexInfo from "@hexforge/common/interfaces/hex";
+import { PLAINS } from "@hexforge/common/interfaces/hexInnards/terrain";
 import makeID from "./makeID";
 
 export function createInitialHexes(numberOfInitialHexes: number): HexInfo[] {

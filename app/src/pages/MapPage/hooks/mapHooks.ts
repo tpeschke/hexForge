@@ -1,5 +1,5 @@
+import HexInfo from "@hexforge/common/interfaces/hex";
 import { useMemo, useState } from "react";
-import type HexInfo from "../interfaces/HexInfo";
 
 type HookReturn = [boolean, number | null, number, Function, Function, Function, boolean, Function];
 

@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import type HexInfo from "../../../../interfaces/HexInfo";
 import type Label from "../../../../interfaces/LabelInfo";
 import getRandom, { createRng } from "../../../../utilities/getRandom";
 import DisplayLabel from "../DisplayLabel";
@@ -13,6 +12,7 @@ import { makeHexNeighbors } from "../utils/makeHexNeighbors";
 import type { ColorObject } from "./components/interfaces/color";
 import { getMapSize } from "../utils/multiplicationAmounts";
 import DisplayHexBorders from "./components/DisplayHexBorders";
+import HexInfo from "@hexforge/common/interfaces/hex";
 
 interface Props {
     seed: number;

@@ -1,4 +1,4 @@
-import { type LandmarkBackgrounds } from "./landmark";
+import { LandmarkBackgrounds } from "./landmarks";
 
 export type Terrain = NonVariantTerrain | VariantTerrain;
 export type NonVariantTerrain = Water | Swamp | Plains | Hills | Mountains;
