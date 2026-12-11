@@ -12,7 +12,8 @@ export async function checkIfLoggedIn(request: Request, response: Response) {
     const userInfo = {
         isUserLoggedIn: user && user.id,
         patreon: user?.patreon ? user.patreon : 0,
-        isOwner: isJustMainOwner(user?.id)
+        isOwner: isJustMainOwner(user?.id),
+        img: user?.img
     }
 
     checkForContentTypeBeforeSending(response, userInfo)

@@ -7,8 +7,8 @@ import { useEffect, useState } from "react";
 import { UserWithFollow } from "@hexforge/common/interfaces/users";
 import { communityUserURL } from "../../../../../frontend-config";
 
-export default function UserView({pathname}: {pathname: string}) {
-  const [ , , , userID] = pathname.split('/')
+export default function UserView({ pathname }: { pathname: string }) {
+  const [, , , userID] = pathname.split('/')
 
   useEffect(() => {
     if (userID && userID !== userInfo?.id) {
@@ -42,7 +42,7 @@ export default function UserView({pathname}: {pathname: string}) {
   return (
     <div className="user-view page">
       <span>
-        <ProfilePic userID={userID} size="large" />
+        <ProfilePic size="large" />
         <span>
           <h1>{user}</h1>
           {discordTag && <p>Discord: {discordTag}</p>}
@@ -63,7 +63,7 @@ export default function UserView({pathname}: {pathname: string}) {
             return (
               <li key={id}>
                 <Link to={`/community/user/${id}`}>
-                  <ProfilePic userID={id} size="medium" />
+                  <ProfilePic size="medium" />
                   {user}
                 </Link>
               </li>

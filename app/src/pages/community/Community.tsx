@@ -59,7 +59,7 @@ export default function Community() {
             <div className="top-user-maps" key={id}>
               <Link to={`/community/user/${id}`}>
                 <h2>#{index + 1}</h2>
-                <ProfilePic userID={id} />
+                <ProfilePic />
                 <h2>{user}</h2>
                 <span>→</span>
               </Link>

@@ -46,7 +46,7 @@ export default function MapIcon({ map, showName, showCreator }: Props) {
       {showName && <h2>{name}</h2>}
       {showCreator && (
         <Link className="user-info" to={`/community/user/${userID}`}>
-          <ProfilePic userID={userID} size="small" />
+          <ProfilePic size="small" />
           <div className="community-icon-creator">{user}</div>
         </Link>
       )}

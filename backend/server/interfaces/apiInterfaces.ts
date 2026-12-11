@@ -20,6 +20,7 @@ export interface User {
     id: number,
     patreon?: number,
     email?: string
+    img?: string
 }
 
 export interface Response {
@@ -35,5 +36,6 @@ export interface Error {
 export interface Profile {
     displayName: string,
     user_id: string,
-    emails: {value: string}[]
+    emails: {value: string}[],
+    img: string
 }

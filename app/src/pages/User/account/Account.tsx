@@ -1,12 +1,16 @@
-import { JSX, useState } from "react";
+import { useState } from "react";
 import "./Account.css";
 import { Link } from "react-router-dom";
 import Modal from "../../../components/modal/Modal";
 import ProfilePic from "../../../components/profilePic/profilePic";
 import priceOptions, { PriceOption } from "../../Home/components/pricing/utils/pricingOptions";
 import copyToClipboard from "../../../utils/copyToClipboard";
+import { useSelector } from "react-redux";
+import { getUserInfo } from "../../../store/slices/userSlice";
 
 export default function Account() {
+  const { img } = useSelector(getUserInfo)
+
   const infoFromDB = {
     id: "TTkZiqVTRX",
     user: "Doubts McKensey",
@@ -71,7 +75,7 @@ export default function Account() {
     <div className="account page">
       <div className="account-header">
         <span>
-          <ProfilePic userID={id} size="large" />
+          <ProfilePic userImage={img} size="large" />
           <h1>Your Account Info</h1>
         </span>
 
@@ -114,7 +118,7 @@ export default function Account() {
               return (
                 <li key={id}>
                   <span>
-                    <ProfilePic userID={id} />
+                    <ProfilePic />
                     <Link to={`/community/user/${id}`} target="_blank">
                       {user}
                     </Link>

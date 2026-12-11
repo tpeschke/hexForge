@@ -3,10 +3,11 @@ import "./header.css";
 import ProfilePic from "../profilePic/profilePic";
 import { signInURL, signOutURL } from "../../../frontend-config";
 import { useSelector } from "react-redux";
-import { isUserLoggedOn } from "../../store/slices/userSlice";
+import { getUserImage, isUserLoggedOn } from "../../store/slices/userSlice";
 
 export default function Header({ pathname }: { pathname: string }) {
   const userIsLoggedIn = useSelector(isUserLoggedOn)
+   const userImage = useSelector(getUserImage)
 
   return (
     <div className="header">
@@ -32,7 +33,7 @@ export default function Header({ pathname }: { pathname: string }) {
         )}
         {userIsLoggedIn && (
           <li className="hidden-menu-parent">
-            <ProfilePic userID="TTkZiqVTRX" size="small" />
+            <ProfilePic userImage={userImage} size="small" />
             <ul className="hidden-menu">
               <li>
                 <Link to="/user/maps">

@@ -45,14 +45,18 @@ passport.use(new Auth0Strategy({
     scope: 'openid profile email'
 }, async (accessToken: string, refreshToken: string, extraParams: Object, profile: Profile, finishingCallback: Function) => {
     accessToken; refreshToken; extraParams;
-    const { displayName, user_id: userID, emails } = profile;
-    
+    const { displayName, user_id: userID, emails, img } = profile;
+
     const [user]: User[] = await query(userSQL.find, userID) 
 
     if (!user) {
         await query(userSQL.create, [displayName, userID, emails[0].value])
-    } else if (user && !user.email && emails[0].value) {
+    }
+    
+    if (user && !user.email && emails[0].value) {
         query(userSQL.updateEmail, [user.id, emails[0].value])
+    } else if (user && !user.img) {
+        query(userSQL.updateImg, [user.id, img])
     }
 
     return finishingCallback(null, user.id)
