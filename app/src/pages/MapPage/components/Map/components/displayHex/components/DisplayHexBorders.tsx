@@ -9,7 +9,7 @@ export default function DisplayHexBorders({
     hex,
     hexesPerRow,
 }: Props) {
-    const { id, index, style } = hex;
+    const { id, index } = hex;
 
     const isOddRow = Math.ceil((index + 1) / hexesPerRow) % 2;
 
@@ -27,7 +27,6 @@ export default function DisplayHexBorders({
         <div
             className="hex painting"
             style={{
-                ...style,
                 left: `${left}px`,
                 top: `${top}px`,
             }}

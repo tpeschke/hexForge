@@ -5,10 +5,6 @@ export default interface HexInfo {
   id: string;
   index: number;
   groundCover: GroundCover;
-  style: {
-    background: string;
-    color: string;
-  };
 }
 
 export type River = 'rivers';

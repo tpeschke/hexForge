@@ -24,7 +24,7 @@ export default function PaintableHex({
   showHexPosition,
   updateHex,
 }: Props) {
-  const { id, index, style, groundCover } = hex;
+  const { id, index, groundCover } = hex;
 
   const isOddRow = Math.ceil((index + 1) / hexesPerRow) % 2;
 
@@ -80,7 +80,6 @@ export default function PaintableHex({
     <div
       className="hex painting"
       style={{
-        ...style,
         background: `${color} url(${baseHex}) center / 216% auto no-repeat`,
         backgroundBlendMode: `multiply`,
         WebkitMask: `url(${baseHex}) center / 216% auto no-repeat`,

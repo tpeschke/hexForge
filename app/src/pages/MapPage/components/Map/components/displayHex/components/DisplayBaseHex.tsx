@@ -7,7 +7,7 @@ interface Props {
 }
 
 export default function DisplayBaseHex({ hex, hexesPerRow }: Props) {
-  const { index, style } = hex;
+  const { index } = hex;
 
   const isOddRow = Math.ceil((index + 1) / hexesPerRow) % 2;
 
@@ -19,7 +19,6 @@ export default function DisplayBaseHex({ hex, hexesPerRow }: Props) {
       className="square"
       data-hex-index={index}
       style={{
-        ...style,
         left: `${left}px`,
         top: `${top}px`,
         background: `#7f896a url(https://i.imgur.com/6E9kSy0.png) center / 100% auto no-repeat`,
