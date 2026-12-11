@@ -24,13 +24,7 @@ export type GroundCover = {
   background: Terrain;
   landmark?: LandmarkBackgrounds | null;
   subtype?: SubtypeTypes;
-  overlays: (Overlay | null | undefined)[];
-  facings: (0 | 1)[];
   paths?: PathTypeObject;
 };
 
 export type PathFacingOptions = 0 | 1
-
-export interface Overlay {
-  background: string;
-}
