@@ -3,7 +3,6 @@ import { useMemo } from 'react';
 import { useOverlapsClasses } from '../../GeoUtils/checkingCollision';
 import { Swamp } from "@hexforge/common/interfaces/render/decor";
 import { useTintedImage } from '../utils/tintImage';
-import { NeighorIndices } from '@hexforge/common/interfaces/map';
 import { swampGrasses } from '../images/swamp/swampPieces';
 
 export default (swamp: Swamp, hexIndex: number, index: number, neighbors: number[]) => {
