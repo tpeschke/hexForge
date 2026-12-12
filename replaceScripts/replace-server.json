@@ -1,5 +1,5 @@
 {
-    "files": "backend/server/dist/hexforge.js",
+    "files": "backend/server/dist/server/hexforge.js",
     "from": "//../../app/dist/g",
-    "to": "/../../../app/dist"
+    "to": "/../../../../app/dist"
 }
