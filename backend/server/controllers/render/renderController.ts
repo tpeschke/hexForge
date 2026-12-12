@@ -34,13 +34,13 @@ export async function renderMap(request: RequestWithBody, response: Response) {
         dimensions,
         seed: seedToUse,
         swampColors,
-        neighborIndices,
         hexes: hexes.map((hex, hexIndex) => {
             return {
                 ...hex,
+                neighbors: neighborIndices(hexIndex),
                 blurs: getBlur(hex.groundCover.background, colorPalette, rng),
                 paths: getPaths(hex, dimensions.hexesPerRow, seed),
-                decorations: getDecorations(rng, hex.groundCover, hexIndex, neighborIndices(hexIndex), colorPalette)
+                decorations: getDecorations(rng, hex.groundCover, hexIndex, colorPalette)
             }
         })
     }

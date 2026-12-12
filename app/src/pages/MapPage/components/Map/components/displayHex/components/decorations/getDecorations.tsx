@@ -1,11 +1,11 @@
 import { RenderedHex } from "@hexforge/common/interfaces/hex";
 import getLandmarkDecor from "./terrainDecor/getLandmarkDecor";
-import { Bush, Landmark } from "@hexforge/common/interfaces/render/decor";
-import { NeighorIndices } from "@hexforge/common/interfaces/map";
+import { Bush, Swamp, Landmark } from "@hexforge/common/interfaces/render/decor";
 import getBushDecor from "./terrainDecor/getBushDecor";
+import getSwampDecor from "./terrainDecor/getSwampDecor";
 
-export default (hex: RenderedHex, hexIndex: number, neighbors: NeighorIndices) => {
-    const { decorations } = hex
+export default (hex: RenderedHex, hexIndex: number) => {
+    const { decorations, neighbors } = hex
 
     return decorations.map((decor, index) => {
         if (decor.type === 'landmark') {
@@ -14,11 +14,12 @@ export default (hex: RenderedHex, hexIndex: number, neighbors: NeighorIndices) =
         } else if (decor.type === 'bush') {
             const bush = decor as Bush
             return getBushDecor(bush, hexIndex, index)
+        } else if (decor.type === 'swamp') {
+            const bush = decor as Swamp
+            return getSwampDecor(bush, hexIndex, index, neighbors)
         }
     })
 
-    // else if (background === SWAMP) {
-    //     return Array.from({ length: getRandom(rng, 15, 20) }).reduce(getSwampDecor(rng, hexIndex, neighbors), startingDecor);
     // } else if (background === FOREST && subtype === LIGHT) {
     //     return Array.from({ length: getRandom(rng, 8, 10) }).reduce(getForestDecor(rng, hexIndex, neighbors), startingDecor);
     // } else if (background === FOREST) {

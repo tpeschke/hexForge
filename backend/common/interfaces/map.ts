@@ -17,7 +17,6 @@ export interface RenderedMap extends ApiMap {
     hexes: RenderedHex[],
     seed: number,
     swampColors: [string, string],
-    neighborIndices: NeighorIndices
 }
 
 export type NeighorIndices = (index: number) => number[]

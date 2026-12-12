@@ -11,6 +11,7 @@ export default interface HexInfo {
 }
 
 export interface RenderedHex extends HexInfo {
+  neighbors: number[],
   blurs: Blur[],
   paths?: Partial<Record<PathTypes, Layer[]>>;
   decorations: DecorItem[]

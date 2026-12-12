@@ -30,7 +30,7 @@ export default ({
     }
 
     const childComponents = useMemo(() => {
-        const { seed, hexes, neighborIndices, swampColors } = renderedMap
+        const { seed, hexes, swampColors } = renderedMap
 
         return (
             <>
@@ -79,7 +79,6 @@ export default ({
                         <DisplayHexDecoration
                             key={`${hex.id}-decor`}
                             hex={hex}
-                            neighborIndices={neighborIndices}
                             hexesPerRow={hexesPerRow}
                         />
                     ))

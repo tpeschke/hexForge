@@ -14,7 +14,7 @@ export function getBushObject(rng: Rng, hexIndex: number): Bush {
     const left = getRandom(rng, 37 - (size / 2), 115 - (size / 2));
 
     const color = colorDictionary.plants[getRandom(rng, 0, colorDictionary.plants.length - 1)];
-    const imageIndex = getRandom(rng, 0, 16);
+    const imageIndex = getRandom(rng, 0, 15);
 
     const isFlipped = getRandom(rng, 0, 1) === 1;
 
