@@ -3,7 +3,12 @@
     "outDir": "./dist",
   },
   "include": [
+    "**/*.ts",
     "images.d.ts"
   ],
-  "extends": "../../tsconfig.json",
+  "exclude": [
+    "node_modules",
+    "dist"
+  ],
+  "extends": "../../tsconfig.json"
 }
