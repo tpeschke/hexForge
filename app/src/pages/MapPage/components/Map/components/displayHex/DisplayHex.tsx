@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type Label from "../../../../interfaces/LabelInfo";
 import DisplayLabel from "../DisplayLabel";
 import DisplayBaseHex from "./components/DisplayBaseHex";
-import DisplayHexBlur from "./components/DisplayHexBlur";
+import DisplayHexBlur from "./components/blurs/DisplayHexBlur";
 import DisplayHexDecoration from "./components/DisplayHexDecoration";
 import DisplayPath from "./components/DisplayPath";
 import DisplayWater from "./components/DisplayWater";

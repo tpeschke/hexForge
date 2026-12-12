@@ -8,7 +8,6 @@ import deletePaths from "../utilities/updatePaths/deletePaths";
 import HexInfo, { PathTypes } from "@hexforge/common/interfaces/hex";
 import { LandmarkBackgrounds } from "@hexforge/common/interfaces/hexInnards/landmarks";
 import { TerrainWithSubtype, WATER } from "@hexforge/common/interfaces/hexInnards/terrain";
-import { RenderedMap } from "@hexforge/common/interfaces/map";
 
 type HookReturn = [
   [number | null, number, Function],

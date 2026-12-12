@@ -43,7 +43,6 @@ export default function mapHooks(
     postHelper(renderMapURL, rawMapData).then(data => {
       setRenderedMap(data)
     })
-    
   }
 
   return [

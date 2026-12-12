@@ -1,5 +1,5 @@
 import { RenderedHex } from "@hexforge/common/interfaces/hex";
-import Blur from "./blurs/Blur";
+import Blur from "./Blur";
 
 interface Props {
     hex: RenderedHex;
