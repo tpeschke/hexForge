@@ -6,7 +6,7 @@ import { useTintedImage } from '../utils/tintImage';
 import { swampGrasses } from '../images/swamp/swampPieces';
 
 export default (swamp: Swamp, hexIndex: number, index: number, neighbors: number[]) => {
-    return <SwampComponent key={`hex-${hexIndex}-bush-${index}`} neighbors={neighbors} {...swamp} />
+    return <SwampComponent key={`hex-${hexIndex}-swamp-${index}`} neighbors={neighbors} {...swamp} />
 }
 
 interface Props extends Swamp {

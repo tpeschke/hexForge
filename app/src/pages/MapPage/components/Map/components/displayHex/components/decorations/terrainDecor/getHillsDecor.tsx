@@ -1,61 +1,25 @@
 import '../Decor.css'
-import hills from "../images/hills";
-import { useTintedImage } from "../utils/tintImage";
+import { Hill, Tree } from '@hexforge/common/interfaces/render/decor';
+import { useMemo } from 'react';
 import { useOverlapsClasses } from '../../GeoUtils/checkingCollision';
-import shadeColor from '../../../../../../../../../../../backend/server/controllers/render/colors/shadeColor';
-import getRandom, { Rng } from '../../../../../../../../../../../backend/server/controllers/render/utils/getRandom';
+import { useTintedImage } from '../utils/tintImage';
+import hills from '../images/hills';
 
-interface Hill {
-    hexIndex: number,
-    index: number | string,
-    size: number,
-    top: number,
-    left: number,
-    hill: string,
-    isFlipped: boolean
-}
-
-export default (rng: Rng, hexIndex: number, color: string) => {
-    return (hills: React.JSX.Element[], _: any, index: number) => {
-        const mainHill = getHillObject(rng, hexIndex, index);
-
-        return [...hills, <Hill key={`hex-${hexIndex}-hill-${index}`} rng={rng} color={color} {...mainHill} />]
-    }
-}
-
-export function getHillObject(rng: Rng, hexIndex: number, index: number | string): Hill {
-    const size = getRandom(rng, 25, 45);
-    const top = getRandom(rng, 34 - (size / 2), 52 + (size / 2));
-    const left = getRandom(rng, 10 + (size / 2), 38 + (size / 2))
-
-    const hill = hills[getRandom(rng, 0, hills.length - 1)];
-
-    const isFlipped = getRandom(rng, 0, 1) === 1;
-
-    return {
-        hexIndex,
-        index,
-        size,
-        top,
-        left,
-        hill,
-        isFlipped
-    }
+export default (hill: Hill, hexIndex: number, index: number, neighbors: number[]) => {
+    return <HillComponent key={`hex-${hexIndex}-hill-${index}`} neighbors={neighbors} {...hill} />
 }
 
 interface Props extends Hill {
-    rng: Function;
-    color: string
+    neighbors: number[]
 }
 
-export function Hill({ rng, hexIndex, index, size, top, left, color, hill, isFlipped }: Props): React.JSX.Element {
+export function HillComponent({ hexIndex, imageIndex, size, top, left, color, isFlipped }: Props): React.JSX.Element {
     const [ref, overlaps, , offset] = useOverlapsClasses<HTMLDivElement>([`hex-${hexIndex}-landmark`, `hex-path-${hexIndex}`, 'hex-water'], {
         step: size
     });
 
-    const shade = shadeColor(color, rng(-35, -10))
-
-    const tinted = useTintedImage(`${hill}`, shade);
+    const hill = hills[imageIndex]
+    const tinted = useTintedImage(`${hill}`, color);
 
     const yOffsetIsAcceptable = top + (offset?.y ?? 0) > 12 || top + (offset?.y ?? 0) < 74
     const xOffsetIsAcceptable = top + (offset?.x ?? 0) > 27 || top + (offset?.x ?? 0) < 98
@@ -66,7 +30,6 @@ export function Hill({ rng, hexIndex, index, size, top, left, color, hill, isFli
 
     return (
         <div
-            key={`hex-${hexIndex}-hill-${index}`}
             style={{
                 top: `${top + (offset?.y ?? 0)}px`,
                 left: `${left + (offset?.x ?? 0)}px`,

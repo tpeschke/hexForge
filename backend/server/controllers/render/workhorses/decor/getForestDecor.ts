@@ -7,6 +7,7 @@ export default (rng: Rng, hexIndex: number) => {
         return [...bushes, getTreeObject(rng, hexIndex)]
     }
 }
+
 function getTreeObject(rng: Rng, hexIndex: number): Tree {
     const size = getRandom(rng, 20, 30);
     const top = getRandom(rng, 37 - (size), 115 - (size));

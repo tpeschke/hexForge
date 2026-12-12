@@ -6,7 +6,7 @@ import { useTintedImage } from '../utils/tintImage';
 import trees from '../images/trees';
 
 export default (tree: Tree, hexIndex: number, index: number, neighbors: number[]) => {
-    return <TreeComponent key={`hex-${hexIndex}-bush-${index}`} neighbors={neighbors} {...tree} />
+    return <TreeComponent key={`hex-${hexIndex}-forest-${index}`} neighbors={neighbors} {...tree} />
 }
 
 interface Props extends Tree {
