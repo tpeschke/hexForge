@@ -15,5 +15,6 @@ export interface RawMap extends ApiMap {
 
 export interface RenderedMap extends ApiMap {
     hexes: RenderedHex[],
-    seed: number
+    seed: number,
+    swampColors: [string, string]
 }

@@ -30,7 +30,7 @@ export default ({
     }
 
     const childComponents = useMemo(() => {
-        const { seed, hexes } = renderedMap
+        const { seed, hexes, swampColors } = renderedMap
 
         return (
             <>
@@ -67,12 +67,12 @@ export default ({
                     ))
                 }
 
-                {/* <DisplayWater
-                    hexes={renderedHexes}
+                <DisplayWater
+                    hexes={hexes}
                     hexesPerRow={hexesPerRow}
                     renderSeed={seed}
-                    swampColors={swampArrays}
-                /> */}
+                    swampColors={swampColors}
+                />
 
                 {/* {
                     renderedHexes.map((hex) => (
