@@ -1,4 +1,6 @@
-export function makeHexNeighbors(rows: number, hexesPerRow: number) {
+import { NeighorIndices } from "@hexforge/common/interfaces/map";
+
+export function makeHexNeighbors(rows: number, hexesPerRow: number): NeighorIndices {
   const evenCols = Math.ceil(hexesPerRow / 2);
 
   // Odd columns are one hex shorter, so the last index row only holds even columns

@@ -1,5 +1,3 @@
-export type colorOptions = 'base' | 'grass' | 'plants' | 'water' | 'dirt' | 'stone' | 'marquee' | 'waddle'
-
 export default {
     base: ['black'],
     grass: ['#7f896a'],

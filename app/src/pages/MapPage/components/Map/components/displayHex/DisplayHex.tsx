@@ -3,7 +3,7 @@ import type Label from "../../../../interfaces/LabelInfo";
 import DisplayLabel from "../DisplayLabel";
 import DisplayBaseHex from "./components/DisplayBaseHex";
 import DisplayHexBlur from "./components/blurs/DisplayHexBlur";
-import DisplayHexDecoration from "./components/DisplayHexDecoration";
+import DisplayHexDecoration from "./components/decorations/DisplayHexDecoration";
 import DisplayPath from "./components/path/DisplayPath";
 import DisplayWater from "./components/DisplayWater";
 import { getMapSize } from "../utils/multiplicationAmounts";
@@ -30,7 +30,7 @@ export default ({
     }
 
     const childComponents = useMemo(() => {
-        const { seed, hexes, swampColors } = renderedMap
+        const { seed, hexes, neighborIndices, swampColors } = renderedMap
 
         return (
             <>
@@ -74,18 +74,16 @@ export default ({
                     swampColors={swampColors}
                 />
 
-                {/* {
-                    renderedHexes.map((hex) => (
+                {
+                    hexes.map((hex) => (
                         <DisplayHexDecoration
                             key={`${hex.id}-decor`}
                             hex={hex}
                             neighborIndices={neighborIndices}
                             hexesPerRow={hexesPerRow}
-                            colorPalette={colorPalette}
-                            rng={rng}
                         />
                     ))
-                } */}
+                }
             </>
         )
     }, [renderedMap])

@@ -1,42 +1,27 @@
 import '../Decor.css'
+import { LandmarkColor } from '@hexforge/common/interfaces/hexInnards/landmarks';
 import { useTintedImage } from "../utils/tintImage";
-import { cities, ruins, type LandmarkImage } from '../images/landmarks';
-import colorDictionary from '../../../../../../../../../../../backend/server/controllers/render/colors/colorDictionary';
-import { LandmarkBackgrounds } from '@hexforge/common/interfaces/hexInnards/landmarks';
+import { Landmark as LandmarkInfo } from '@hexforge/common/interfaces/render/decor';
+import { cities, ruins } from '../images/landmarks';
 
-interface Landmark {
-    hexIndex: number,
-    landmarkPieces: LandmarkImage[],
-    isFlipped: boolean
+export default (landmark: LandmarkInfo, hexIndex: number): React.JSX.Element[] => {
+    return [<Landmark key={`hex-${hexIndex}-landmark`} landmark={landmark} />]
 }
 
-export default (rng: Function, landmark: LandmarkBackgrounds, hexIndex: number): React.JSX.Element[] => {
-    return [<Landmark key={`hex-${hexIndex}-landmark`} rng={rng} {...getLandmarkObject(rng, landmark, hexIndex)} />]
+interface Props {
+    landmark: LandmarkInfo
 }
 
-export function getLandmarkObject(rng: Function, landmark: LandmarkBackgrounds, hexIndex: number): Landmark {
-    let landmarkPieces = [] as LandmarkImage[]
+export function Landmark({ landmark }: Props): React.JSX.Element {
+    const { hexIndex, background, isFlipped, piecesIndex, imageInfo } = landmark
 
-    if (landmark === 'city') {
-        landmarkPieces = cities[rng(0, cities.length - 1)];
-    } else if (landmark === 'ruins') {
-        landmarkPieces = ruins[rng(0, ruins.length - 1)];
+    let imageArray: string[] = []
+    if (background === 'city') {
+        imageArray = cities[piecesIndex];
+    } else if (background === 'ruins') {
+        imageArray = ruins[piecesIndex];
     }
 
-    const isFlipped = rng(0, 1) === 1;
-
-    return {
-        hexIndex,
-        landmarkPieces,
-        isFlipped
-    }
-}
-
-interface LandmarkPlus extends Landmark {
-    rng: Function
-}
-
-export function Landmark({ rng, hexIndex, landmarkPieces, isFlipped }: LandmarkPlus): React.JSX.Element {
     return (
         <div
             key={`hex-${hexIndex}-landmark`}
@@ -47,18 +32,23 @@ export function Landmark({ rng, hexIndex, landmarkPieces, isFlipped }: LandmarkP
                 transform: isFlipped ? "scaleX(-1)" : "none",
             }}>
             {
-                landmarkPieces.map((landmarkPiece, index) => <ImgElement key={index} rng={rng} landmarkPiece={landmarkPiece} hexIndex={landmarkPiece.material === 'base' ? hexIndex : undefined} />)
+                imageInfo.map((colorInfo, index) => <LandmarkImg key={index} hexIndex={hexIndex} colorInfo={colorInfo} isBase={index === 0} image={imageArray[index]} />)
             }
         </div>
     )
 }
 
-function ImgElement({ rng, landmarkPiece, hexIndex }: { rng: Function, landmarkPiece: LandmarkImage, hexIndex?: number }) {
-    const colors = colorDictionary[landmarkPiece.material]
-    const color = colors[rng(0, colors.length - 1)];
-    const tinted = useTintedImage(landmarkPiece.image, color);
+interface ImgProps {
+    hexIndex: number,
+    image: string,
+    colorInfo: LandmarkColor,
+    isBase: boolean
+}
 
-    const isBase = hexIndex !== undefined
+function LandmarkImg({ hexIndex, image, colorInfo, isBase }: ImgProps) {
+    const { color } = colorInfo
+
+    const tinted = useTintedImage(image, color);
 
     const baseStyles: any = isBase ? {} : {
         position: 'absolute',

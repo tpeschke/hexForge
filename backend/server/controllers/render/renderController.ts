@@ -2,11 +2,12 @@ import { Request, Response } from "../../interfaces/apiInterfaces";
 import { checkForContentTypeBeforeSending } from "../../utils/sendingFunctions";
 import { RawMap, RenderedMap } from "@hexforge/common/interfaces/map";
 import { ColorObject } from "@hexforge/common/interfaces/color";
-// import { makeHexNeighbors } from "./utils/makeHexNeighbors";
 import getRandom, { createRng } from "./utils/getRandom";
 import colorDictionary from "./colors/colorDictionary";
 import getBlur from "./workhorses/getBlur";
 import { getPaths } from "./workhorses/getPaths";
+import { makeHexNeighbors } from "./utils/makeHexNeighbors";
+import getDecorations from "./workhorses/getDecorations";
 
 interface RequestWithBody extends Request {
     body: RawMap
@@ -15,7 +16,7 @@ interface RequestWithBody extends Request {
 export async function renderMap(request: RequestWithBody, response: Response) {
     const { seed, dimensions, hexes } = request.body
 
-    // const neighborIndices = makeHexNeighbors(dimensions.rows, dimensions.hexesPerRow);
+    const neighborIndices = makeHexNeighbors(dimensions.rows, dimensions.hexesPerRow);
 
     const seedToUse = seed ?? Math.floor(Math.random() * 100000)
 
@@ -33,11 +34,13 @@ export async function renderMap(request: RequestWithBody, response: Response) {
         dimensions,
         seed: seedToUse,
         swampColors,
-        hexes: hexes.map(hex => {
+        neighborIndices,
+        hexes: hexes.map((hex, hexIndex) => {
             return {
                 ...hex,
                 blurs: getBlur(hex.groundCover.background, colorPalette, rng),
-                paths: getPaths(hex, dimensions.hexesPerRow, seed)
+                paths: getPaths(hex, dimensions.hexesPerRow, seed),
+                decorations: getDecorations(rng, hex.groundCover, hexIndex, neighborIndices(hexIndex), colorPalette)
             }
         })
     }

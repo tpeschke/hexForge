@@ -1,6 +1,7 @@
 import { LandmarkBackgrounds } from "./hexInnards/landmarks";
 import { Terrain, SubtypeTypes } from "./hexInnards/terrain";
 import Blur from "./render/blur";
+import { DecorItem } from "./render/decor";
 import { Layer } from "./render/pathTypes";
 
 export default interface HexInfo {
@@ -12,6 +13,7 @@ export default interface HexInfo {
 export interface RenderedHex extends HexInfo {
   blurs: Blur[],
   paths?: Partial<Record<PathTypes, Layer[]>>;
+  decorations: DecorItem[]
 }
 
 export type River = 'rivers';
