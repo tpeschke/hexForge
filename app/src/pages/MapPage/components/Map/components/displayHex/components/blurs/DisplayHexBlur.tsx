@@ -7,19 +7,19 @@ interface Props {
 }
 
 export default ({ hex, hexesPerRow }: Props) => {
-    const { index, blurs } = hex;
-    const isOddRow = Math.ceil((index + 1) / hexesPerRow) % 2;
+    const { index: hexIndex, blurs } = hex;
+    const isOddRow = Math.ceil((hexIndex + 1) / hexesPerRow) % 2;
 
-    const left = (index % hexesPerRow) * 108 + (!isOddRow ? 13 : -41);
-    const top = Math.floor(index / hexesPerRow) * 31 - 35;
+    const left = (hexIndex % hexesPerRow) * 108 + (!isOddRow ? 13 : -41);
+    const top = Math.floor(hexIndex / hexesPerRow) * 31 - 35;
 
     return (
         <div
             className="square blur"
             style={{ left: `${left}px`, top: `${top}px` }}
         >
-            {blurs.map(blur => (
-                <Blur hexIndex={0} index={0} blurInfo={blur} />
+            {blurs.map((blur, index) => (
+                <Blur key={`hex-${hexIndex}-blur-${index}-size-${blur.size}`} hexIndex={hexIndex} index={index} blurInfo={blur} />
             ))}
         </div>
     );

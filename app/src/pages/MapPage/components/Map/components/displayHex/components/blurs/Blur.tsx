@@ -9,7 +9,6 @@ export default ({ hexIndex, index, blurInfo }: { hexIndex: number, index: number
 
     return (
         <div
-            key={`hex-${hexIndex}-blur-${index}-size-${size}`}
             className={`hex-${hexIndex}-blur-${index}`}
             style={{
                 top: `${top}`,
