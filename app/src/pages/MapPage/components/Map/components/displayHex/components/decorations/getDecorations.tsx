@@ -1,10 +1,11 @@
 import { RenderedHex } from "@hexforge/common/interfaces/hex";
 import getLandmarkDecor from "./terrainDecor/getLandmarkDecor";
-import { Bush, Swamp, Landmark, Tree, Hill } from "@hexforge/common/interfaces/render/decor";
+import { Bush, Swamp, Landmark, Tree, Hill, Mountain } from "@hexforge/common/interfaces/render/decor";
 import getBushDecor from "./terrainDecor/getBushDecor";
 import getSwampDecor from "./terrainDecor/getSwampDecor";
 import getForestDecor from "./terrainDecor/getForestDecor";
 import getHillsDecor from "./terrainDecor/getHillsDecor";
+import getMountainsDecor from "./terrainDecor/getMountainsDecor";
 
 export default (hex: RenderedHex, hexIndex: number) => {
     const { decorations, neighbors } = hex
@@ -25,12 +26,9 @@ export default (hex: RenderedHex, hexIndex: number) => {
         } else if (decor.type === 'hill') {
             const hill = decor as Hill
             return getHillsDecor(hill, hexIndex, index, neighbors)
+        } else if (decor.type === 'mountain') {
+            const mountain = decor as Mountain
+            return getMountainsDecor(mountain, hexIndex, index, neighbors)
         }
     })
-
-    // } else if (background === MOUNTAINS) {
-    //     return Array.from({ length: getRandom(rng, 2, 3) }).reduce(getMountainsDecor(rng, hexIndex, neighbors, mountainColor), startingDecor);
-    // }
-
-    return []
 }
