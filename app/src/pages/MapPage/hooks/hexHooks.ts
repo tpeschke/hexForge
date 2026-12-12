@@ -10,7 +10,6 @@ import { LandmarkBackgrounds } from "@hexforge/common/interfaces/hexInnards/land
 import { TerrainWithSubtype, WATER } from "@hexforge/common/interfaces/hexInnards/terrain";
 
 type HookReturn = [
-  [number | null, number, Function],
   [HexInfo[], Function],
   [
     boolean,
@@ -37,14 +36,6 @@ export default function hexHooks(
   const [rawHexes, setRawHexes] = useState<HexInfo[]>(
     createInitialHexes(rows * hexesPerRow)
   );
-
-  const [userSeed, setUserSeed] = useState<number | null>(null);
-  const [toggleSeedRandomSeed, setToggleSeedRandomSeed] = useState(false)
-
-  let randomSeed = useMemo(() => (
-    Math.floor(Math.random() * 100000)
-  ), [toggleSeedRandomSeed])
-
   const [isPainting, setIsPainting] = useState(false);
 
   const [terrainToPaint, setTerrainToPaint] =
@@ -95,7 +86,6 @@ export default function hexHooks(
   };
 
   return [
-    [userSeed, randomSeed, setUserSeed],
     [rawHexes, updateHex],
     [
       isPainting,

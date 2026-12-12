@@ -15,7 +15,6 @@ export default function MapPage({ }: Props) {
   const hexesPerRow = 7
 
   const [
-    [userSeed, randomSeed, setUserSeed],
     [rawHexes, updateHex],
     [
       isPainting,
@@ -28,18 +27,18 @@ export default function MapPage({ }: Props) {
     [terrainToPaint, setTerrainToPaint],
   ] = hexHooks(rows, hexesPerRow);
 
-  const seed = userSeed ?? randomSeed
-
   const [
-    [renderedMap],
+    [renderedMap, renderMap],
+    [userSeed, randomSeed, setUserSeed],
     [displayMap, toggleDisplayMap],
     [showHexOnDisplay, setShowHexOnDisplay]
   ] = mapHooks(
-    seed,
     { rows, hexesPerRow },
     rawHexes,
     setIsPainting
   );
+
+  const seed = userSeed ?? randomSeed
 
   const [labels, addLabel, editLabel, deleteLabel] = labelHooks();
 
@@ -52,7 +51,7 @@ export default function MapPage({ }: Props) {
     if (event.key === "1") {
       toggleDisplayMap();
     } else if (event.key === "2" && displayMap) {
-      // rerenderDrawnMap();
+      renderMap();
     }
   };
 
@@ -63,12 +62,12 @@ export default function MapPage({ }: Props) {
 
         {(displayMap && !userSeed) && (
           <div>
-            {/* <button onClick={(_) => rerenderDrawnMap()}>Redraw Map</button> */}
+            <button onClick={(_) => renderMap()}>Redraw Map</button>
           </div>
         )}
         {(displayMap && userSeed) && (
           <div>
-            <button onClick={(_) => setUserSeed(null)}>Reset Seed</button>
+            <button onClick={(_) => setUserSeed(null)}>Generate New Seed</button>
           </div>
         )}
 

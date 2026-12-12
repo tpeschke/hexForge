@@ -1,17 +1,17 @@
 import HexInfo from "@hexforge/common/interfaces/hex";
 import { RawMap, RenderedMap } from "@hexforge/common/interfaces/map";
 import { useMemo, useState } from "react";
-import { getHelper, postHelper } from "../../../utils/requestHelper";
+import { postHelper } from "../../../utils/requestHelper";
 import { renderMapURL } from "../../../../frontend-config";
 
 type HookReturn = [
-  [RenderedMap | null],
+  [RenderedMap | null, Function],
+  [number | null, number, Function],
   [boolean, Function],
   [boolean, Function]
 ];
 
 export default function mapHooks(
-  seed: number,
   dimensions: { rows: number, hexesPerRow: number },
   rawHexes: HexInfo[],
   setIsPainting: Function
@@ -21,22 +21,31 @@ export default function mapHooks(
   const [displayMap, setDisplayMap] = useState(false);
   const [showHexOnDisplay, setShowHexOnDisplay] = useState(false)
 
+  const [userSeed, setUserSeed] = useState<number | null>(null);
+  const [toggleSeedRandomSeed, setToggleSeedRandomSeed] = useState(false)
+
+  let randomSeed = useMemo(() => (
+    Math.floor(Math.random() * 100000)
+  ), [toggleSeedRandomSeed])
+
   const toggleDisplayMap = () => {
     if (!displayMap) {
       setIsPainting(false);
       setShowHexOnDisplay(false)
-      drawMap()
+      renderMap()
     }
 
     setDisplayMap(!displayMap);
   };
 
-  const drawMap = () => {
+  const renderMap = () => {
     setRenderedMap(null)
+    setToggleSeedRandomSeed(!toggleSeedRandomSeed)
 
     const rawMapData: RawMap = {
       name: 'placeholder',
-      seed, dimensions,
+      seed: userSeed ?? randomSeed, 
+      dimensions,
       hexes: rawHexes
     }
 
@@ -46,7 +55,8 @@ export default function mapHooks(
   }
 
   return [
-    [renderedMap],
+    [renderedMap, renderMap],
+    [userSeed, randomSeed, setUserSeed],
     [displayMap, toggleDisplayMap],
     [showHexOnDisplay, setShowHexOnDisplay]
   ];
