@@ -5,5 +5,5 @@
     "extends": "../../tsconfig.json",
     "include": [
         "./"
-    ]
+, "../../app/src/pages/MapPage/components/Map/components/displayHex/components/path/utils/pathPlacement.ts", "../../app/src/pages/MapPage/components/Map/components/displayHex/components/path/utils/pathScene.ts", "controllers/render/workhorses/getPaths.ts", "../common/interfaces/render/pathTypes.ts", "../common/utilities/hexGrid.ts"    ]
 }

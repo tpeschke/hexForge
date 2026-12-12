@@ -1,6 +1,7 @@
 import { LandmarkBackgrounds } from "./hexInnards/landmarks";
 import { Terrain, SubtypeTypes } from "./hexInnards/terrain";
 import Blur from "./render/blur";
+import { Layer } from "./render/pathTypes";
 
 export default interface HexInfo {
   id: string;
@@ -9,7 +10,8 @@ export default interface HexInfo {
 }
 
 export interface RenderedHex extends HexInfo {
-  blurs: Blur[]
+  blurs: Blur[],
+  paths?: Partial<Record<PathTypes, Layer[]>>;
 }
 
 export type River = 'rivers';
@@ -21,9 +23,9 @@ export const ROAD: Road = 'roads';
 export type PathTypes = River | Road;
 
 export type PathTypeObject = {
-    rivers: PathFacingOptions[],
-    roads: PathFacingOptions[],
-  }
+  rivers: PathFacingOptions[],
+  roads: PathFacingOptions[],
+}
 
 export type GroundCover = {
   background: Terrain;

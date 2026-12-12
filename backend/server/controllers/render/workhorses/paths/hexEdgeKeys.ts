@@ -1,15 +1,15 @@
+import { getHexCell } from "@hexforge/common/utilities/hexGrid";
+
 /**
  * One key per edge (0 = up, then clockwise), shared by the two hexes on
  * either side of that edge. `buildHexPaths` seeds each edge crossing from
  * it, so a path leaves one hex exactly where it enters the next.
  *
- * Matches the layout in DisplayPath: hexes in rows of `hexesPerRow`, with
- * every second row (index 1, 3, …) shifted right by half a column.
+ * Uses the layout in hexGrid: hexes in rows of `hexesPerRow`, with every
+ * second row (index 1, 3, …) shifted right by half a column.
  */
 export function hexEdgeKeys(index: number, hexesPerRow: number): string[] {
-  const row = Math.floor(index / hexesPerRow);
-  const col = index % hexesPerRow;
-  const shifted = row % 2 === 1;
+  const { row, col, shifted } = getHexCell(index, hexesPerRow);
 
   const right = shifted ? 1 : 0;
   const left = shifted ? 0 : -1;

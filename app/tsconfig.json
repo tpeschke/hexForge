@@ -26,7 +26,7 @@
   "include": [
     "src",
     "../backend/server/controllers/user/fakeUserDB.ts"
-, "../backend/server/controllers/render/utils/makeHexNeighbors.ts", "../backend/server/controllers/render/utils/getRandom.ts", "../backend/server/controllers/render/colors"  ],
+, "../backend/server/controllers/render/utils/makeHexNeighbors.ts", "../backend/server/controllers/render/utils/getRandom.ts", "../backend/server/controllers/render/colors", "src/pages/MapPage/components/Map/components/displayHex/components/path/utils/pathPlacement.ts", "../backend/server/controllers/render/workhorses/getPaths.ts", "src/pages/MapPage/components/Map/components/displayHex/components/path/utils/pathScene.ts", "../backend/server/controllers/render/workhorses/paths/pathGeometry.ts"  ],
   "references": [
     {
       "path": "./tsconfig.node.json"

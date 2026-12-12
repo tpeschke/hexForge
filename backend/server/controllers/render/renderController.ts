@@ -2,10 +2,11 @@ import { Request, Response } from "../../interfaces/apiInterfaces";
 import { checkForContentTypeBeforeSending } from "../../utils/sendingFunctions";
 import { RawMap, RenderedMap } from "@hexforge/common/interfaces/map";
 import { ColorObject } from "@hexforge/common/interfaces/color";
-import { makeHexNeighbors } from "./utils/makeHexNeighbors";
+// import { makeHexNeighbors } from "./utils/makeHexNeighbors";
 import getRandom, { createRng } from "./utils/getRandom";
 import colorDictionary from "./colors/colorDictionary";
 import getBlur from "./workhorses/getBlur";
+import { getPaths } from "./workhorses/getPaths";
 
 interface RequestWithBody extends Request {
     body: RawMap
@@ -14,7 +15,7 @@ interface RequestWithBody extends Request {
 export async function renderMap(request: RequestWithBody, response: Response) {
     const { seed, dimensions, hexes } = request.body
 
-    const neighborIndices = makeHexNeighbors(dimensions.rows, dimensions.hexesPerRow);
+    // const neighborIndices = makeHexNeighbors(dimensions.rows, dimensions.hexesPerRow);
 
     const seedToUse = seed ?? Math.floor(Math.random() * 100000)
 
@@ -25,7 +26,7 @@ export async function renderMap(request: RequestWithBody, response: Response) {
         mountainColor: colorDictionary.stone[getRandom(rng, 0, colorDictionary.stone.length - 1)]
     }
 
-    const swampArrays: [string, string] = [colorDictionary.water[0], colorDictionary.swampWater[getRandom(rng, 0, colorDictionary.swampWater.length - 1)]]
+    // const swampArrays: [string, string] = [colorDictionary.water[0], colorDictionary.swampWater[getRandom(rng, 0, colorDictionary.swampWater.length - 1)]]
 
     const renderedMap: RenderedMap = {
         name: "Placeholder",
@@ -34,7 +35,8 @@ export async function renderMap(request: RequestWithBody, response: Response) {
         hexes: hexes.map(hex => {
             return {
                 ...hex,
-                blurs: getBlur(hex.groundCover.background, colorPalette, rng)
+                blurs: getBlur(hex.groundCover.background, colorPalette, rng),
+                paths: getPaths(hex, dimensions.hexesPerRow, seed)
             }
         })
     }

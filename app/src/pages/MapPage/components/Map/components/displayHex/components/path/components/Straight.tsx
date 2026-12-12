@@ -1,4 +1,4 @@
-import { STRAIGHT_LENGTH, type StraightSize } from "../utils/pathGeometry";
+import { STRAIGHT_LENGTH, type StraightSize } from "../../../../../../../../../../../backend/server/controllers/render/workhorses/paths/pathGeometry";
 
 export interface PieceProps {
   x: number;

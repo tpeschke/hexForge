@@ -1,4 +1,4 @@
-import { BRIDGE_LENGTH } from "../utils/pathGeometry";
+import { BRIDGE_LENGTH } from "../../../../../../../../../../../backend/server/controllers/render/workhorses/paths/pathGeometry";
 
 interface Props {
   /** Centre of the crossing. */
