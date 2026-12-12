@@ -3,7 +3,7 @@ import { useTintedImage } from "../decorations/utils/tintImage";
 import blurImages from "./images/blurImages";
 
 export default ({ hexIndex, index, blurInfo }: { hexIndex: number, index: number, blurInfo: Blur }): React.JSX.Element => {
-    const { blurImageIndex, color, size, top, left, opacity, isFlipped, rotate } = blurInfo
+    const { blurImageIndex, color, size, top, left, opacity, isFlipped, rotate, blur } = blurInfo
 
     const tinted = useTintedImage(blurImages[blurImageIndex], color);
 
