@@ -1,6 +1,5 @@
 import colorDictionary from '../../colors/colorDictionary';
 import getRandom, { Rng } from '../../utils/getRandom';
-import '../Decor.css'
 import { Bush, DecorItem } from "@hexforge/common/interfaces/render/decor";
 
 export default (rng: Rng, hexIndex: number) => {
