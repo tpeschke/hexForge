@@ -1,7 +1,7 @@
 import "../../../Hex.css";
 import type { RenderedHex } from "@hexforge/common/interfaces/hex";
 import RenderPath from "./RenderPath";
-import { getPathPlacement } from "./utils/pathPlacement";
+import { getPathPlacement } from "@hexforge/common/utilities/path/pathPlacement";
 
 interface Props {
   hex: RenderedHex;

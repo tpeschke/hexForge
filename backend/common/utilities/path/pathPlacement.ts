@@ -1,6 +1,4 @@
-/** Pure helper for positioning a hex's path overlay on the map. */
-
-import { getHexCell } from "@hexforge/common/utilities/hexGrid";
+import { getHexCell } from "../hexGrid";
 
 const HEX_SPACING_X = 108;
 const HEX_SPACING_Y = 31;

@@ -5,7 +5,7 @@ import Hinge from "./components/Hinge";
 import Junction from "./components/Junction";
 import { StraightShort, StraightMedium, StraightLong } from "./components/Straight";
 import { PathLayers, SceneItem } from "@hexforge/common/interfaces/render/pathTypes";
-import { planPathScene } from "./utils/pathScene";
+import { planPathScene } from "@hexforge/common/utilities/path/pathScene";
 
 interface Props {
   layers: PathLayers;

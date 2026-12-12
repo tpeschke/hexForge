@@ -1,9 +1,5 @@
-/**
- * Pure scene planning: turns path layers into a flat, render-ready description.
- * The React layer only maps these items onto components.
- */
-import type { PathTypes } from "@hexforge/common/interfaces/hex";
-import { HEX_APOTHEM, PathLayers, PathScene, PlanOptions, SceneBridge, SceneItem, SceneKind, SceneType, type Layer, type Piece } from "@hexforge/common/interfaces/render/pathTypes";
+import { PathTypes } from "../../interfaces/hex";
+import { Piece, SceneItem, Layer, SceneKind, PathLayers, PlanOptions, PathScene, SceneType, SceneBridge, HEX_APOTHEM } from "../../interfaces/render/pathTypes";
 
 export const PATH_COLORS: Record<PathTypes, string> = {
   rivers: "#425f73",
@@ -48,7 +44,6 @@ function planKind(layer: Layer, color: string, width: number): SceneKind {
   return { kind, items };
 }
 
-/** Returns null when there is nothing to draw. */
 export function planPathScene(layers: PathLayers, options: PlanOptions = {}): PathScene | null {
   const { order = DEFAULT_PATH_ORDER, strokeWidth = DEFAULT_STROKE_WIDTH } = options;
 

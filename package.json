@@ -12,7 +12,7 @@
     "replace-common": "replace-in-file --configFile=replaceScripts/replace-common.json --verbose",
     "lint": "eslint .",
     "server": "npx tsx backend/server/hexforge.ts",
-    "restart-server": "pm2 restart backend/server/dist/hexforge.js",
+    "restart-server": "pm2 restart backend/server/dist/server/hexforge.js",
     "host": "git pull && npm run build && npm run restart-server"
   },
   "workspaces": [
