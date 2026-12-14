@@ -22,12 +22,13 @@ export async function renderMap(request: RequestWithBody, response: Response) {
 
     const rng = createRng(seedToUse)
 
+    const swampColors: [string, string] = [colorDictionary.water[0], colorDictionary.swampWater[getRandom(rng, 0, colorDictionary.swampWater.length - 1)]]
+
     const colorPalette: ColorObject = {
         hillColor: colorDictionary.dirt[getRandom(rng, 0, colorDictionary.dirt.length - 1)],
-        mountainColor: colorDictionary.stone[getRandom(rng, 0, colorDictionary.stone.length - 1)]
+        mountainColor: colorDictionary.stone[getRandom(rng, 0, colorDictionary.stone.length - 1)],
+        swampColor: swampColors[1]
     }
-
-    const swampColors: [string, string] = [colorDictionary.water[0], colorDictionary.swampWater[getRandom(rng, 0, colorDictionary.swampWater.length - 1)]]
 
     const renderedMap: RenderedMap = {
         name: "Placeholder",

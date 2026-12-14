@@ -19,7 +19,7 @@ export default (rng: Rng, groundCover: GroundCover, hexIndex: number, colorPalet
     if (background === PLAINS) {
         return Array.from({ length: getRandom(rng, [0, 0, 0, 1, 1, 1, 2]) }).reduce(getPlainsDecor(rng, hexIndex), startingDecor);
     } else if (background === SWAMP) {
-        return Array.from({ length: getRandom(rng, 15, 20) }).reduce(getSwampDecor(rng, hexIndex), startingDecor);
+        return Array.from({ length: getRandom(rng, 8, 12) }).reduce(getSwampDecor(rng, hexIndex), startingDecor);
     } else if (background === FOREST && subtype === LIGHT) {
         return Array.from({ length: getRandom(rng, 8, 10) }).reduce(getForestDecor(rng, hexIndex), startingDecor);
     } else if (background === FOREST) {

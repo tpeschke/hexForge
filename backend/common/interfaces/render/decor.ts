@@ -27,7 +27,7 @@ export interface Bush extends DecorItem {
 export interface Swamp extends DecorItem {
     type: 'swamp',
     imageIndex: number,
-    hexIndex: number,
+    hexIndex: number | string,
     size: number,
     top: number,
     left: number,
