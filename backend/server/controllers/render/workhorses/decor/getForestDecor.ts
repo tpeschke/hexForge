@@ -1,4 +1,4 @@
-import { BushBig, DecorItem, LongGrass, Tree } from "@hexforge/common/interfaces/render/decor";
+import { Boulder, BushBig, DecorItem, LongGrass, Tree } from "@hexforge/common/interfaces/render/decor";
 import colorDictionary from "../../colors/colorDictionary";
 import getRandom, { Rng } from "../../utils/getRandom";
 
@@ -7,12 +7,13 @@ export default (rng: Rng, hexIndex: number) => {
         const mainTree = getTreeObject(rng, hexIndex)
 
         const otherStuff = Array.from({ length: getRandom(rng, [1, 1, 2]) }).map((_, index) => {
-            const chance = getRandom(rng, 1, 2)
+            const chance = getRandom(rng, 1, 5)
             if (chance === 1) {
                 return getBigBushesObject(rng, hexIndex, mainTree.top, mainTree.left)
+            } else if (chance === 2) {
+                return getLongGrassObject(rng, hexIndex, mainTree.top, mainTree.left)
             }
-
-            return getLongGrassObject(rng, hexIndex, mainTree.top, mainTree.left)
+            return getBouldersObject(rng, hexIndex, mainTree.top, mainTree.left)
         })
 
         return [...bushes, mainTree, ...otherStuff]
@@ -75,6 +76,28 @@ function getBigBushesObject(rng: Rng, hexIndex: number, parentTreeTop: number, p
 
     return {
         type: 'bigBush',
+        imageIndex,
+        hexIndex,
+        size,
+        top,
+        left,
+        color,
+        isFlipped
+    }
+}
+
+function getBouldersObject(rng: Rng, hexIndex: number, parentTreeTop: number, parentTreeLeft: number): Boulder {
+    const size = getRandom(rng, 10, 15);
+    const top = getRandom(rng, parentTreeTop - 7, parentTreeLeft + 7);
+    const left = getRandom(rng, parentTreeTop - 7, parentTreeLeft + 7);
+
+    const color = colorDictionary.stone[getRandom(rng, 0, colorDictionary.stone.length - 1)];
+    const imageIndex = getRandom(rng, 0, 9);
+
+    const isFlipped = getRandom(rng, 0, 1) === 1;
+
+    return {
+        type: 'boulder',
         imageIndex,
         hexIndex,
         size,
