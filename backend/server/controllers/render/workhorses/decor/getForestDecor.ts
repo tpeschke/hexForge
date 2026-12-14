@@ -1,4 +1,4 @@
-import { DecorItem, LongGrass, Tree } from "@hexforge/common/interfaces/render/decor";
+import { BushBig, DecorItem, LongGrass, Tree } from "@hexforge/common/interfaces/render/decor";
 import colorDictionary from "../../colors/colorDictionary";
 import getRandom, { Rng } from "../../utils/getRandom";
 
@@ -7,6 +7,11 @@ export default (rng: Rng, hexIndex: number) => {
         const mainTree = getTreeObject(rng, hexIndex)
 
         const otherStuff = Array.from({ length: getRandom(rng, [1, 1, 2]) }).map((_, index) => {
+            const chance = getRandom(rng, 1, 2)
+            if (chance === 1) {
+                return getBigBushesObject(rng, hexIndex, mainTree.top, mainTree.left)
+            }
+
             return getLongGrassObject(rng, hexIndex, mainTree.top, mainTree.left)
         })
 
@@ -36,7 +41,7 @@ function getTreeObject(rng: Rng, hexIndex: number): Tree {
     }
 }
 
-function getLongGrassObject(rng: Rng, hexIndex: number,  parentTreeTop: number, parentTreeLeft: number): LongGrass {
+function getLongGrassObject(rng: Rng, hexIndex: number, parentTreeTop: number, parentTreeLeft: number): LongGrass {
     const size = getRandom(rng, 15, 20);
     const top = getRandom(rng, parentTreeTop - 7, parentTreeLeft + 7);
     const left = getRandom(rng, parentTreeTop - 7, parentTreeLeft + 7);
@@ -48,6 +53,28 @@ function getLongGrassObject(rng: Rng, hexIndex: number,  parentTreeTop: number, 
 
     return {
         type: 'longGrass',
+        imageIndex,
+        hexIndex,
+        size,
+        top,
+        left,
+        color,
+        isFlipped
+    }
+}
+
+function getBigBushesObject(rng: Rng, hexIndex: number, parentTreeTop: number, parentTreeLeft: number): BushBig {
+    const size = getRandom(rng, 10, 15);
+    const top = getRandom(rng, parentTreeTop - 7, parentTreeLeft + 7);
+    const left = getRandom(rng, parentTreeTop - 7, parentTreeLeft + 7);
+
+    const color = colorDictionary.plants[getRandom(rng, 0, colorDictionary.plants.length - 1)];
+    const imageIndex = getRandom(rng, 0, 10);
+
+    const isFlipped = getRandom(rng, 0, 1) === 1;
+
+    return {
+        type: 'bigBush',
         imageIndex,
         hexIndex,
         size,
