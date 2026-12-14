@@ -1,7 +1,7 @@
 import { LandmarkBackgrounds, LandmarkColor } from "../hexInnards/landmarks"
 
 export interface DecorItem {
-    type: 'landmark' | 'bush' | 'swamp' | 'tree' | 'hill' | 'mountain'
+    type: 'landmark' | 'bush' | 'swamp' | 'tree' | 'hill' | 'mountain' | 'longGrass'
 }
 
 export interface Landmark extends DecorItem {
@@ -27,7 +27,7 @@ export interface Bush extends DecorItem {
 export interface Swamp extends DecorItem {
     type: 'swamp',
     imageIndex: number,
-    hexIndex: number | string,
+    hexIndex: number,
     size: number,
     top: number,
     left: number,
@@ -59,6 +59,17 @@ export interface Hill extends DecorItem {
 
 export interface Mountain extends DecorItem {
     type: 'mountain',
+    imageIndex: number,
+    hexIndex: number,
+    size: number,
+    top: number,
+    left: number,
+    color: string,
+    isFlipped: boolean
+}
+
+export interface LongGrass extends DecorItem {
+    type: 'longGrass',
     imageIndex: number,
     hexIndex: number,
     size: number,

@@ -1,10 +1,16 @@
-import { DecorItem, Tree } from "@hexforge/common/interfaces/render/decor";
+import { DecorItem, LongGrass, Tree } from "@hexforge/common/interfaces/render/decor";
 import colorDictionary from "../../colors/colorDictionary";
 import getRandom, { Rng } from "../../utils/getRandom";
 
 export default (rng: Rng, hexIndex: number) => {
     return (bushes: DecorItem[], _: any): DecorItem[] => {
-        return [...bushes, getTreeObject(rng, hexIndex)]
+        const mainTree = getTreeObject(rng, hexIndex)
+
+        const otherStuff = Array.from({ length: getRandom(rng, [1, 1, 2]) }).map((_, index) => {
+            return getLongGrassObject(rng, hexIndex, mainTree.top, mainTree.left)
+        })
+
+        return [...bushes, mainTree, ...otherStuff]
     }
 }
 
@@ -20,6 +26,28 @@ function getTreeObject(rng: Rng, hexIndex: number): Tree {
 
     return {
         type: 'tree',
+        imageIndex,
+        hexIndex,
+        size,
+        top,
+        left,
+        color,
+        isFlipped
+    }
+}
+
+function getLongGrassObject(rng: Rng, hexIndex: number,  parentTreeTop: number, parentTreeLeft: number): LongGrass {
+    const size = getRandom(rng, 15, 20);
+    const top = getRandom(rng, parentTreeTop - 7, parentTreeLeft + 7);
+    const left = getRandom(rng, parentTreeTop - 7, parentTreeLeft + 7);
+
+    const color = colorDictionary.plants[getRandom(rng, 0, colorDictionary.plants.length - 1)];
+    const imageIndex = getRandom(rng, 0, 9);
+
+    const isFlipped = getRandom(rng, 0, 1) === 1;
+
+    return {
+        type: 'longGrass',
         imageIndex,
         hexIndex,
         size,

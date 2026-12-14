@@ -14,6 +14,13 @@
     left: 0
 }
 
+.overlap-area.long-grass {
+    width: 75%;
+    border-radius: 100%;
+    bottom: 2px;
+    left: 0;
+}
+
 .overlap-area.swamp-grass {
     width: 100%
 }
