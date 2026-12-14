@@ -40,7 +40,7 @@ export function LongGrassComponent({ hexIndex, size, top, left, color, imageInde
                     }}
                 />
             )}
-            <div ref={ref} className={"overlap-area"  + ` hex-${hexIndex}-long-grass`}></div>
+            <div ref={ref} className={"overlap-area"  + ` z-index-check-${hexIndex}`}></div>
         </div>
     )
 }

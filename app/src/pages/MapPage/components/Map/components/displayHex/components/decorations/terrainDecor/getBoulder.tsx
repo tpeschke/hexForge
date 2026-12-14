@@ -40,7 +40,7 @@ export function BoulderComponent({ hexIndex, size, top, left, color, imageIndex,
                     }}
                 />
             )}
-            <div ref={ref} className={"overlap-area"  + ` hex-${hexIndex}-boulder`}></div>
+            <div ref={ref} className={"overlap-area"  + ` z-index-check-${hexIndex}`}></div>
         </div>
     )
 }

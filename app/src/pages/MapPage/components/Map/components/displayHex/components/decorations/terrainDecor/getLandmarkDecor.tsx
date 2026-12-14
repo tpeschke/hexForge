@@ -24,7 +24,6 @@ export function Landmark({ landmark }: Props): React.JSX.Element {
 
     return (
         <div
-            key={`hex-${hexIndex}-landmark`}
             style={{
                 top: `31px`,
                 left: `31px`,
@@ -60,7 +59,7 @@ function LandmarkImg({ hexIndex, image, colorInfo, isBase }: ImgProps) {
             {tinted && (
                 <img
                     src={tinted}
-                    className={isBase ? `hex-${hexIndex}-landmark` : ''}
+                    className={isBase ? `hex-${hexIndex}-landmark z-index-check-${hexIndex}` : ''}
                     alt="landmark"
                     draggable={false}
                     style={{

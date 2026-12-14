@@ -49,7 +49,7 @@ export function HillComponent({ hexIndex, imageIndex, size, top, left, color, is
                     }}
                 />
             )}
-            <div ref={ref} className={"overlap-area hill" + ` hex-${hexIndex}-hill`}></div>
+            <div ref={ref} className={"overlap-area hill" + ` z-index-check-${hexIndex}`}></div>
         </div>
     )
 }

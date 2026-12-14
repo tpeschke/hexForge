@@ -52,7 +52,7 @@ function SwampComponent({ neighbors, hexIndex, imageIndex, size, top, left, isFl
                     }}
                 />
             )}
-            <div ref={ref} className={"overlap-area swamp-grass" + ` hex-${hexIndex}-grass`}></div>
+            <div ref={ref} className={"overlap-area swamp-grass" + ` z-index-check-${hexIndex}`}></div>
         </div>
     )
 }
