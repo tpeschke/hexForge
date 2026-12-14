@@ -2,11 +2,11 @@ import { Boulder, BushBig, DecorItem, LongGrass, Tree } from "@hexforge/common/i
 import colorDictionary from "../../colors/colorDictionary";
 import getRandom, { Rng } from "../../utils/getRandom";
 
-export default (rng: Rng, hexIndex: number) => {
+export default (rng: Rng, hexIndex: number, supportDecor: number[]) => {
     return (bushes: DecorItem[], _: any): DecorItem[] => {
         const mainTree = getTreeObject(rng, hexIndex)
 
-        const otherStuff = Array.from({ length: getRandom(rng, [1, 1, 2]) }).map((_, index) => {
+        const otherStuff = Array.from({ length: getRandom(rng, supportDecor) }).map((_, index) => {
             const chance = getRandom(rng, 1, 5)
             if (chance === 1) {
                 return getBigBushesObject(rng, hexIndex, mainTree.top, mainTree.left)
