@@ -35,10 +35,12 @@ export default (hex: RenderedHex, hexIndex: number) => {
         } else if (decor.type === 'hill') {
             const hill = decor as Hill
             return getHillsDecor(hill, hexIndex, index, neighbors)
-        } else if (decor.type === 'mountain') {
-            const mountain = decor as Mountain
-            return getMountainsDecor(mountain, hexIndex, index, neighbors)
-        } else if (decor.type === 'longGrass') {
+        } 
+        // else if (decor.type === 'mountain') {
+        //     const mountain = decor as Mountain
+        //     return getMountainsDecor(mountain, hexIndex, index, neighbors)
+        // } 
+        else if (decor.type === 'longGrass') {
             const longGrass = decor as LongGrass
             return getLongGrassDecor(longGrass, hexIndex, index, neighbors)
         }

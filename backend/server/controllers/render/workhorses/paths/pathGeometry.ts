@@ -12,6 +12,10 @@
  *   2 edges → a single path that bends through the hub
  *   3+      → the hub is a junction
  *
+ * A group may also ask for spurs: short dead-end branches off the hub or off
+ * a bend. A group with spurs and no edges at all still gets one layer, a hub
+ * near the middle with 1–3 branches that stop short of the border.
+ *
  * Layers are built in drawing order, and each one routes around the layers
  * before it. Paths may cross each other, straight through and at an angle,
  * but never share a stretch, a bend or a hub. A path never crosses itself.
@@ -78,6 +82,8 @@ export interface Layer {
   /** Edges (0–5) this layer touches, in the same order as `routes`. */
   edges: number[];
   routes: Piece[][];
+  /** Dead-end branches off the hub or a bend. Empty unless the group asked for spurs. */
+  spurs: Piece[][];
   hub: Point;
   hubIsJunction: boolean;
   /** Bridges this layer needs over earlier bridged paths. */
@@ -90,6 +96,12 @@ export interface PathGroup<T extends string> {
   facings: readonly unknown[] | undefined;
   /** Other groups' paths get a bridge wherever they cross this group's (e.g. rivers). */
   bridged?: boolean;
+  /**
+   * Grow dead-end spurs off the hub and off bends. A group with no edges at all
+   * still gets one layer: a hub near the middle with 1–3 branches that stop
+   * short of the border.
+   */
+  spurs?: boolean;
 }
 
 /* ---------- lattice maths (axial coordinates on basis e0, e1) ---------- */
@@ -190,6 +202,36 @@ function mulberry32(seed: number) {
 
 const pick = <T,>(items: T[], rand: () => number) =>
   items[Math.floor(rand() * items.length)];
+
+function shuffled<T>(items: readonly T[], rand: () => number): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/** Index chosen by weights that sum to 1. */
+function weightedCount(weights: number[], rand: () => number): number {
+  let r = rand();
+  for (let i = 0; i < weights.length; i++) {
+    r -= weights[i];
+    if (r < 0) return i;
+  }
+  return weights.length - 1;
+}
+
+/** A hub for a layer with no edges: the centre or one step off it. Tests are tried strictest first. */
+function pickCentralHub(rand: () => number, ...tests: ((p: Ax) => boolean)[]): Ax {
+  const ring = shuffled(DIRS, rand);
+  const options = rand() < 0.5 ? [CENTRE, ...ring] : [...ring, CENTRE];
+  for (const test of tests) {
+    const hit = options.find(test);
+    if (hit) return hit;
+  }
+  return CENTRE;
+}
 
 /* ---------- what's already drawn in the hex ---------- */
 
@@ -370,8 +412,8 @@ function searchRoute(
 
   /**
    * Checks one straight run of points. Another path may only be crossed
-   * straight through (never at this path's bend or hub), at an angle, at a
-   * point where that path also runs straight, with free points on both sides.
+   * straight through (never at this path's bend or hub), at an angle,
+   * at a point where that path also runs straight, with free points on both sides.
    */
   const runOk = (start: Ax, dir: number, pts: Ax[], endsAtHub: boolean, checkLimit: boolean) => {
     const on = pts.map((q) => otherAt(q));
@@ -589,6 +631,19 @@ function routeLayer(
   reservations: Reservation[]
 ): { runs: Run[][]; hub: Ax } {
   const rand = mulberry32(hashString(`${hexIndex ?? ""}:${seedKey}`));
+
+  // No edges: just a hub near the middle, for spurs to grow from.
+  if (crossings.length === 0) {
+    const taken = withDoorways(occ, reservations, -1, -1);
+    const hub = pickCentralHub(
+      rand,
+      (p) => !taken.has(keyOf(p)) && DIRS.every((d) => !taken.has(keyOf(add(p, d)))),
+      (p) => !taken.has(keyOf(p))
+    );
+    occupy(occ, hub, null, layer);
+    return { runs: [], hub };
+  }
+
   // With exactly two edges, both routes are halves of one path.
   const linked = crossings.length === 2;
 
@@ -667,6 +722,97 @@ function routeLayer(
   return { runs, hub: CENTRE };
 }
 
+/* ---------- spurs ---------- */
+
+interface Spur {
+  start: Ax;
+  runs: Run[];
+}
+
+/**
+ * Dead-end branches off the hub and off bends. They end inside the hex, never
+ * cross anything, keep a one-step gap from every other stroke, and turn 60° at
+ * each bend like everything else. Off a bend the spur leaves in the direction
+ * that makes three 120° angles.
+ *
+ * A layer with edges gets 0–3 spurs; a layer with none gets 1–3 so it always
+ * draws something.
+ */
+function growSpurs(
+  layer: number,
+  rand: () => number,
+  crossings: Crossing[],
+  runs: Run[][],
+  hub: Ax,
+  occ: Occupancy,
+  reservations: Reservation[]
+): Spur[] {
+  const standalone = crossings.length === 0;
+  const count = weightedCount(standalone ? [0, 0.3, 0.45, 0.25] : [0.2, 0.35, 0.3, 0.15], rand);
+  if (count === 0) return [];
+
+  const starts: { at: Ax; dir: number }[] = DIRS.map((_, dir) => ({ at: hub, dir }));
+  crossings.forEach((c, i) => {
+    let p = c.point;
+    runs[i].forEach((run, j) => {
+      p = add(p, DIRS[run.dir], run.len);
+      const next = runs[i][j + 1];
+      if (next) starts.push({ at: p, dir: mod6(2 * run.dir - next.dir) });
+    });
+  });
+
+  const limit = STEPS_TO_EDGE - MARGIN;
+  const spurs: Spur[] = [];
+
+  for (const { at, dir } of shuffled(starts, rand)) {
+    if (spurs.length >= count) break;
+    // Skip bends that are also a crossing with another layer.
+    if (occ.get(keyOf(at))?.layer !== layer) continue;
+
+    const taken = withDoorways(occ, reservations, -1, -1);
+    const own = new Set<string>();
+
+    const clear = (q: Ax, prev: Ax) => {
+      if (reach(q) > limit || taken.has(keyOf(q)) || own.has(keyOf(q))) return false;
+      return DIRS.every((d) => {
+        const n = add(q, d);
+        const k = keyOf(n);
+        return same(n, prev) || !(taken.has(k) || own.has(k));
+      });
+    };
+
+    const out: Run[] = [];
+    const wantRuns = (standalone ? 2 : 1) + Math.floor(rand() * 2);
+    let pos = at;
+    let heading = dir;
+
+    for (let n = 0; n < wantRuns; n++) {
+      const headings = n === 0 ? [dir] : shuffled([mod6(heading - 1), mod6(heading + 1)], rand);
+      let placed: { heading: number; pts: Ax[] } | null = null;
+
+      for (const h of headings) {
+        for (let len = 1 + Math.floor(rand() * 3); len >= 1 && !placed; len--) {
+          const pts = Array.from({ length: len }, (_, s) => add(pos, DIRS[h], s + 1));
+          if (pts.every((q, s) => clear(q, s === 0 ? pos : pts[s - 1]))) placed = { heading: h, pts };
+        }
+        if (placed) break;
+      }
+      if (!placed) break;
+
+      out.push({ dir: placed.heading, len: placed.pts.length });
+      placed.pts.forEach((q) => own.add(keyOf(q)));
+      pos = placed.pts[placed.pts.length - 1];
+      heading = placed.heading;
+    }
+
+    if (out.reduce((sum, r) => sum + r.len, 0) < 2) continue;
+    spurs.push({ start: at, runs: out });
+    markRoute(occ, at, out, layer);
+  }
+
+  return spurs;
+}
+
 /**
  * Builds every path in one hex. Groups are drawn in the order given, so later
  * groups sit on top where paths cross; each layer routes around the earlier ones.
@@ -678,14 +824,21 @@ export function buildHexPaths<T extends string>(
   hexIndex?: string,
   edgeKeys?: (string | undefined)[]
 ): Record<T, Layer[]> {
-  const specs = groups.flatMap((group, groupIndex) =>
-    KINDS.map((kind) => ({
+  const specs = groups.flatMap((group, groupIndex) => {
+    const found = KINDS.map((kind) => ({
       groupIndex,
       kind,
       seedKey: `${group.type}:${kind}`,
       edges: (group.facings ?? []).flatMap((p, i) => (Number(p) === kind ? [i] : [])),
-    }))
-  ).filter((spec) => spec.edges.length > 0);
+    })).filter((spec) => spec.edges.length > 0);
+
+    // A group that wants spurs but touches no edge still gets one layer.
+    if (found.length === 0 && group.spurs) {
+      const kind = KINDS[0];
+      return [{ groupIndex, kind, seedKey: `${group.type}:${kind}`, edges: [] as number[] }];
+    }
+    return found;
+  });
 
   // Layers sharing an edge each get their own lane across it.
   const onEdge: number[][] = [[], [], [], [], [], []];
@@ -715,15 +868,21 @@ export function buildHexPaths<T extends string>(
     const group = groups[spec.groupIndex];
     const visited = runs.flatMap((r, i) => walkRuns(crossings[i].point, r));
 
+    // Own RNG, so turning spurs on never changes where the main routes go.
+    const spurs = group.spurs
+      ? growSpurs(s, mulberry32(hashString(`${hexIndex ?? ""}:${spec.seedKey}:spurs`)), crossings, runs, hub, occ, reservations)
+      : [];
+    const spurVisited = spurs.flatMap((sp) => walkRuns(sp.start, sp.runs));
+
     // A bridge wherever this layer passes over an earlier bridged path.
     const bridges = new Map<string, BridgeSpot>();
     if (!group.bridged) {
-      for (const { p, dir } of visited) {
+      for (const { p, dir } of [...visited, ...spurVisited]) {
         if (bridgedPoints.has(keyOf(p))) bridges.set(keyOf(p), { ...toPx(p), angle: dir * 60 });
       }
     } else {
       crossings.forEach((c) => bridgedPoints.add(keyOf(c.point)));
-      visited.forEach(({ p }) => bridgedPoints.add(keyOf(p)));
+      [...visited, ...spurVisited].forEach(({ p }) => bridgedPoints.add(keyOf(p)));
       bridgedPoints.add(keyOf(hub));
     }
 
@@ -731,11 +890,30 @@ export function buildHexPaths<T extends string>(
       kind: spec.kind,
       edges: spec.edges,
       routes: runs.map((r, i) => layoutRuns(r, toPx(crossings[i].point))),
+      spurs: spurs.map((sp) => layoutRuns(sp.runs, toPx(sp.start))),
       hub: toPx(hub),
-      hubIsJunction: spec.edges.length >= 3,
+      hubIsJunction: spec.edges.length + spurs.filter((sp) => same(sp.start, hub)).length >= 3,
       bridges: [...bridges.values()],
     });
   });
 
   return result;
+}
+
+/**
+ * Facings for a mountain hex: 1 on each edge whose neighbour is also a
+ * mountain, except for the odd seeded gap. The key is shared by both hexes
+ * on that edge, so they always agree on whether the link exists.
+ */
+export function mountainFacings(
+  neighbourIsMountain: readonly boolean[],
+  edgeKeys: readonly (string | undefined)[],
+  linkChance = 0.92
+): number[] {
+  return neighbourIsMountain.map((isMountain, edge) => {
+    if (!isMountain) return 0;
+    const key = edgeKeys[edge];
+    if (key === undefined) return 1;
+    return mulberry32(hashString(`${key}:mountain-link`))() < linkChance ? 1 : 0;
+  });
 }
