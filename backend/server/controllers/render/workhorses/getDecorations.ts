@@ -21,9 +21,9 @@ export default (rng: Rng, groundCover: GroundCover, hexIndex: number, colorPalet
     } else if (background === SWAMP) {
         return Array.from({ length: getRandom(rng, 8, 12) }).reduce(getSwampDecor(rng, hexIndex), startingDecor);
     } else if (background === FOREST && subtype === LIGHT) {
-        return Array.from({ length: getRandom(rng, 8, 10) }).reduce(getForestDecor(rng, hexIndex, [0, 1, 1, 2]), startingDecor);
+        return Array.from({ length: getRandom(rng, 8, 10) }).reduce(getForestDecor(rng, hexIndex, [1, 1, 2, 2, 3, 3, 4]), startingDecor);
     } else if (background === FOREST) {
-        return Array.from({ length: getRandom(rng, 25, 30) }).reduce(getForestDecor(rng, hexIndex, [0, 1, 1]), startingDecor);
+        return Array.from({ length: getRandom(rng, 30, 35) }).reduce(getForestDecor(rng, hexIndex, [0, 1, 1, 2]), startingDecor);
     } else if (background === HILLS) {
         return Array.from({ length: getRandom(rng, 5, 8) }).reduce(getHillsDecor(rng, hexIndex, hillColor), startingDecor);
     } else if (background === MOUNTAINS) {

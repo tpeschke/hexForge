@@ -7,7 +7,7 @@ export default (rng: Rng, hexIndex: number, supportDecor: number[]) => {
         const mainTree = getTreeObject(rng, hexIndex)
 
         const otherStuff = Array.from({ length: getRandom(rng, supportDecor) }).map((_, index) => {
-            const chance = getRandom(rng, 1, 5)
+            const chance = getRandom(rng, 1, 7)
             if (chance === 1) {
                 return getBigBushesObject(rng, hexIndex, mainTree.top, mainTree.left)
             } else if (chance === 2) {
@@ -87,7 +87,7 @@ function getBigBushesObject(rng: Rng, hexIndex: number, parentTreeTop: number, p
 }
 
 function getBouldersObject(rng: Rng, hexIndex: number, parentTreeTop: number, parentTreeLeft: number): Boulder {
-    const size = getRandom(rng, 10, 15);
+    const size = getRandom(rng, 5, 10);
     const top = getRandom(rng, parentTreeTop - 7, parentTreeLeft + 7);
     const left = getRandom(rng, parentTreeTop - 7, parentTreeLeft + 7);
 

@@ -56,7 +56,8 @@ passport.use(new Auth0Strategy({
     
     if (user && !user.email && emails[0].value) {
         query(userSQL.updateEmail, [user.id, emails[0].value])
-    } else if (user && !user.img) {
+    }
+    if (user && !user.img) {
         query(userSQL.updateImg, [user.id, img])
     }
 
