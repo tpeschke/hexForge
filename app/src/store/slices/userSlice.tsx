@@ -19,6 +19,7 @@ export const userSlice = createSlice({
   initialState,
   reducers: {
     setUser: (state: any, action: PayloadAction<User>) => {
+      console.log(action.payload)
       const { isUserLoggedIn, patreon, isOwner, img, stringID } = action.payload
       state.isUserLoggedIn = isUserLoggedIn
       state.img = img
@@ -39,7 +40,8 @@ export const { setUser } = userSlice.actions
 export const isUserLoggedOn = (state: any): boolean => state.user.isUserLoggedIn
 export const getUserImage = (state: any): string | undefined => state.user.img
 export const getUserInfo = (state: any): ReturnedUserInfo => {
-  const { img, stringID } = state.user
+  console.log(state.state)
+  const { img, stringID } = state.state
   return {
     stringID,
     img

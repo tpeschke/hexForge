@@ -8,7 +8,7 @@ import { isJustMainOwner } from "./utils/ownerFunctions";
 
 export async function checkIfLoggedIn(request: Request, response: Response) {
     const { user } = request
-console.log(user)
+
     const userInfo = {
         isUserLoggedIn: user && user.id,
         patreon: user?.patreon ? user.patreon : 0,
