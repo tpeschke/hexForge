@@ -894,6 +894,21 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             core = Math.max(core, coreR - Math.hypot(x - cx, y - cy));
         }
 
+        // Seal deep interior of the unwarped hex union so domain-warp / fjords
+        // can't leave water triangles at closed vertices inside a filled mass.
+        // Only applies past the coastal band — shore weirdness stays intact.
+        let sealed = -Infinity;
+        let unwarpedD = Infinity;
+        for (const e of mass.shoreEdges) {
+            unwarpedD = Math.min(unwarpedD, distToSeg(x, y, e));
+        }
+        if (mass.polys.some(p => inPoly(x, y, p))) {
+            const sealDepth = islandMassInset + HEX_H * 0.35;
+            if (unwarpedD > sealDepth) {
+                sealed = unwarpedD - islandMassInset;
+            }
+        }
+
         // Near a neighbour mass or land edge, keep the corridor even after warp.
         const gapBoost = gapDist < islandMassGap * 2.4
             ? (islandMassGap * 2.4 - gapDist) * 0.95
@@ -917,7 +932,7 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             fbm(x / 10, y / 10, massSeed + 19) * 7.5 +
             fbm(x / 5, y / 5, massSeed + 23) * 3.6 +
             fbm(x / 3.5, y / 3.5, massSeed + 29) * 1.8;
-        return Math.max(coast, core);
+        return Math.max(coast, core, sealed);
     };
 
     const rawIslandLand = (x: number, y: number) => {
