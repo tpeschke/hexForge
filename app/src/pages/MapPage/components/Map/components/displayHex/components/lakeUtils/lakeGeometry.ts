@@ -324,8 +324,12 @@ export interface LakeShapeOptions {
     seed?: number;          // changes the shape; same seed = same lake
     islandRadius?: number;  // base radius of the main in-hex island (keep under HEX_W)
     islandWobble?: number;  // shoreline noise on island edges
-    /** How far land pulls in from an island-mass exterior edge (water margin). */
+    /** Base water margin from an island-mass exterior edge (warped heavily). */
     islandMassInset?: number;
+    /** Domain-warp strength for large-island coastlines (px). */
+    islandMassWarp?: number;
+    /** Blur radius used to kill leftover hex-edge look on large islands. */
+    islandMassBlur?: number;
 }
 
 /** One land blob used to carve an island (or a satellite) out of water. */
@@ -398,9 +402,11 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     const smoothChance = opts.smoothChance ?? 0.45;
     const islandRadius = opts.islandRadius ?? 10.5;
     const islandWobble = opts.islandWobble ?? 3.2;
-    // Leave a thin water ring around each mass; keep under half-apothem so
+    // Water margin from the (warped) exterior; stay under ~half apothem so
     // unlinked neighbouring masses don't fuse across a shared hex edge.
-    const islandMassInset = opts.islandMassInset ?? 7.5;
+    const islandMassInset = opts.islandMassInset ?? 8.5;
+    const islandMassWarp = opts.islandMassWarp ?? 11;
+    const islandMassBlur = Math.round(opts.islandMassBlur ?? 5);
     const seed = (opts.seed ?? 0) * 7919 + lake.id + 1;
 
     const pushIslandBlob = (
@@ -474,27 +480,73 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         pushIslandBlob(cx0, cy0, seed + 1009 * (i + 1), islandRadius, true);
     }
 
-    // Multi-hex masses: satellites around the whole component (not per-hex sausages).
+    // Multi-hex masses: wild bulges at each hex + satellites so the silhouette
+    // isn't a hex outline.
     const islandMasses = lake.islandMasses ?? [];
-    for (let m = 0; m < islandMasses.length; m++) {
-        const mass = islandMasses[m];
+    const massMeta = islandMasses.map((mass, m) => {
         const [cx0, cy0] = mass.centers[0] ?? [0, 0];
         const s = seed + 3001 * (m + 1);
         const n = (k: number) => fbm(cx0 * 0.07 + k, cy0 * 0.07, s + k);
+        let mx = 0, my = 0;
+        for (const [cx, cy] of mass.centers) { mx += cx; my += cy; }
+        mx /= Math.max(1, mass.centers.length);
+        my /= Math.max(1, mass.centers.length);
+
+        // Irregular lobes that reshape the whole mass (not just the shoreline).
+        const lobes = {
+            a1: 0.18 + 0.28 * (n(6) * 0.5 + 0.5),
+            a2: 0.12 + 0.24 * (n(7) * 0.5 + 0.5),
+            a3: 0.08 + 0.18 * (n(8) * 0.5 + 0.5),
+            a4: 0.05 + 0.12 * (n(14) * 0.5 + 0.5),
+            p1: n(9) * Math.PI,
+            p2: n(10) * Math.PI,
+            p3: n(11) * Math.PI,
+            p4: n(15) * Math.PI,
+            cx: mx,
+            cy: my,
+            seed: s,
+        };
+
+        // Interior bulges — keep radius under ~apothem so unlinked neighbours
+        // don't fuse; warp/lobes on the mass shoreline provide the weirdness.
+        for (let i = 0; i < mass.centers.length; i++) {
+            const [hx, hy] = mass.centers[i];
+            const hs = s + 111 * (i + 1);
+            const hn = (k: number) => fbm(hx * 0.08 + k, hy * 0.08, hs + k);
+            const stretch = 0.58 + 0.6 * (hn(4) * 0.5 + 0.5);
+            islandBlobs.push({
+                cx: hx + hn(1) * 4.2,
+                cy: hy + hn(2) * 4.2,
+                r0: (HEX_H * 0.62) * (0.8 + 0.35 * (hn(3) * 0.5 + 0.5)),
+                sx: stretch,
+                sy: 1 / stretch,
+                angle: (hn(5) * 0.5 + 0.5) * Math.PI,
+                a1: 0.16 + 0.24 * (hn(6) * 0.5 + 0.5),
+                a2: 0.10 + 0.20 * (hn(7) * 0.5 + 0.5),
+                a3: 0.06 + 0.14 * (hn(8) * 0.5 + 0.5),
+                p1: hn(9) * Math.PI,
+                p2: hn(10) * Math.PI,
+                p3: hn(11) * Math.PI,
+                noiseAmp: 0.12 + 0.14 * (hn(12) * 0.5 + 0.5),
+                shore: islandWobble * (0.9 + 0.6 * (hn(13) * 0.5 + 0.5)),
+                seed: hs + 77,
+            });
+        }
+
         const satRoll = n(20) * 0.5 + 0.5;
-        const satCount = satRoll < 0.22 ? 0 : satRoll < 0.62 ? 1 : 2;
+        const satCount = satRoll < 0.18 ? 0 : satRoll < 0.55 ? 1 : 2;
         for (let k = 0; k < satCount; k++) {
             const sk = s + 500 + k * 97;
             const sn = (t: number) => fbm(cx0 * 0.1 + t, cy0 * 0.1, sk + t);
-            // Pick a random mass center so sats can hang off any part of a blob.
             const hub = mass.centers[Math.floor((sn(0) * 0.5 + 0.5) * mass.centers.length) % mass.centers.length]
                 ?? [cx0, cy0];
             const bearing = (sn(1) * 0.5 + 0.5) * Math.PI * 2 + k * 2.1;
-            const dist = HEX_W * (0.55 + 0.35 * (sn(2) * 0.5 + 0.5));
+            // Sit near the coast, not out toward a neighbouring unlinked mass.
+            const dist = HEX_W * (0.45 + 0.35 * (sn(2) * 0.5 + 0.5));
             const scx = hub[0] + Math.cos(bearing) * dist;
             const scy = hub[1] + Math.sin(bearing) * dist;
-            const sr0 = islandRadius * (0.45 + 0.35 * (sn(3) * 0.5 + 0.5));
-            const sStretch = 0.7 + 0.45 * (sn(4) * 0.5 + 0.5);
+            const sr0 = islandRadius * (0.4 + 0.3 * (sn(3) * 0.5 + 0.5));
+            const sStretch = 0.65 + 0.55 * (sn(4) * 0.5 + 0.5);
             islandBlobs.push({
                 cx: scx,
                 cy: scy,
@@ -502,18 +554,20 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                 sx: sStretch,
                 sy: 1 / sStretch,
                 angle: (sn(5) * 0.5 + 0.5) * Math.PI,
-                a1: 0.10 + 0.16 * (sn(6) * 0.5 + 0.5),
-                a2: 0.06 + 0.14 * (sn(7) * 0.5 + 0.5),
-                a3: 0.03 + 0.10 * (sn(8) * 0.5 + 0.5),
+                a1: 0.12 + 0.18 * (sn(6) * 0.5 + 0.5),
+                a2: 0.08 + 0.16 * (sn(7) * 0.5 + 0.5),
+                a3: 0.04 + 0.12 * (sn(8) * 0.5 + 0.5),
                 p1: sn(9) * Math.PI,
                 p2: sn(10) * Math.PI,
                 p3: sn(11) * Math.PI,
-                noiseAmp: 0.08 + 0.10 * (sn(12) * 0.5 + 0.5),
-                shore: islandWobble * 0.65,
+                noiseAmp: 0.10 + 0.12 * (sn(12) * 0.5 + 0.5),
+                shore: islandWobble * 0.75,
                 seed: sk + 33,
             });
         }
-    }
+
+        return lobes;
+    });
 
     /** Positive inside the land blob (used to punch holes in water). */
     const blobEdge = (x: number, y: number, b: IslandBlob) => {
@@ -541,35 +595,67 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         );
     };
 
-    /** Solid fill for a path-linked island mass (hex union with organic inset). */
-    const massLand = (x: number, y: number, mass: IslandMass, massSeed: number) => {
-        if (!mass.polys.some(p => inPoly(x, y, p))) return -Infinity;
+    /**
+     * Solid fill for a path-linked island mass. Domain-warp + radial lobes +
+     * variable inset turn the hex union into a weird coastline; the hard hex
+     * clip is only a soft containment after warp.
+     */
+    const massLand = (
+        x: number,
+        y: number,
+        mass: IslandMass,
+        lobes: (typeof massMeta)[number],
+        massSeed: number
+    ) => {
+        const warp =
+            islandMassWarp *
+            (0.85 + 0.35 * (fbm(x / 40, y / 40, massSeed + 2) * 0.5 + 0.5));
+        const qx = x + fbm(x / 20, y / 20, massSeed + 1) * warp;
+        const qy = y + fbm(x / 20, y / 20, massSeed + 3) * warp;
+
         let d = Infinity;
-        for (const e of mass.shoreEdges) d = Math.min(d, distToSeg(x, y, e));
-        // Deep inside the blob → strong land; near exterior edges → water margin.
-        const fade = Math.min(1, Math.max(0, d / (islandMassInset + 4)));
+        for (const e of mass.shoreEdges) d = Math.min(d, distToSeg(qx, qy, e));
+        const inside = mass.polys.some(p => inPoly(qx, qy, p));
+        if (!inside) {
+            // Outside the warped hex union: stay water (negative land).
+            return -islandMassInset - d;
+        }
+
+        const ang = Math.atan2(qy - lobes.cy, qx - lobes.cx);
+        const radial =
+            1 +
+            lobes.a1 * Math.cos(ang + lobes.p1) +
+            lobes.a2 * Math.cos(2 * ang + lobes.p2) +
+            lobes.a3 * Math.cos(3 * ang + lobes.p3) +
+            lobes.a4 * Math.cos(4 * ang + lobes.p4);
+        // Inset varies along the coast so bays and headlands appear.
+        const localInset =
+            islandMassInset *
+            (0.45 + 0.85 * (0.5 + 0.5 * fbm(Math.cos(ang) * 2.1, Math.sin(ang) * 2.1, massSeed + 8))) /
+            Math.max(0.55, radial);
+
+        const fade = Math.min(1, Math.max(0, d / (localInset + 6)));
         return (
             d -
-            islandMassInset +
-            fbm(x * scale * 1.15, y * scale * 1.15, massSeed) * islandWobble * 1.35 * fade +
-            fbm(x / 14, y / 14, massSeed + 19) * 2.2
+            localInset +
+            fbm(x * scale * 1.05, y * scale * 1.05, massSeed) * islandWobble * 2.4 * fade +
+            fbm(x / 12, y / 12, massSeed + 19) * 4.5 +
+            fbm(x / 7, y / 7, massSeed + 23) * 2.2
         );
     };
 
-    const carveIslands = (x: number, y: number, field: number) => {
-        if (islandBlobs.length === 0 && islandMasses.length === 0) return field;
-
+    const rawIslandLand = (x: number, y: number) => {
         let land = -Infinity;
         for (const blob of islandBlobs) {
             land = Math.max(land, blobEdge(x, y, blob));
         }
         for (let m = 0; m < islandMasses.length; m++) {
-            land = Math.max(land, massLand(x, y, islandMasses[m], seed + 4400 * (m + 1)));
+            land = Math.max(
+                land,
+                massLand(x, y, islandMasses[m], massMeta[m], seed + 4400 * (m + 1))
+            );
         }
-
-        if (land === -Infinity) return field;
-        // Positive land => punch a hole in the water field.
-        return Math.min(field, -land);
+        return land;
     };
 
     const raw = (x: number, y: number) => {
@@ -614,10 +700,30 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         }
     }
 
+    // Island land field on its own grid, then blurred so coasts aren't hex-edged.
+    const hasIslands = islandBlobs.length > 0 || islandMasses.length > 0;
+    let islandLandGrid: Float32Array | null = null;
+    if (hasIslands) {
+        const rawLand = new Float32Array(gw * gh);
+        for (let j = 0; j < gh; j++) {
+            for (let i = 0; i < gw; i++) {
+                rawLand[j * gw + i] = rawIslandLand(i, j);
+            }
+        }
+        islandLandGrid =
+            islandMassBlur > 0
+                ? boxBlur(boxBlur(rawLand, gw, gh, islandMassBlur), gw, gh, islandMassBlur)
+                : rawLand;
+    }
+
     // Carve islands after shoreline smoothing so the blur doesn't swallow them.
     return (x: number, y: number) => {
         if (!lake.polys.some(p => inPoly(x, y, p))) return -Infinity;
-        return carveIslands(x, y, sampleGrid(blurred, gw, gh, x, y));
+        const water = sampleGrid(blurred, gw, gh, x, y);
+        if (!islandLandGrid) return water;
+        const land = sampleGrid(islandLandGrid, gw, gh, x, y);
+        // Positive land => punch a hole in the water field.
+        return land > 0 ? Math.min(water, -land) : water;
     };
 }
 
