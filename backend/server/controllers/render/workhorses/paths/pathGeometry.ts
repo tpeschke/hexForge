@@ -101,10 +101,12 @@ export interface PathGroup<T extends string> {
    * still gets one layer: a hub near the middle with 1–3 branches that stop
    * short of the border.
    *
-   * `"ridge"` keeps spurs sparse (mostly hub-only, 0–1 on linked hexes) so a
-   * mountain spine reads as one path with side branches instead of a scribble.
+   * `"ridge"` grows straighter hub-only spurs (more of them on linked hexes) so
+   * a mountain spine reads as one path with clean side branches.
    */
   spurs?: boolean | "ridge";
+  /** Prefer calmer, less wander-y routes (mountain ridges). */
+  calm?: boolean;
 }
 
 /* ---------- lattice maths (axial coordinates on basis e0, e1) ---------- */
@@ -546,6 +548,16 @@ const LAYER_ATTEMPTS: [number, boolean][] = [
   [5, true], [5, false], [5, false],
 ];
 
+/** Calmer attempts first — straighter ridges, less scribble. */
+const LAYER_ATTEMPTS_CALM: [number, boolean][] = [
+  [1, true], [1, true], [1, false],
+  [2, true], [2, false],
+  [3, true], [3, false],
+  [4, true], [4, false],
+  [0, true], [0, false],
+  [5, true], [5, false],
+];
+
 /**
  * Last resort: a fixed route that keeps to this edge's own lane and runs
  * straight into the centre. Never crosses itself and every bend is obtuse,
@@ -631,9 +643,11 @@ function routeLayer(
   crossings: Crossing[],
   hexIndex: string | undefined,
   occ: Occupancy,
-  reservations: Reservation[]
+  reservations: Reservation[],
+  calm = false
 ): { runs: Run[][]; hub: Ax } {
   const rand = mulberry32(hashString(`${hexIndex ?? ""}:${seedKey}`));
+  const attempts = calm ? LAYER_ATTEMPTS_CALM : LAYER_ATTEMPTS;
 
   // No edges: just a hub near the middle, for spurs to grow from.
   if (crossings.length === 0) {
@@ -650,8 +664,8 @@ function routeLayer(
   // With exactly two edges, both routes are halves of one path.
   const linked = crossings.length === 2;
 
-  for (let attempt = 0; attempt < LAYER_ATTEMPTS.length; attempt++) {
-    const [tierIndex, preferCentre] = LAYER_ATTEMPTS[attempt];
+  for (let attempt = 0; attempt < attempts.length; attempt++) {
+    const [tierIndex, preferCentre] = attempts[attempt];
     const tier = TIERS[tierIndex];
 
     const taken = withDoorways(occ, reservations, -1, -1);
@@ -739,8 +753,8 @@ interface Spur {
  * that makes three 120° angles.
  *
  * Default: a layer with edges gets 0–3 spurs; a layer with none gets 1–3 so it
- * always draws something. `"ridge"` mode stays much quieter so the mountain
- * spine reads as one path with occasional side branches.
+ * always draws something. `"ridge"` grows more, straighter hub-only stubs so
+ * the mountain spine reads as one path with clean side branches.
  */
 function growSpurs(
   layer: number,
@@ -757,8 +771,8 @@ function growSpurs(
   const count = weightedCount(
     ridge
       ? standalone
-        ? [0, 0.45, 0.4, 0.15] // isolated mountain: short ridge, 1–3 arms
-        : [0.55, 0.35, 0.1, 0] // on the spine: usually none, rarely 1–2
+        ? [0, 0.25, 0.45, 0.3] // isolated: short internal ridge, often 2–3 arms
+        : [0.15, 0.35, 0.35, 0.15] // on the spine: usually 1–2 straight spurs
       : standalone
         ? [0, 0.3, 0.45, 0.25]
         : [0.2, 0.35, 0.3, 0.15],
@@ -766,7 +780,7 @@ function growSpurs(
   );
   if (count === 0) return [];
 
-  // Ridge spurs leave from the hub only — bend spurs make the spine look scribbly.
+  // Ridge spurs leave from the hub only, as a single straight run (no bends).
   const starts: { at: Ax; dir: number }[] = DIRS.map((_, dir) => ({ at: hub, dir }));
   if (!ridge) {
     crossings.forEach((c, i) => {
@@ -779,10 +793,30 @@ function growSpurs(
     });
   }
 
+  // Prefer spur directions away from the main through-route when there is one.
+  const arriveDirs = new Set<number>();
+  if (ridge && crossings.length > 0) {
+    crossings.forEach((c, i) => {
+      const route = runs[i];
+      if (!route?.length) return;
+      arriveDirs.add(route[route.length - 1].dir);
+      arriveDirs.add(mod6(route[route.length - 1].dir + 3));
+    });
+  }
+
   const limit = STEPS_TO_EDGE - MARGIN;
   const spurs: Spur[] = [];
+  const orderedStarts = ridge
+    ? [
+        ...shuffled(
+          starts.filter((s) => !arriveDirs.has(s.dir) && !arriveDirs.has(mod6(s.dir + 3))),
+          rand
+        ),
+        ...shuffled(starts, rand),
+      ]
+    : shuffled(starts, rand);
 
-  for (const { at, dir } of shuffled(starts, rand)) {
+  for (const { at, dir } of orderedStarts) {
     if (spurs.length >= count) break;
     // Skip bends that are also a crossing with another layer.
     if (occ.get(keyOf(at))?.layer !== layer) continue;
@@ -799,10 +833,23 @@ function growSpurs(
       });
     };
 
+    if (ridge) {
+      // One straight run, a bit longer — no turns, so spurs don't tangle.
+      let placed: Ax[] | null = null;
+      for (let len = 4; len >= 2 && !placed; len--) {
+        const pts = Array.from({ length: len }, (_, s) => add(at, DIRS[dir], s + 1));
+        if (pts.every((q, s) => clear(q, s === 0 ? at : pts[s - 1]))) placed = pts;
+      }
+      if (!placed) continue;
+      const out = [{ dir, len: placed.length }];
+      placed.forEach((q) => own.add(keyOf(q)));
+      spurs.push({ start: at, runs: out });
+      markRoute(occ, at, out, layer);
+      continue;
+    }
+
     const out: Run[] = [];
-    const wantRuns = ridge
-      ? 1 + Math.floor(rand() * (standalone ? 2 : 1))
-      : (standalone ? 2 : 1) + Math.floor(rand() * 2);
+    const wantRuns = (standalone ? 2 : 1) + Math.floor(rand() * 2);
     let pos = at;
     let heading = dir;
 
@@ -811,8 +858,7 @@ function growSpurs(
       let placed: { heading: number; pts: Ax[] } | null = null;
 
       for (const h of headings) {
-        const maxLen = ridge ? 2 : 3;
-        for (let len = 1 + Math.floor(rand() * maxLen); len >= 1 && !placed; len--) {
+        for (let len = 1 + Math.floor(rand() * 3); len >= 1 && !placed; len--) {
           const pts = Array.from({ length: len }, (_, s) => add(pos, DIRS[h], s + 1));
           if (pts.every((q, s) => clear(q, s === 0 ? pos : pts[s - 1]))) placed = { heading: h, pts };
         }
@@ -826,7 +872,7 @@ function growSpurs(
       heading = placed.heading;
     }
 
-    if (out.reduce((sum, r) => sum + r.len, 0) < (ridge ? 1 : 2)) continue;
+    if (out.reduce((sum, r) => sum + r.len, 0) < 2) continue;
     spurs.push({ start: at, runs: out });
     markRoute(occ, at, out, layer);
   }
@@ -885,8 +931,16 @@ export function buildHexPaths<T extends string>(
 
   specs.forEach((spec, s) => {
     const crossings = allCrossings[s];
-    const { runs, hub } = routeLayer(s, spec.seedKey, crossings, hexIndex, occ, reservations);
     const group = groups[spec.groupIndex];
+    const { runs, hub } = routeLayer(
+      s,
+      spec.seedKey,
+      crossings,
+      hexIndex,
+      occ,
+      reservations,
+      !!group.calm
+    );
     const visited = runs.flatMap((r, i) => walkRuns(crossings[i].point, r));
 
     // Own RNG, so turning spurs on never changes where the main routes go.

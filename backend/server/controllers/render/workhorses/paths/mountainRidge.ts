@@ -1,8 +1,8 @@
 /**
  * Plan mountain ridges across the whole map.
  *
- * Goal: one main spine through each mountain cluster, with a few breaks, and
- * short spur branches off that spine — not a dense mesh of every adjacency.
+ * Goal: one main spine through each mountain cluster, with rare small breaks,
+ * and spur branches off that spine — not a dense mesh of every adjacency.
  */
 import HexInfo from "@hexforge/common/interfaces/hex";
 import { MOUNTAINS } from "@hexforge/common/interfaces/hexInnards/terrain";
@@ -95,12 +95,10 @@ function planComponent(
   nodes: number[],
   edges: RidgeEdge[],
   rand: () => number,
-  facings: number[][],
-  breakChance: number
+  facings: number[][]
 ) {
   if (nodes.length <= 1 || edges.length === 0) return;
 
-  // Adjacency for a DFS spanning tree — more path-like than Kruskal.
   const byNode = new Map<number, RidgeEdge[]>();
   for (const n of nodes) byNode.set(n, []);
   for (const e of edges) {
@@ -108,6 +106,7 @@ function planComponent(
     byNode.get(e.b)!.push(e);
   }
 
+  // DFS spanning tree — path-like spine with side branches as spurs.
   const start = nodes[Math.floor(rand() * nodes.length)];
   const tree: RidgeEdge[] = [];
   const visited = new Set<number>([start]);
@@ -129,13 +128,60 @@ function planComponent(
     adj.get(e.b)!.push({ to: e.a, edge: e });
   }
 
-  const spine = treeDiameter(nodes.filter((n) => visited.has(n)), adj);
+  const spine = treeDiameter(
+    nodes.filter((n) => visited.has(n)),
+    adj
+  );
   const spineIds = new Set(spine.map(edgeId));
 
-  // Whole tree = one ridge path with spur branches. Only the main spine gets
-  // occasional breaks so the range reads as "mostly one path, a few gaps."
+  // At most one small break: drop a single mid-spine edge on long ridges.
+  // Never break short spines, and never cut more than once (keeps gaps tiny).
+  let breakId: string | null = null;
+  if (spine.length >= 6 && rand() < 0.55) {
+    const lo = Math.max(1, Math.floor(spine.length * 0.3));
+    const hi = Math.min(spine.length - 2, Math.ceil(spine.length * 0.7));
+    const pick = lo + Math.floor(rand() * Math.max(1, hi - lo + 1));
+    breakId = edgeId(spine[Math.min(pick, spine.length - 1)]);
+  }
+
   for (const e of tree) {
-    if (spineIds.has(edgeId(e)) && rand() < breakChance) continue;
+    if (breakId && edgeId(e) === breakId) continue;
+    applyEdge(facings, e);
+  }
+
+  // Extra spur stubs: spine hexes that still have an unused mountain neighbour
+  // get a short side branch (one hop). Caps keep the ridge from turning into a mesh.
+  const spineNodes = new Set<number>();
+  for (const e of spine) {
+    spineNodes.add(e.a);
+    spineNodes.add(e.b);
+  }
+  if (spineNodes.size === 0 && tree.length === 1) {
+    spineNodes.add(tree[0].a);
+    spineNodes.add(tree[0].b);
+  }
+
+  const degree = (i: number) => facings[i].reduce((n, v) => n + (v ? 1 : 0), 0);
+  const spurBudget = new Map<number, number>();
+
+  for (const e of shuffled(edges, rand)) {
+    const aOn = spineNodes.has(e.a);
+    const bOn = spineNodes.has(e.b);
+    if (aOn === bOn) continue; // need exactly one end on the spine
+    if (spineIds.has(edgeId(e))) continue;
+    if (facings[e.a][e.edgeA] || facings[e.b][e.edgeB]) continue;
+
+    const spineNode = aOn ? e.a : e.b;
+    const spurTip = aOn ? e.b : e.a;
+    // Spur tip should be a dead-end (or nearly), not another busy junction.
+    if (degree(spurTip) > 1) continue;
+    if (degree(spineNode) >= 3) continue;
+
+    const used = spurBudget.get(spineNode) ?? 0;
+    if (used >= 2) continue;
+    if (rand() < 0.35) continue;
+
+    spurBudget.set(spineNode, used + 1);
     applyEdge(facings, e);
   }
 }
@@ -147,8 +193,7 @@ function planComponent(
 export function planMountainRidges(
   hexes: readonly HexGround[],
   hexesPerRow: number,
-  seed: string | number,
-  breakChance = 0.14
+  seed: string | number
 ): number[][] {
   const facings = hexes.map(() => [0, 0, 0, 0, 0, 0]);
   const mountains: number[] = [];
@@ -171,7 +216,6 @@ export function planMountainRidges(
     });
   }
 
-  // Connected components.
   const adj = new Map<number, number[]>();
   for (const i of mountains) adj.set(i, []);
   for (const e of edges) {
@@ -198,7 +242,7 @@ export function planMountainRidges(
     const componentSet = new Set(component);
     const componentEdges = edges.filter((e) => componentSet.has(e.a) && componentSet.has(e.b));
     const rand = mulberry32(hashString(`${seed}:ridge:${Math.min(...component)}`));
-    planComponent(component, componentEdges, rand, facings, breakChance);
+    planComponent(component, componentEdges, rand, facings);
   }
 
   return facings;

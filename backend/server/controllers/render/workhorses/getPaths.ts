@@ -36,6 +36,7 @@ export function getPaths(
       type: "mountains",
       facings,
       spurs: "ridge",
+      calm: true,
     });
   }
 

@@ -68,10 +68,12 @@ export interface PathGroup<T extends string> {
    * still gets one layer: a hub near the middle with 1–3 branches that stop
    * short of the border.
    *
-   * `"ridge"` keeps spurs sparse (mostly hub-only, 0–1 on linked hexes) so a
-   * mountain spine reads as one path with side branches instead of a scribble.
+   * `"ridge"` grows straighter hub-only spurs (more of them on linked hexes) so
+   * a mountain spine reads as one path with clean side branches.
    */
   spurs?: boolean | "ridge";
+  /** Prefer calmer, less wander-y routes (mountain ridges). */
+  calm?: boolean;
 }
 
 interface BaseItem {
