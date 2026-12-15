@@ -19,6 +19,11 @@ const EDGE_LENGTH = 42;
 const STROKE_WIDTH = 5;
 /** Match the large-island paint marker (~34×28) so linked cores leave a water ring. */
 const ISLAND_CHAIN_STROKE = 26;
+/**
+ * Center → hex vertex. Two adjacent links meet a third hex here; without a
+ * fill, the inset stroke leaves a water triangle in closed masses.
+ */
+const VERTEX_LENGTH = EDGE_LENGTH / Math.cos(Math.PI / 6);
 
 function edgePoint(angleDeg: number, length: number) {
   const rad = (angleDeg * Math.PI) / 180;
@@ -26,6 +31,35 @@ function edgePoint(angleDeg: number, length: number) {
     x: Math.sin(rad) * length,
     y: -Math.cos(rad) * length,
   };
+}
+
+/**
+ * When two neighbouring facings are linked, three island hexes meet at the
+ * vertex between them. Fill that sector so closed shapes stay solid land,
+ * while exterior edges (no adjacent pair) keep their water ring.
+ */
+function closedIslandVertexPaths(
+  paths: PathFacingOptions[],
+  color: string,
+  pieceClass: string
+) {
+  return FACING_ANGLES.flatMap((a0, i) => {
+    const j = (i + 1) % 6;
+    if (!(paths[i] > 0 && paths[j] > 0)) return [];
+    const a1 = FACING_ANGLES[j];
+    const e0 = edgePoint(a0, EDGE_LENGTH);
+    const e1 = edgePoint(a1, EDGE_LENGTH);
+    const v = edgePoint(a0 + 30, VERTEX_LENGTH);
+    return [
+      <path
+        key={`island-vertex-${i}`}
+        className={"path-island-vertex" + pieceClass}
+        d={`M 0 0 L ${e0.x} ${e0.y} L ${v.x} ${v.y} L ${e1.x} ${e1.y} Z`}
+        fill={color}
+        stroke="none"
+      />,
+    ];
+  });
 }
 
 export default function PathDot({
@@ -47,10 +81,12 @@ export default function PathDot({
   const width =
     strokeWidth ??
     (pathType === "islands" ? ISLAND_CHAIN_STROKE : STROKE_WIDTH);
-  const extent = EDGE_LENGTH + width / 2 + 4;
+  const extent = Math.max(EDGE_LENGTH + width / 2 + 4, VERTEX_LENGTH + 2);
   const color = PAINT_PATH_COLORS[pathType];
   const pieceClass = hexIndex ? ` hex-path-${hexIndex}` : "";
   const ends = active.map((index) => edgePoint(FACING_ANGLES[index], EDGE_LENGTH));
+  const vertexFills =
+    pathType === "islands" ? closedIslandVertexPaths(paths, color, pieceClass) : [];
 
   return (
     <div
@@ -71,6 +107,7 @@ export default function PathDot({
         }}
       >
         <g className={`path-type-${pathType}`}>
+          {vertexFills}
           {ends.length >= 3 ? (
             <>
               {ends.map((end, i) => (
