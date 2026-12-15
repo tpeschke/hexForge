@@ -13,7 +13,7 @@ import { useEffect } from "react";
 import UserMaps from "../pages/User/maps/UserMaps";
 import Account from "../pages/User/account/Account";
 import MapPage from "../pages/MapPage/MapPage";
-import LoggedInAuth from "./LoggedInAuth";
+import LoggedInAuth from "./loggedInAuth";
 
 export function RootLayout({
     pathname,
