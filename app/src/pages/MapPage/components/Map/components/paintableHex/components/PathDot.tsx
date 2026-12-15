@@ -17,8 +17,8 @@ const FACING_ANGLES = [0, 60, 120, 180, 240, 300] as const;
 /** Reach just past the hex edge so neighbouring segments meet cleanly. */
 const EDGE_LENGTH = 42;
 const STROKE_WIDTH = 5;
-/** Match the large-island paint marker (~40×34) so linked cores leave a water ring. */
-const ISLAND_CHAIN_STROKE = 34;
+/** Match the large-island paint marker (~34×28) so linked cores leave a water ring. */
+const ISLAND_CHAIN_STROKE = 26;
 
 function edgePoint(angleDeg: number, length: number) {
   const rad = (angleDeg * Math.PI) / 180;

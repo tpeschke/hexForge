@@ -108,7 +108,7 @@
 
 /* Multi-hex island: larger than a single island, but inset so water reads around it. */
 .container .hex.painting .island-marker.island-chain-marker {
-  width: 40px;
-  height: 34px;
+  width: 34px;
+  height: 28px;
   border-radius: 48% 52% 45% 55% / 55% 42% 58% 45%;
 }
