@@ -26,10 +26,17 @@ function planPiece(piece: Piece, key: string, color: string, width: number, atBo
 }
 
 function planKind(layer: Layer, color: string, width: number): SceneKind {
-  const { kind, edges, routes, hub, hubIsJunction } = layer;
+  const { kind, edges, routes, spurs = [], hub, hubIsJunction } = layer;
 
   const items: SceneItem[] = routes.flatMap((route, r) =>
     route.map((piece, i) => planPiece(piece, `${edges[r]}-${i}`, color, width, i === 0))
+  );
+
+  // Spurs stay inside the hex, so they never need the border overlap.
+  items.push(
+    ...spurs.flatMap((route, s) =>
+      route.map((piece, i) => planPiece(piece, `spur-${s}-${i}`, color, width, false))
+    )
   );
 
   items.push({

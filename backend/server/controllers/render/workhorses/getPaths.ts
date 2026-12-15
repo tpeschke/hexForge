@@ -21,8 +21,8 @@ export function getPaths(
 
   return buildHexPaths(
     [
-      { type: "rivers", facings: groundCover.paths.rivers, bridged: true },
-      { type: "roads", facings: groundCover.paths.roads },
+      { type: "rivers", facings: groundCover.paths.rivers, bridged: true, spurs: true },
+      { type: "roads", facings: groundCover.paths.roads, spurs: true },
     ],
     `${seed}:${index}`,
     edgeKeys

@@ -49,6 +49,8 @@ export interface Layer {
   /** Edges (0–5) this layer touches, in the same order as `routes`. */
   edges: number[];
   routes: Piece[][];
+  /** Dead-end branches off the hub or a bend. Empty unless the group asked for spurs. */
+  spurs: Piece[][];
   hub: Point;
   hubIsJunction: boolean;
   /** Bridges this layer needs over earlier bridged paths. */
@@ -61,6 +63,12 @@ export interface PathGroup<T extends string> {
   facings: readonly unknown[] | undefined;
   /** Other groups' paths get a bridge wherever they cross this group's (e.g. rivers). */
   bridged?: boolean;
+  /**
+   * Grow dead-end spurs off the hub and off bends. A group with no edges at all
+   * still gets one layer: a hub near the middle with 1–3 branches that stop
+   * short of the border.
+   */
+  spurs?: boolean;
 }
 
 interface BaseItem {
@@ -106,21 +114,3 @@ export interface PlanOptions {
 }
 
 export type PathLayers = Partial<Record<PathTypes, Layer[]>>;
-
-export interface PathGroup<T extends string> {
-  type: T;
-  facings: readonly unknown[] | undefined;
-  bridged?: boolean;
-  /**
-   * Grow dead-end spurs off the hub and off bends. A group with no edges at all
-   * still gets one layer: a hub near the middle with 1–3 branches that stop
-   * short of the border.
-   */
-  spurs?: boolean;
-}
-
-export interface Layer {
-  // ...existing fields
-  /** Dead-end branches off the hub or a bend. Empty unless the group asked for spurs. */
-  spurs: Piece[][];
-}
