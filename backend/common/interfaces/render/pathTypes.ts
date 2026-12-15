@@ -67,8 +67,11 @@ export interface PathGroup<T extends string> {
    * Grow dead-end spurs off the hub and off bends. A group with no edges at all
    * still gets one layer: a hub near the middle with 1–3 branches that stop
    * short of the border.
+   *
+   * `"ridge"` keeps spurs sparse (mostly hub-only, 0–1 on linked hexes) so a
+   * mountain spine reads as one path with side branches instead of a scribble.
    */
-  spurs?: boolean;
+  spurs?: boolean | "ridge";
 }
 
 interface BaseItem {

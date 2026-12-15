@@ -5,7 +5,7 @@ import { ColorObject } from "@hexforge/common/interfaces/color";
 import getRandom, { createRng } from "./utils/getRandom";
 import colorDictionary from "./colors/colorDictionary";
 import getBlur from "./workhorses/getBlur";
-import { getPaths } from "./workhorses/getPaths";
+import { getPaths, planMountainRidges } from "./workhorses/getPaths";
 import { makeHexNeighbors } from "./utils/makeHexNeighbors";
 import getDecorations from "./workhorses/getDecorations";
 
@@ -30,6 +30,8 @@ export async function renderMap(request: RequestWithBody, response: Response) {
         swampColor: swampColors[1]
     }
 
+    const mountainPlan = planMountainRidges(hexes, dimensions.hexesPerRow, seedToUse);
+
     const renderedMap: RenderedMap = {
         name: "Placeholder",
         dimensions,
@@ -40,7 +42,7 @@ export async function renderMap(request: RequestWithBody, response: Response) {
                 ...hex,
                 neighbors: neighborIndices(hexIndex),
                 blurs: getBlur(hex.groundCover.background, colorPalette, rng),
-                paths: getPaths(hex, dimensions.hexesPerRow, seed, hexes),
+                paths: getPaths(hex, dimensions.hexesPerRow, seedToUse, hexes, mountainPlan[hexIndex]),
                 decorations: getDecorations(rng, hex.groundCover, hexIndex, colorPalette)
             }
         })

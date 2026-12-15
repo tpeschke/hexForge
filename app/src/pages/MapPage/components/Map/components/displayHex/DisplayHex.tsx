@@ -9,6 +9,7 @@ import DisplayWater from "./components/DisplayWater";
 import { getMapSize } from "../utils/multiplicationAmounts";
 import DisplayHexBorders from "./components/DisplayHexBorders";
 import { RenderedMap } from "@hexforge/common/interfaces/map";
+import { planMountainRidges } from "../../../../../../../../backend/server/controllers/render/workhorses/getPaths";
 
 interface Props {
     renderedMap: RenderedMap | null;
@@ -31,6 +32,7 @@ export default ({
 
     const childComponents = useMemo(() => {
         const { seed, hexes, swampColors } = renderedMap
+        const mountainPlan = planMountainRidges(hexes, hexesPerRow, seed)
 
         return (
             <>
@@ -65,6 +67,7 @@ export default ({
                             hexes={hexes}
                             hexesPerRow={hexesPerRow}
                             seed={seed}
+                            mountainPlan={mountainPlan}
                         />
                     ))
                 }

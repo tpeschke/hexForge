@@ -5,14 +5,17 @@
 import HexInfo from "@hexforge/common/interfaces/hex";
 import { MOUNTAINS } from "@hexforge/common/interfaces/hexInnards/terrain";
 import { PathGroup, PathLayers } from "@hexforge/common/interfaces/render/pathTypes";
-import { hexEdgeKeys, hexEdgeNeighborIndices } from "./paths/hexEdgeKeys";
-import { buildHexPaths, mountainFacings } from "./paths/pathGeometry";
+import { hexEdgeKeys } from "./paths/hexEdgeKeys";
+import { planMountainRidges } from "./paths/mountainRidge";
+import { buildHexPaths } from "./paths/pathGeometry";
 
 export function getPaths(
   hex: Pick<HexInfo, "index" | "groundCover">,
   hexesPerRow: number,
   seed: string | number = 0,
-  allHexes?: Pick<HexInfo, "groundCover">[]
+  allHexes?: Pick<HexInfo, "groundCover">[],
+  /** Precomputed mountain facings for this hex (from `planMountainRidges`). */
+  mountainFacings?: number[]
 ): PathLayers | undefined {
   const { index, groundCover } = hex;
   const isMountain = groundCover.background === MOUNTAINS;
@@ -26,16 +29,13 @@ export function getPaths(
 
   // Mountains sit under rivers/roads so crossings and bridges stay unchanged.
   if (isMountain) {
-    const neighbours = allHexes
-      ? hexEdgeNeighborIndices(index, hexesPerRow, allHexes.length)
-      : [null, null, null, null, null, null];
-    const neighbourIsMountain = neighbours.map(
-      (n) => n !== null && allHexes?.[n]?.groundCover.background === MOUNTAINS
-    );
+    const facings =
+      mountainFacings ??
+      (allHexes ? planMountainRidges(allHexes, hexesPerRow, seed)[index] : [0, 0, 0, 0, 0, 0]);
     groups.push({
       type: "mountains",
-      facings: mountainFacings(neighbourIsMountain, edgeKeys),
-      spurs: true,
+      facings,
+      spurs: "ridge",
     });
   }
 
@@ -52,3 +52,5 @@ export function getPaths(
 
   return buildHexPaths(groups, `${seed}:${index}`, edgeKeys);
 }
+
+export { planMountainRidges };

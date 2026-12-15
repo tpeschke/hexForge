@@ -100,8 +100,11 @@ export interface PathGroup<T extends string> {
    * Grow dead-end spurs off the hub and off bends. A group with no edges at all
    * still gets one layer: a hub near the middle with 1–3 branches that stop
    * short of the border.
+   *
+   * `"ridge"` keeps spurs sparse (mostly hub-only, 0–1 on linked hexes) so a
+   * mountain spine reads as one path with side branches instead of a scribble.
    */
-  spurs?: boolean;
+  spurs?: boolean | "ridge";
 }
 
 /* ---------- lattice maths (axial coordinates on basis e0, e1) ---------- */
@@ -735,8 +738,9 @@ interface Spur {
  * each bend like everything else. Off a bend the spur leaves in the direction
  * that makes three 120° angles.
  *
- * A layer with edges gets 0–3 spurs; a layer with none gets 1–3 so it always
- * draws something.
+ * Default: a layer with edges gets 0–3 spurs; a layer with none gets 1–3 so it
+ * always draws something. `"ridge"` mode stays much quieter so the mountain
+ * spine reads as one path with occasional side branches.
  */
 function growSpurs(
   layer: number,
@@ -745,21 +749,35 @@ function growSpurs(
   runs: Run[][],
   hub: Ax,
   occ: Occupancy,
-  reservations: Reservation[]
+  reservations: Reservation[],
+  style: true | "ridge" = true
 ): Spur[] {
   const standalone = crossings.length === 0;
-  const count = weightedCount(standalone ? [0, 0.3, 0.45, 0.25] : [0.2, 0.35, 0.3, 0.15], rand);
+  const ridge = style === "ridge";
+  const count = weightedCount(
+    ridge
+      ? standalone
+        ? [0, 0.45, 0.4, 0.15] // isolated mountain: short ridge, 1–3 arms
+        : [0.55, 0.35, 0.1, 0] // on the spine: usually none, rarely 1–2
+      : standalone
+        ? [0, 0.3, 0.45, 0.25]
+        : [0.2, 0.35, 0.3, 0.15],
+    rand
+  );
   if (count === 0) return [];
 
+  // Ridge spurs leave from the hub only — bend spurs make the spine look scribbly.
   const starts: { at: Ax; dir: number }[] = DIRS.map((_, dir) => ({ at: hub, dir }));
-  crossings.forEach((c, i) => {
-    let p = c.point;
-    runs[i].forEach((run, j) => {
-      p = add(p, DIRS[run.dir], run.len);
-      const next = runs[i][j + 1];
-      if (next) starts.push({ at: p, dir: mod6(2 * run.dir - next.dir) });
+  if (!ridge) {
+    crossings.forEach((c, i) => {
+      let p = c.point;
+      runs[i].forEach((run, j) => {
+        p = add(p, DIRS[run.dir], run.len);
+        const next = runs[i][j + 1];
+        if (next) starts.push({ at: p, dir: mod6(2 * run.dir - next.dir) });
+      });
     });
-  });
+  }
 
   const limit = STEPS_TO_EDGE - MARGIN;
   const spurs: Spur[] = [];
@@ -782,7 +800,9 @@ function growSpurs(
     };
 
     const out: Run[] = [];
-    const wantRuns = (standalone ? 2 : 1) + Math.floor(rand() * 2);
+    const wantRuns = ridge
+      ? 1 + Math.floor(rand() * (standalone ? 2 : 1))
+      : (standalone ? 2 : 1) + Math.floor(rand() * 2);
     let pos = at;
     let heading = dir;
 
@@ -791,7 +811,8 @@ function growSpurs(
       let placed: { heading: number; pts: Ax[] } | null = null;
 
       for (const h of headings) {
-        for (let len = 1 + Math.floor(rand() * 3); len >= 1 && !placed; len--) {
+        const maxLen = ridge ? 2 : 3;
+        for (let len = 1 + Math.floor(rand() * maxLen); len >= 1 && !placed; len--) {
           const pts = Array.from({ length: len }, (_, s) => add(pos, DIRS[h], s + 1));
           if (pts.every((q, s) => clear(q, s === 0 ? pos : pts[s - 1]))) placed = { heading: h, pts };
         }
@@ -805,7 +826,7 @@ function growSpurs(
       heading = placed.heading;
     }
 
-    if (out.reduce((sum, r) => sum + r.len, 0) < 2) continue;
+    if (out.reduce((sum, r) => sum + r.len, 0) < (ridge ? 1 : 2)) continue;
     spurs.push({ start: at, runs: out });
     markRoute(occ, at, out, layer);
   }
@@ -870,7 +891,16 @@ export function buildHexPaths<T extends string>(
 
     // Own RNG, so turning spurs on never changes where the main routes go.
     const spurs = group.spurs
-      ? growSpurs(s, mulberry32(hashString(`${hexIndex ?? ""}:${spec.seedKey}:spurs`)), crossings, runs, hub, occ, reservations)
+      ? growSpurs(
+          s,
+          mulberry32(hashString(`${hexIndex ?? ""}:${spec.seedKey}:spurs`)),
+          crossings,
+          runs,
+          hub,
+          occ,
+          reservations,
+          group.spurs === "ridge" ? "ridge" : true
+        )
       : [];
     const spurVisited = spurs.flatMap((sp) => walkRuns(sp.start, sp.runs));
 
@@ -898,22 +928,4 @@ export function buildHexPaths<T extends string>(
   });
 
   return result;
-}
-
-/**
- * Facings for a mountain hex: 1 on each edge whose neighbour is also a
- * mountain, except for the odd seeded gap. The key is shared by both hexes
- * on that edge, so they always agree on whether the link exists.
- */
-export function mountainFacings(
-  neighbourIsMountain: readonly boolean[],
-  edgeKeys: readonly (string | undefined)[],
-  linkChance = 0.92
-): number[] {
-  return neighbourIsMountain.map((isMountain, edge) => {
-    if (!isMountain) return 0;
-    const key = edgeKeys[edge];
-    if (key === undefined) return 1;
-    return mulberry32(hashString(`${key}:mountain-link`))() < linkChance ? 1 : 0;
-  });
 }

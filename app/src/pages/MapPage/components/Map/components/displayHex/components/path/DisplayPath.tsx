@@ -3,7 +3,10 @@ import "../../../Hex.css";
 import type { RenderedHex } from "@hexforge/common/interfaces/hex";
 import { MOUNTAINS } from "@hexforge/common/interfaces/hexInnards/terrain";
 import { getPathPlacement } from "@hexforge/common/utilities/path/pathPlacement";
-import { getPaths } from "../../../../../../../../../../backend/server/controllers/render/workhorses/getPaths";
+import {
+  getPaths,
+  planMountainRidges,
+} from "../../../../../../../../../../backend/server/controllers/render/workhorses/getPaths";
 import RenderPath from "./RenderPath";
 
 interface Props {
@@ -11,27 +14,28 @@ interface Props {
   hexes: RenderedHex[];
   hexesPerRow: number;
   seed: number;
+  /** Shared ridge plan for the whole map; avoids recomputing per hex. */
+  mountainPlan?: number[][];
 }
 
-export default function DisplayPath({ hex, hexes, hexesPerRow, seed }: Props) {
+export default function DisplayPath({ hex, hexes, hexesPerRow, seed, mountainPlan }: Props) {
   const { index } = hex;
 
   const paths = useMemo(() => {
-    const existing = hex.paths;
-    const needsMountains =
-      hex.groundCover.background === MOUNTAINS && !(existing?.mountains?.length);
-
-    if (!needsMountains) {
-      return existing;
+    if (hex.groundCover.background !== MOUNTAINS) {
+      return hex.paths;
     }
 
-    const generated = getPaths(hex, hexesPerRow, seed, hexes);
+    const facings =
+      mountainPlan?.[index] ?? planMountainRidges(hexes, hexesPerRow, seed)[index];
+    const generated = getPaths(hex, hexesPerRow, seed, hexes, facings);
     if (!generated) {
-      return existing;
+      return hex.paths;
     }
 
-    return { ...existing, ...generated };
-  }, [hex, hexes, hexesPerRow, seed]);
+    // Always prefer the sparse ridge plan for mountains (keeps rivers/roads).
+    return { ...hex.paths, ...generated };
+  }, [hex, hexes, hexesPerRow, seed, mountainPlan, index]);
 
   if (!paths) {
     return null;
