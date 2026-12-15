@@ -50,7 +50,7 @@ export interface Lake {
     islandMasses: IslandMass[];
     /**
      * Path-linked archipelago strokes: same linking as Large Island, but
-     * carved as a directional chain of separate islands.
+     * carved as random multi-islands per hex (islands may cross hex borders).
      */
     archipelagos: IslandMass[];
     shoreEdges: Edge[];    // edges that touch land
@@ -299,7 +299,7 @@ export function buildLakes(
 
         // Large Island: fill each component as a solid landmass.
         const islandMasses = collectLinkedMasses(islandChainIds);
-        // Archipelago: same linking, carved as separate directional islands.
+        // Archipelago: same linking; carved as random multi-islands (may cross hexes).
         const archipelagos = collectLinkedMasses(archipelagoIds);
 
         const boundary = [...edgeCount.values()].filter(v => v.n === 1);
@@ -543,9 +543,9 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     }
 
     /**
-     * Archipelago strokes: place separate islands of varied size/shape tightly
-     * along the stroke's principal axis so the chain has a clear direction
-     * (not a scatter of random dots).
+     * Archipelago: 2–4 random islands per hex. When arch hexes border each
+     * other, some islands sit on the shared edge and spill across — without
+     * punching out to plains (that would sever the water into separate lakes).
      */
     const archipelagos = lake.archipelagos ?? [];
     for (let a = 0; a < archipelagos.length; a++) {
@@ -554,136 +554,93 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         if (pts.length === 0) continue;
 
         const s = seed + 5501 * (a + 1);
-        const n0 = (k: number) => fbm(pts[0][0] * 0.07 + k, pts[0][1] * 0.07, s + k);
+        const multiHex = pts.length >= 2;
         const landLocked = (mass.landEdges?.length ?? 0) > 0;
-        const sizeScale = landLocked ? 0.72 : 1;
+        const sizeScale = landLocked ? 0.85 : 1;
 
-        let mx = 0, my = 0;
-        for (const [cx, cy] of pts) { mx += cx; my += cy; }
-        mx /= pts.length;
-        my /= pts.length;
-
-        // Principal axis of the hex centers (sense of direction).
-        let cxx = 0, cxy = 0, cyy = 0;
-        for (const [cx, cy] of pts) {
-            const dx = cx - mx, dy = cy - my;
-            cxx += dx * dx;
-            cxy += dx * dy;
-            cyy += dy * dy;
-        }
-        const trace = cxx + cyy;
-        const det = cxx * cyy - cxy * cxy;
-        const eig = trace / 2 + Math.sqrt(Math.max(0, (trace / 2) ** 2 - det));
-        let ux: number, uy: number;
-        if (pts.length < 2 || eig < 1e-3) {
-            // Single hex — still give the mini-chain a fixed bearing.
-            const ang = (n0(1) * 0.5 + 0.5) * Math.PI;
-            ux = Math.cos(ang);
-            uy = Math.sin(ang);
-        } else if (Math.abs(cxy) > 1e-6 || Math.abs(eig - cyy) > 1e-6) {
-            ux = eig - cyy;
-            uy = cxy;
-            const len = Math.hypot(ux, uy) || 1;
-            ux /= len;
-            uy /= len;
-        } else {
-            ux = 1;
-            uy = 0;
-        }
-        const px = -uy, py = ux; // perpendicular
-        const dirAngle = Math.atan2(uy, ux);
-
-        // Project onto the axis, then place islands on that spine (not at
-        // jittered hex centres) so the chain reads as one directed line.
-        const ordered = pts
-            .map((p) => ({
-                p,
-                t: (p[0] - mx) * ux + (p[1] - my) * uy,
-            }))
-            .sort((a, b) => a.t - b.t);
-
-        const tMin = ordered[0].t;
-        const tMax = ordered[ordered.length - 1].t;
-        const span = Math.max(HEX_W * 0.5, tMax - tMin);
-
-        // Fewer islands than hexes → clear water gaps along the spine.
-        const count = Math.max(
-            1,
-            Math.min(ordered.length, Math.round(ordered.length * 0.55 + 0.25 * (n0(4) * 0.5 + 0.5)))
-        );
-        const largeSlot = Math.floor(count * (0.35 + 0.3 * (n0(5) * 0.5 + 0.5))) % count;
-
-        for (let i = 0; i < count; i++) {
-            const hs = s + 131 * (i + 1);
-            // Even spacing along the spine (direction), not jittered hex centres.
-            const u = count === 1 ? 0.5 : i / (count - 1);
-            const t = tMin + span * u;
-            const hn = (k: number) => fbm(t * 0.05 + k, a * 3.1, hs + k);
-            const roll = hn(3) * 0.5 + 0.5;
-
-            // Size palette + mid-chain peak so the chain has a clear hierarchy.
-            let sizeMul: number;
-            if (i === largeSlot) sizeMul = 1.25 + 0.2 * (hn(5) * 0.5 + 0.5);
-            else if (roll < 0.35) sizeMul = 0.7 + 0.12 * (hn(5) * 0.5 + 0.5);
-            else if (roll < 0.7) sizeMul = 0.92 + 0.14 * (hn(5) * 0.5 + 0.5);
-            else sizeMul = 1.08 + 0.15 * (hn(5) * 0.5 + 0.5);
-
-            // Keep centres on the spine — tiny nudge only.
-            const along = hn(1) * HEX_W * 0.04;
-            const across = hn(2) * HEX_H * (landLocked ? 0.03 : 0.06);
-            const cx = mx + ux * (t + along) + px * across;
-            const cy = my + uy * (t + along) + py * across;
-            // Large enough to read as land, small enough for a water ring in-hex.
-            const r0 = HEX_W * 0.4 * sizeMul * sizeScale;
-
-            // Mild elongation along the spine (sx < 1 stretches local-x = bearing).
-            const stretch = 0.62 + 0.22 * (hn(6) * 0.5 + 0.5); // 0.62–0.84
-            const angle = dirAngle + hn(7) * 0.08;
-
+        const pushIsland = (
+            cx: number,
+            cy: number,
+            r0: number,
+            blobSeed: number
+        ) => {
+            const n = (k: number) => fbm(cx * 0.1 + k, cy * 0.1, blobSeed + k);
+            const stretch = 0.7 + 0.5 * (n(1) * 0.5 + 0.5);
             islandBlobs.push({
                 cx,
                 cy,
-                r0,
+                r0: r0 * sizeScale,
                 sx: stretch,
                 sy: 1 / stretch,
-                angle,
-                a1: 0.14 + 0.22 * (hn(9) * 0.5 + 0.5),
-                a2: 0.10 + 0.18 * (hn(10) * 0.5 + 0.5),
-                a3: 0.05 + 0.12 * (hn(11) * 0.5 + 0.5),
-                p1: hn(12) * Math.PI,
-                p2: hn(13) * Math.PI,
-                p3: hn(14) * Math.PI,
-                noiseAmp: 0.09 + 0.11 * (hn(15) * 0.5 + 0.5),
-                shore: islandWobble * (0.9 + 0.5 * (hn(16) * 0.5 + 0.5)),
-                seed: hs + 77,
+                angle: (n(2) * 0.5 + 0.5) * Math.PI,
+                a1: 0.12 + 0.2 * (n(3) * 0.5 + 0.5),
+                a2: 0.08 + 0.16 * (n(4) * 0.5 + 0.5),
+                a3: 0.04 + 0.1 * (n(5) * 0.5 + 0.5),
+                p1: n(6) * Math.PI,
+                p2: n(7) * Math.PI,
+                p3: n(8) * Math.PI,
+                noiseAmp: 0.08 + 0.1 * (n(9) * 0.5 + 0.5),
+                shore: islandWobble * (0.7 + 0.5 * (n(10) * 0.5 + 0.5)),
+                seed: blobSeed + 77,
             });
+        };
 
-            // Occasional small satellite just ahead on the spine.
-            const satRoll = hn(20) * 0.5 + 0.5;
-            if (sizeMul > 0.85 && satRoll > 0.58) {
-                const sk = hs + 500;
-                const sn = (tt: number) => fbm(cx * 0.1 + tt, cy * 0.1, sk + tt);
-                const side = sn(1) > 0 ? 1 : -1;
-                const scx = cx + ux * r0 * 1.15 + px * side * r0 * 0.25;
-                const scy = cy + uy * r0 * 1.15 + py * side * r0 * 0.25;
-                const sStretch = 0.8 + 0.35 * (sn(4) * 0.5 + 0.5);
-                islandBlobs.push({
-                    cx: scx,
-                    cy: scy,
-                    r0: r0 * (0.32 + 0.18 * (sn(5) * 0.5 + 0.5)),
-                    sx: sStretch,
-                    sy: 1 / sStretch,
-                    angle: dirAngle + sn(6) * 0.12,
-                    a1: 0.10 + 0.14 * (sn(7) * 0.5 + 0.5),
-                    a2: 0.07 + 0.12 * (sn(8) * 0.5 + 0.5),
-                    a3: 0.03 + 0.08 * (sn(9) * 0.5 + 0.5),
-                    p1: sn(10) * Math.PI,
-                    p2: sn(11) * Math.PI,
-                    p3: sn(12) * Math.PI,
-                    noiseAmp: 0.07 + 0.09 * (sn(13) * 0.5 + 0.5),
-                    shore: islandWobble * 0.55,
-                    seed: sk + 33,
-                });
+        for (let h = 0; h < pts.length; h++) {
+            const [hx, hy] = pts[h];
+            const hs = s + 211 * (h + 1);
+            const hn = (k: number) => fbm(hx * 0.08 + k, hy * 0.08, hs + k);
+
+            // 2–4 islands scattered inside this hex.
+            const perHexRoll = hn(0) * 0.5 + 0.5;
+            const perHex = perHexRoll < 0.28 ? 2 : perHexRoll < 0.72 ? 3 : 4;
+
+            for (let i = 0; i < perHex; i++) {
+                const is = hs + 47 * (i + 1);
+                const n = (k: number) => fbm(hx * 0.11 + i * 1.7 + k, hy * 0.11, is + k);
+                const roll = n(3) * 0.5 + 0.5;
+                const sizeMul =
+                    roll < 0.4 ? 0.55 + 0.2 * (n(5) * 0.5 + 0.5)
+                    : roll < 0.75 ? 0.85 + 0.25 * (n(5) * 0.5 + 0.5)
+                    : 1.15 + 0.25 * (n(5) * 0.5 + 0.5);
+
+                // Keep scatter inside the hex so islands don't fuse into plains.
+                const scatter = HEX_W * (0.12 + 0.28 * (n(1) * 0.5 + 0.5));
+                const bearing = (n(2) * 0.5 + 0.5) * Math.PI * 2 + i * 2.15;
+                pushIsland(
+                    hx + Math.cos(bearing) * scatter,
+                    hy + Math.sin(bearing) * scatter,
+                    islandRadius * sizeMul,
+                    is
+                );
+            }
+
+            // Border-crossing island toward the nearest neighbouring arch hex.
+            if (multiHex && hn(20) > -0.05) {
+                let best: Pt | null = null;
+                let bestDist = Infinity;
+                for (let o = 0; o < pts.length; o++) {
+                    if (o === h) continue;
+                    const d = Math.hypot(pts[o][0] - hx, pts[o][1] - hy);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        best = pts[o];
+                    }
+                }
+                // Only cross when the neighbour is an adjacent hex (~1 step away).
+                const otherIdx = best ? pts.findIndex((p) => p === best) : -1;
+                if (best && otherIdx >= 0 && bestDist < HEX_W * 2.2 && h < otherIdx) {
+                    const bs = hs + 901;
+                    const bn = (k: number) => fbm(hx * 0.09 + k, hy * 0.09, bs + k);
+                    const mid = 0.42 + 0.16 * (bn(1) * 0.5 + 0.5);
+                    const jx = (bn(2) * 0.5) * HEX_W * 0.12;
+                    const jy = (bn(3) * 0.5) * HEX_H * 0.12;
+                    pushIsland(
+                        hx + (best[0] - hx) * mid + jx,
+                        hy + (best[1] - hy) * mid + jy,
+                        islandRadius * (1.2 + 0.4 * (bn(4) * 0.5 + 0.5)),
+                        bs
+                    );
+                }
             }
         }
     }
@@ -977,7 +934,9 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         // Keep Large Island strokes from fusing into neighbours / true land.
         // Archipelago uses a thinner margin so mid-stroke islands aren't eaten
         // down to pinholes inside a one-hex-wide water chain.
-        const archipelagoLandMargin = Math.min(6.5, islandMassLandMargin * 0.4);
+        // Keep a water ring against plains so archipelago islands don't fuse
+        // into the mainland and chop the stroke into separate lakes.
+        const archipelagoLandMargin = 9;
         let gapDist = Infinity;
         let landDist = Infinity;
         let archLandDist = Infinity;
@@ -1072,7 +1031,7 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             islandMasses.some(m => m.gapEdges.length > 0 || (m.landEdges?.length ?? 0) > 0) ||
             archipelagos.some(m => m.gapEdges.length > 0 || (m.landEdges?.length ?? 0) > 0);
         if (needsCorridor) {
-            const archipelagoLandMargin = Math.min(6.5, islandMassLandMargin * 0.4);
+            const archipelagoLandMargin = 9;
             for (let j = 0; j < gh; j++) {
                 for (let i = 0; i < gw; i++) {
                     let gapDist = Infinity;
