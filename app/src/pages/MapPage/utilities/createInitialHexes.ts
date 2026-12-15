@@ -1,6 +1,6 @@
 import HexInfo from "@hexforge/common/interfaces/hex";
 import { PLAINS } from "@hexforge/common/interfaces/hexInnards/terrain";
-import makeID from "./makeID";
+import makeID from '@hexforge/common/utilities/makeID'
 
 export function createInitialHexes(numberOfInitialHexes: number): HexInfo[] {
   return [...Array(numberOfInitialHexes)].map((_, index) => {

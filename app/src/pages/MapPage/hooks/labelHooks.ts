@@ -1,5 +1,5 @@
 import { useState } from "react";
-import makeID from "../utilities/makeID";
+import makeID from '@hexforge/common/utilities/makeID'
 import type Label from "../interfaces/LabelInfo";
 import type { LabelTypes } from "../interfaces/LabelInfo";
 

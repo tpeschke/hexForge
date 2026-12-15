@@ -9,7 +9,7 @@ import { useSelector } from "react-redux";
 import { getUserInfo } from "../../../store/slices/userSlice";
 
 export default function Account() {
-  const { img } = useSelector(getUserInfo)
+  const { img, stringID } = useSelector(getUserInfo)
 
   const infoFromDB = {
     id: "TTkZiqVTRX",
@@ -87,7 +87,7 @@ export default function Account() {
         <div>
           <h2>Basic Info</h2>
           <span>
-            <strong>ID</strong> <p>{id}</p>
+            <strong>ID</strong> <p>{stringID}</p>
           </span>
           <span>
             <strong>User Name</strong>

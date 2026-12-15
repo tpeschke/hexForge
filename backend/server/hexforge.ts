@@ -13,7 +13,8 @@ import cors from 'cors'
 // @ts-ignore
 import path from 'path'
 
-import { Response, Request, User } from './interfaces/apiInterfaces'
+import { Response, Request, User, Profile } from './interfaces/apiInterfaces'
+import makeID from '@hexforge/common/utilities/makeID'
 
 import { callbackURL, clientID, clientSecret, domain, fakeAuth, secret, server } from './server-config'
 
@@ -21,7 +22,6 @@ import authRoutesWithoutPassword from './authentication'
 
 import query from './db/database'
 import userSQL from './controllers/user/userSQL'
-import { Profile } from './interfaces/apiInterfaces'
 import mapRoutes from './controllers/maps/mapRoutes'
 import userRoutes from './controllers/user/userRoutes'
 import renderRoutes from './controllers/render/renderRoutes'
@@ -59,6 +59,9 @@ passport.use(new Auth0Strategy({
     }
     if (user && !user.img) {
         query(userSQL.updateImg, [user.id, img])
+    }
+    if (user && !user.stringid) {
+        query(userSQL.updateStringID, [user.id, makeID(10)])
     }
 
     return finishingCallback(null, user.id)

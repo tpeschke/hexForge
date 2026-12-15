@@ -30,14 +30,16 @@ export const userSlice = createSlice({
 
 interface ReturnedUserInfo {
   img?: string,
+  stringID?: string
 }
 
 export const { setUser } = userSlice.actions
 export const isUserLoggedOn = (state: any): boolean => state.user.isUserLoggedIn
 export const getUserImage = (state: any): string | undefined => state.user.img
 export const getUserInfo = (state: any): ReturnedUserInfo => {
-  const { img } = state.user
+  const { img, stringID } = state.user
   return {
+    stringID,
     img
   }
 }

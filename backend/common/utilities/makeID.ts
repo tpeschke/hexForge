@@ -1,4 +1,4 @@
-export default function makeID(length: number) {
+export default (length: number) => {
   let result = "";
   let characters =
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
