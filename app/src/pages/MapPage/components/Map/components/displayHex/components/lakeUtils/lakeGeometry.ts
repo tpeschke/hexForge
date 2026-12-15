@@ -48,6 +48,11 @@ export interface Lake {
     islands: Pt[];
     /** Path-linked island-chain components (solid filled landmasses). */
     islandMasses: IslandMass[];
+    /**
+     * Path-linked archipelago strokes: same linking as Large Island, but
+     * carved as random multi-islands per hex (islands may cross hex borders).
+     */
+    archipelagos: IslandMass[];
     shoreEdges: Edge[];    // edges that touch land
     openEdges: Edge[];     // edges on the map boundary: water continues past these
     spines: Edge[];
@@ -106,6 +111,14 @@ export function buildLakes(
             .filter(h => h.groundCover.background === "water" && h.groundCover.subtype === "islands")
             .map(h => h.index)
     );
+    const archipelagoIds = new Set(
+        waterHexes
+            .filter(h => h.groundCover.background === "water" && h.groundCover.subtype === "archipelago")
+            .map(h => h.index)
+    );
+    // Any path-linked land-in-water hex — used so Large Island vs Archipelago
+    // strokes keep a water corridor when they sit next to each other.
+    const linkedLandIds = new Set([...islandChainIds, ...archipelagoIds]);
     const hexByIndex = new Map(allHexes.map(h => [h.index, h]));
 
     const centerOf = (i: number): Pt => {
@@ -205,78 +218,89 @@ export function buildLakes(
             .filter(([a, b]) => idSet.has(a) && idSet.has(b))
             .map(([a, b]) => ({ a: rel(centers.get(a)!), b: rel(centers.get(b)!) }));
 
-        // Island-chain components: only join across painted edge facings (path-style),
-        // then fill each component as a solid landmass (not a sausage spine).
-        const chainInLake = ids.filter(i => islandChainIds.has(i));
-        const linked = new Map<number, Set<number>>();
-        for (const i of chainInLake) linked.set(i, new Set());
-        for (const i of chainInLake) {
-            const facings = hexByIndex.get(i)?.groundCover.paths?.islands ?? [];
-            const neighbours = hexEdgeNeighborIndices(i, hexesPerRow, allHexes.length);
-            neighbours.forEach((n, edge) => {
-                if (n === null || !islandChainIds.has(n) || !idSet.has(n)) return;
-                if (!facings[edge]) return;
-                const back = hexEdgeNeighborIndices(n, hexesPerRow, allHexes.length).indexOf(i);
-                const otherFacings = hexByIndex.get(n)?.groundCover.paths?.islands ?? [];
-                if (back < 0 || !otherFacings[back]) return;
-                linked.get(i)!.add(n);
-                linked.get(n)!.add(i);
-            });
-        }
-
-        const islandMasses: IslandMass[] = [];
-        const seenChain = new Set<number>();
-        for (const start of chainInLake) {
-            if (seenChain.has(start)) continue;
-            const component: number[] = [];
-            const stack = [start];
-            seenChain.add(start);
-            while (stack.length) {
-                const cur = stack.pop()!;
-                component.push(cur);
-                for (const n of linked.get(cur) ?? []) {
-                    if (seenChain.has(n)) continue;
-                    seenChain.add(n);
-                    stack.push(n);
-                }
-            }
-
-            const componentSet = new Set(component);
-            const shore: Edge[] = [];
-            const gaps: Edge[] = [];
-            const landFacing: Edge[] = [];
-            for (const i of component) {
-                const poly = polys.get(i)!;
+        /**
+         * Collect path-linked components for a subtype set (`islands` or
+         * `archipelago`). Only join across painted edge facings.
+         */
+        const collectLinkedMasses = (memberIds: Set<number>): IslandMass[] => {
+            const inLake = ids.filter(i => memberIds.has(i));
+            const linked = new Map<number, Set<number>>();
+            for (const i of inLake) linked.set(i, new Set());
+            for (const i of inLake) {
+                const facings = hexByIndex.get(i)?.groundCover.paths?.islands ?? [];
                 const neighbours = hexEdgeNeighborIndices(i, hexesPerRow, allHexes.length);
-                for (let e = 0; e < 6; e++) {
-                    const n = neighbours[polyEdgeNeighbor(e)];
-                    // Shared edge with a linked sibling is interior — land fills through it.
-                    if (n !== null && componentSet.has(n) && linked.get(i)!.has(n)) continue;
-                    const edge = {
-                        a: rel(poly[e]),
-                        b: rel(poly[(e + 1) % 6]),
-                    };
-                    shore.push(edge);
-                    // Facing another island-chain hex that isn't part of this stroke
-                    // → keep a water corridor so the two masses stay separate.
-                    if (n !== null && islandChainIds.has(n) && !componentSet.has(n)) {
-                        gaps.push(edge);
-                    }
-                    // Not in this lake at all (true land / map void) → must keep a water ring.
-                    if (n === null || !idSet.has(n)) {
-                        landFacing.push(edge);
-                    }
-                }
+                neighbours.forEach((n, edge) => {
+                    if (n === null || !memberIds.has(n) || !idSet.has(n)) return;
+                    if (!facings[edge]) return;
+                    const back = hexEdgeNeighborIndices(n, hexesPerRow, allHexes.length).indexOf(i);
+                    const otherFacings = hexByIndex.get(n)?.groundCover.paths?.islands ?? [];
+                    if (back < 0 || !otherFacings[back]) return;
+                    linked.get(i)!.add(n);
+                    linked.get(n)!.add(i);
+                });
             }
 
-            islandMasses.push({
-                centers: component.map(i => rel(centers.get(i)!)),
-                polys: component.map(i => polys.get(i)!.map(rel)),
-                shoreEdges: shore,
-                gapEdges: gaps,
-                landEdges: landFacing,
-            });
-        }
+            const masses: IslandMass[] = [];
+            const seen = new Set<number>();
+            for (const start of inLake) {
+                if (seen.has(start)) continue;
+                const component: number[] = [];
+                const stack = [start];
+                seen.add(start);
+                while (stack.length) {
+                    const cur = stack.pop()!;
+                    component.push(cur);
+                    for (const n of linked.get(cur) ?? []) {
+                        if (seen.has(n)) continue;
+                        seen.add(n);
+                        stack.push(n);
+                    }
+                }
+
+                const componentSet = new Set(component);
+                const shore: Edge[] = [];
+                const gaps: Edge[] = [];
+                const landFacing: Edge[] = [];
+                for (const i of component) {
+                    const poly = polys.get(i)!;
+                    const neighbours = hexEdgeNeighborIndices(i, hexesPerRow, allHexes.length);
+                    for (let e = 0; e < 6; e++) {
+                        const n = neighbours[polyEdgeNeighbor(e)];
+                        // Shared edge with a linked sibling is interior.
+                        if (n !== null && componentSet.has(n) && linked.get(i)!.has(n)) continue;
+                        const edge = {
+                            a: rel(poly[e]),
+                            b: rel(poly[(e + 1) % 6]),
+                        };
+                        shore.push(edge);
+                        // Facing another path-linked land stroke that isn't this
+                        // component → keep a water corridor (incl. Large Island
+                        // vs Archipelago).
+                        if (n !== null && linkedLandIds.has(n) && !componentSet.has(n)) {
+                            gaps.push(edge);
+                        }
+                        // Not in this lake at all (true land / map void).
+                        if (n === null || !idSet.has(n)) {
+                            landFacing.push(edge);
+                        }
+                    }
+                }
+
+                masses.push({
+                    centers: component.map(i => rel(centers.get(i)!)),
+                    polys: component.map(i => polys.get(i)!.map(rel)),
+                    shoreEdges: shore,
+                    gapEdges: gaps,
+                    landEdges: landFacing,
+                });
+            }
+            return masses;
+        };
+
+        // Large Island: fill each component as a solid landmass.
+        const islandMasses = collectLinkedMasses(islandChainIds);
+        // Archipelago: same linking; carved as random multi-islands (may cross hexes).
+        const archipelagos = collectLinkedMasses(archipelagoIds);
 
         const boundary = [...edgeCount.values()].filter(v => v.n === 1);
 
@@ -288,6 +312,7 @@ export function buildLakes(
             swampPolys: ids.filter(i => swampIds.has(i)).map(i => polys.get(i)!.map(rel)),
             islands: ids.filter(i => islandIds.has(i)).map(i => rel(centers.get(i)!)),
             islandMasses,
+            archipelagos,
             shoreEdges: boundary.filter(v => !v.open).map(v => v.e),
             openEdges: boundary.filter(v => v.open).map(v => v.e),
             spines,
@@ -515,6 +540,109 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     for (let i = 0; i < lake.islands.length; i++) {
         const [cx0, cy0] = lake.islands[i];
         pushIslandBlob(cx0, cy0, seed + 1009 * (i + 1), islandRadius, true);
+    }
+
+    /**
+     * Archipelago: 2–4 random islands per hex. When arch hexes border each
+     * other, some islands sit on the shared edge and spill across — without
+     * punching out to plains (that would sever the water into separate lakes).
+     */
+    const archipelagos = lake.archipelagos ?? [];
+    for (let a = 0; a < archipelagos.length; a++) {
+        const mass = archipelagos[a];
+        const pts = mass.centers;
+        if (pts.length === 0) continue;
+
+        const s = seed + 5501 * (a + 1);
+        const multiHex = pts.length >= 2;
+        const landLocked = (mass.landEdges?.length ?? 0) > 0;
+        const sizeScale = landLocked ? 0.85 : 1;
+
+        const pushIsland = (
+            cx: number,
+            cy: number,
+            r0: number,
+            blobSeed: number
+        ) => {
+            const n = (k: number) => fbm(cx * 0.1 + k, cy * 0.1, blobSeed + k);
+            const stretch = 0.7 + 0.5 * (n(1) * 0.5 + 0.5);
+            islandBlobs.push({
+                cx,
+                cy,
+                r0: r0 * sizeScale,
+                sx: stretch,
+                sy: 1 / stretch,
+                angle: (n(2) * 0.5 + 0.5) * Math.PI,
+                a1: 0.12 + 0.2 * (n(3) * 0.5 + 0.5),
+                a2: 0.08 + 0.16 * (n(4) * 0.5 + 0.5),
+                a3: 0.04 + 0.1 * (n(5) * 0.5 + 0.5),
+                p1: n(6) * Math.PI,
+                p2: n(7) * Math.PI,
+                p3: n(8) * Math.PI,
+                noiseAmp: 0.08 + 0.1 * (n(9) * 0.5 + 0.5),
+                shore: islandWobble * (0.7 + 0.5 * (n(10) * 0.5 + 0.5)),
+                seed: blobSeed + 77,
+            });
+        };
+
+        for (let h = 0; h < pts.length; h++) {
+            const [hx, hy] = pts[h];
+            const hs = s + 211 * (h + 1);
+            const hn = (k: number) => fbm(hx * 0.08 + k, hy * 0.08, hs + k);
+
+            // 2–4 islands scattered inside this hex.
+            const perHexRoll = hn(0) * 0.5 + 0.5;
+            const perHex = perHexRoll < 0.28 ? 2 : perHexRoll < 0.72 ? 3 : 4;
+
+            for (let i = 0; i < perHex; i++) {
+                const is = hs + 47 * (i + 1);
+                const n = (k: number) => fbm(hx * 0.11 + i * 1.7 + k, hy * 0.11, is + k);
+                const roll = n(3) * 0.5 + 0.5;
+                const sizeMul =
+                    roll < 0.4 ? 0.55 + 0.2 * (n(5) * 0.5 + 0.5)
+                    : roll < 0.75 ? 0.85 + 0.25 * (n(5) * 0.5 + 0.5)
+                    : 1.15 + 0.25 * (n(5) * 0.5 + 0.5);
+
+                // Keep scatter inside the hex so islands don't fuse into plains.
+                const scatter = HEX_W * (0.12 + 0.28 * (n(1) * 0.5 + 0.5));
+                const bearing = (n(2) * 0.5 + 0.5) * Math.PI * 2 + i * 2.15;
+                pushIsland(
+                    hx + Math.cos(bearing) * scatter,
+                    hy + Math.sin(bearing) * scatter,
+                    islandRadius * sizeMul,
+                    is
+                );
+            }
+
+            // Border-crossing island toward the nearest neighbouring arch hex.
+            if (multiHex && hn(20) > -0.05) {
+                let best: Pt | null = null;
+                let bestDist = Infinity;
+                for (let o = 0; o < pts.length; o++) {
+                    if (o === h) continue;
+                    const d = Math.hypot(pts[o][0] - hx, pts[o][1] - hy);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        best = pts[o];
+                    }
+                }
+                // Only cross when the neighbour is an adjacent hex (~1 step away).
+                const otherIdx = best ? pts.findIndex((p) => p === best) : -1;
+                if (best && otherIdx >= 0 && bestDist < HEX_W * 2.2 && h < otherIdx) {
+                    const bs = hs + 901;
+                    const bn = (k: number) => fbm(hx * 0.09 + k, hy * 0.09, bs + k);
+                    const mid = 0.42 + 0.16 * (bn(1) * 0.5 + 0.5);
+                    const jx = (bn(2) * 0.5) * HEX_W * 0.12;
+                    const jy = (bn(3) * 0.5) * HEX_H * 0.12;
+                    pushIsland(
+                        hx + (best[0] - hx) * mid + jx,
+                        hy + (best[1] - hy) * mid + jy,
+                        islandRadius * (1.2 + 0.4 * (bn(4) * 0.5 + 0.5)),
+                        bs
+                    );
+                }
+            }
+        }
     }
 
     // Multi-hex masses: wild bulges at each hex + satellites so the silhouette
@@ -803,9 +931,15 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                 massLand(x, y, islandMasses[m], massMeta[m], seed + 4400 * (m + 1))
             );
         }
-        // Blobs + warp can spill into corridors between strokes or toward land.
+        // Keep Large Island strokes from fusing into neighbours / true land.
+        // Archipelago uses a thinner margin so mid-stroke islands aren't eaten
+        // down to pinholes inside a one-hex-wide water chain.
+        // Keep a water ring against plains so archipelago islands don't fuse
+        // into the mainland and chop the stroke into separate lakes.
+        const archipelagoLandMargin = 9;
         let gapDist = Infinity;
         let landDist = Infinity;
+        let archLandDist = Infinity;
         for (const mass of islandMasses) {
             for (const e of mass.gapEdges) {
                 gapDist = Math.min(gapDist, distToSeg(x, y, e));
@@ -814,11 +948,22 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                 landDist = Math.min(landDist, distToSeg(x, y, e));
             }
         }
+        for (const mass of archipelagos) {
+            for (const e of mass.gapEdges) {
+                gapDist = Math.min(gapDist, distToSeg(x, y, e));
+            }
+            for (const e of mass.landEdges ?? []) {
+                archLandDist = Math.min(archLandDist, distToSeg(x, y, e));
+            }
+        }
         if (gapDist < islandMassGap) {
             land = Math.min(land, -islandMassGap + gapDist - 1.5);
         }
         if (landDist < islandMassLandMargin) {
             land = Math.min(land, -islandMassLandMargin + landDist - 1.5);
+        }
+        if (archLandDist < archipelagoLandMargin) {
+            land = Math.min(land, -archipelagoLandMargin + archLandDist - 1);
         }
         return land;
     };
@@ -866,7 +1011,8 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     }
 
     // Island land field on its own grid, then blurred so coasts aren't hex-edged.
-    const hasIslands = islandBlobs.length > 0 || islandMasses.length > 0;
+    const hasIslands =
+        islandBlobs.length > 0 || islandMasses.length > 0 || archipelagos.length > 0;
     let islandLandGrid: Float32Array | null = null;
     if (hasIslands) {
         const rawLand = new Float32Array(gw * gh);
@@ -882,18 +1028,29 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
 
         // Re-carve neighbour / land corridors after blur so soft edges can't fuse.
         const needsCorridor =
-            islandMasses.some(m => m.gapEdges.length > 0 || (m.landEdges?.length ?? 0) > 0);
+            islandMasses.some(m => m.gapEdges.length > 0 || (m.landEdges?.length ?? 0) > 0) ||
+            archipelagos.some(m => m.gapEdges.length > 0 || (m.landEdges?.length ?? 0) > 0);
         if (needsCorridor) {
+            const archipelagoLandMargin = 9;
             for (let j = 0; j < gh; j++) {
                 for (let i = 0; i < gw; i++) {
                     let gapDist = Infinity;
                     let landDist = Infinity;
+                    let archLandDist = Infinity;
                     for (const mass of islandMasses) {
                         for (const e of mass.gapEdges) {
                             gapDist = Math.min(gapDist, distToSeg(i, j, e));
                         }
                         for (const e of mass.landEdges ?? []) {
                             landDist = Math.min(landDist, distToSeg(i, j, e));
+                        }
+                    }
+                    for (const mass of archipelagos) {
+                        for (const e of mass.gapEdges) {
+                            gapDist = Math.min(gapDist, distToSeg(i, j, e));
+                        }
+                        for (const e of mass.landEdges ?? []) {
+                            archLandDist = Math.min(archLandDist, distToSeg(i, j, e));
                         }
                     }
                     const k = j * gw + i;
@@ -907,6 +1064,12 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                         islandLandGrid[k] = Math.min(
                             islandLandGrid[k],
                             -islandMassLandMargin + landDist - 1.5
+                        );
+                    }
+                    if (archLandDist < archipelagoLandMargin) {
+                        islandLandGrid[k] = Math.min(
+                            islandLandGrid[k],
+                            -archipelagoLandMargin + archLandDist - 1
                         );
                     }
                 }

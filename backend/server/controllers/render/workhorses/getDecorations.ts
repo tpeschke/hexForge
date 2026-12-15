@@ -3,7 +3,7 @@ import getRandom, { Rng } from "../utils/getRandom";
 import { ColorObject } from "@hexforge/common/interfaces/color";
 import getLandmarkDecor from "./decor/getLandmarkDecor";
 import { DecorItem } from "@hexforge/common/interfaces/render/decor";
-import { FOREST, HILLS, ISLAND, ISLANDS, LIGHT, MOUNTAINS, PLAINS, SWAMP, WATER } from "@hexforge/common/interfaces/hexInnards/terrain";
+import { ARCHIPELAGO, FOREST, HILLS, ISLAND, ISLANDS, LIGHT, MOUNTAINS, PLAINS, SWAMP, WATER } from "@hexforge/common/interfaces/hexInnards/terrain";
 import getPlainsDecor from "./decor/getPlainsDecor";
 import getSwampDecor from "./decor/getSwampDecor";
 import getForestDecor from "./decor/getForestDecor";
@@ -21,6 +21,12 @@ export default (rng: Rng, groundCover: GroundCover, hexIndex: number, colorPalet
     } else if (background === WATER && subtype === ISLANDS) {
         // Larger landmass → a few more bushes, kept near the chain spine.
         return Array.from({ length: getRandom(rng, [2, 3, 3, 4, 5]) }).reduce(
+            getIslandDecor(rng, hexIndex, { chain: true }),
+            startingDecor
+        );
+    } else if (background === WATER && subtype === ARCHIPELAGO) {
+        // Sparse bushes — many hexes are mostly water between islets.
+        return Array.from({ length: getRandom(rng, [0, 1, 1, 2, 2, 3]) }).reduce(
             getIslandDecor(rng, hexIndex, { chain: true }),
             startingDecor
         );

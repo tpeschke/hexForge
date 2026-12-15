@@ -3,7 +3,7 @@ import getRandom, { Rng } from '../../utils/getRandom';
 import { Bush, DecorItem } from "@hexforge/common/interfaces/render/decor";
 
 export interface IslandDecorOptions {
-  /** Multi-hex islands: larger main bushes, same satellite chance. */
+  /** Multi-hex Large Island / Archipelago: larger placement radius. */
   chain?: boolean;
 }
 
