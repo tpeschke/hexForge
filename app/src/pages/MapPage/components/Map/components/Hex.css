@@ -69,12 +69,20 @@
   height: 133px;
 }
 
+/* Paint-mode edge ticks only — rendered path SVG uses .path-scene instead. */
 .container .hex .path-dot,
 .container .square .path-dot {
   width: 5px;
   height: 5px;
   border-radius: 5px;
   position: relative;
+}
+
+.container .square.path .path-scene {
+  position: relative;
+  width: 5px;
+  height: 5px;
+  overflow: visible;
 }
 
 .container .hex .path-dot .path-direction,

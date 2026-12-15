@@ -62,7 +62,9 @@ export default ({
                         <DisplayPath
                             key={`${hex.id}-path`}
                             hex={hex}
+                            hexes={hexes}
                             hexesPerRow={hexesPerRow}
+                            seed={seed}
                         />
                     ))
                 }

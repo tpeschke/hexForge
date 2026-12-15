@@ -25,10 +25,12 @@ export function getPaths(
   const groups: PathGroup<"rivers" | "roads" | "mountains">[] = [];
 
   // Mountains sit under rivers/roads so crossings and bridges stay unchanged.
-  if (isMountain && allHexes) {
-    const neighbours = hexEdgeNeighborIndices(index, hexesPerRow, allHexes.length);
+  if (isMountain) {
+    const neighbours = allHexes
+      ? hexEdgeNeighborIndices(index, hexesPerRow, allHexes.length)
+      : [null, null, null, null, null, null];
     const neighbourIsMountain = neighbours.map(
-      (n) => n !== null && allHexes[n]?.groundCover.background === MOUNTAINS
+      (n) => n !== null && allHexes?.[n]?.groundCover.background === MOUNTAINS
     );
     groups.push({
       type: "mountains",

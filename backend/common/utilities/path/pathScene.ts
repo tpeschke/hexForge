@@ -2,13 +2,20 @@ import { PathTypes } from "../../interfaces/hex";
 import { Piece, SceneItem, Layer, SceneKind, PathLayers, PlanOptions, PathScene, SceneType, SceneBridge, HEX_APOTHEM } from "../../interfaces/render/pathTypes";
 
 export const PATH_COLORS: Record<PathTypes, string> = {
-  mountains: "#708090",
+  // Dark charcoal so ridges read on top of the soft mountain blur.
+  mountains: "#2a2a2a",
   rivers: "#425f73",
   roads: "#C2B280",
 };
 
 export const DEFAULT_PATH_ORDER: PathTypes[] = ["mountains", "rivers", "roads"];
 export const DEFAULT_STROKE_WIDTH = 6;
+/** Mountains need a heavier stroke to read as ridges rather than hairlines. */
+export const PATH_STROKE_WIDTH: Record<PathTypes, number> = {
+  mountains: 9,
+  rivers: DEFAULT_STROKE_WIDTH,
+  roads: DEFAULT_STROKE_WIDTH,
+};
 const BORDER_OVERLAP = 3;
 const EXTENT_PADDING = 10;
 
@@ -52,16 +59,18 @@ function planKind(layer: Layer, color: string, width: number): SceneKind {
 }
 
 export function planPathScene(layers: PathLayers, options: PlanOptions = {}): PathScene | null {
-  const { order = DEFAULT_PATH_ORDER, strokeWidth = DEFAULT_STROKE_WIDTH } = options;
+  const { order = DEFAULT_PATH_ORDER, strokeWidth } = options;
 
   const drawn = order.filter((type) => (layers[type]?.length ?? 0) > 0);
   if (drawn.length === 0) {
     return null;
   }
 
+  const widthFor = (type: PathTypes) => strokeWidth ?? PATH_STROKE_WIDTH[type] ?? DEFAULT_STROKE_WIDTH;
+
   const types: SceneType[] = drawn.map((type) => ({
     type,
-    kinds: layers[type]!.map((layer) => planKind(layer, PATH_COLORS[type], strokeWidth)),
+    kinds: layers[type]!.map((layer) => planKind(layer, PATH_COLORS[type], widthFor(type))),
   }));
 
   const bridges: SceneBridge[] = drawn.flatMap((type) =>
@@ -71,7 +80,7 @@ export function planPathScene(layers: PathLayers, options: PlanOptions = {}): Pa
         x: b.x,
         y: b.y,
         angle: b.angle,
-        width: strokeWidth,
+        width: widthFor(type),
       }))
     )
   );
