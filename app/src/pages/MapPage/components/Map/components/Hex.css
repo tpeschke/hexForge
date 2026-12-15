@@ -106,9 +106,9 @@
   pointer-events: none;
 }
 
-/* Multi-hex island: nearly fill the hex so a blob stroke reads solid. */
+/* Multi-hex island: larger than a single island, but inset so water reads around it. */
 .container .hex.painting .island-marker.island-chain-marker {
-  width: 62px;
-  height: 54px;
+  width: 40px;
+  height: 34px;
   border-radius: 48% 52% 45% 55% / 55% 42% 58% 45%;
 }
