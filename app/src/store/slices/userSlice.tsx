@@ -5,6 +5,7 @@ interface User {
   patreon: number,
   isOwner?: boolean,
   img?: string,
+  stringID?: string,
   infoHasBeenFetched: boolean
 }
 
@@ -18,12 +19,13 @@ export const userSlice = createSlice({
   initialState,
   reducers: {
     setUser: (state: any, action: PayloadAction<User>) => {
-      const { isUserLoggedIn, patreon, isOwner, img } = action.payload
+      const { isUserLoggedIn, patreon, isOwner, img, stringID } = action.payload
       state.isUserLoggedIn = isUserLoggedIn
       state.img = img
       state.patreon = patreon ?? 0
       state.isOwner = isOwner
       state.infoHasBeenFetched = true
+      state.stringID = stringID
     }
   },
 })
