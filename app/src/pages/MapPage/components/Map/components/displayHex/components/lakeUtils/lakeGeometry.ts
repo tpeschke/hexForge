@@ -25,6 +25,11 @@ export interface IslandMass {
      * neighbouring masses keep a gap.
      */
     shoreEdges: Edge[];
+    /**
+     * Shore edges that face another island-chain hex not in this mass.
+     * Kept as a hard water corridor so warp/blur can't fuse adjacent strokes.
+     */
+    gapEdges: Edge[];
 }
 
 export interface Lake {
@@ -233,6 +238,7 @@ export function buildLakes(
 
             const componentSet = new Set(component);
             const shore: Edge[] = [];
+            const gaps: Edge[] = [];
             for (const i of component) {
                 const poly = polys.get(i)!;
                 const neighbours = hexEdgeNeighborIndices(i, hexesPerRow, allHexes.length);
@@ -240,10 +246,16 @@ export function buildLakes(
                     const n = neighbours[polyEdgeNeighbor(e)];
                     // Shared edge with a linked sibling is interior — land fills through it.
                     if (n !== null && componentSet.has(n) && linked.get(i)!.has(n)) continue;
-                    shore.push({
+                    const edge = {
                         a: rel(poly[e]),
                         b: rel(poly[(e + 1) % 6]),
-                    });
+                    };
+                    shore.push(edge);
+                    // Facing another island-chain hex that isn't part of this stroke
+                    // → keep a water corridor so the two masses stay separate.
+                    if (n !== null && islandChainIds.has(n) && !componentSet.has(n)) {
+                        gaps.push(edge);
+                    }
                 }
             }
 
@@ -251,6 +263,7 @@ export function buildLakes(
                 centers: component.map(i => rel(centers.get(i)!)),
                 polys: component.map(i => polys.get(i)!.map(rel)),
                 shoreEdges: shore,
+                gapEdges: gaps,
             });
         }
 
@@ -330,6 +343,8 @@ export interface LakeShapeOptions {
     islandMassWarp?: number;
     /** Blur radius used to kill leftover hex-edge look on large islands. */
     islandMassBlur?: number;
+    /** Hard water corridor width on edges facing another unlinked island stroke. */
+    islandMassGap?: number;
 }
 
 /** One land blob used to carve an island (or a satellite) out of water. */
@@ -404,9 +419,12 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     const islandWobble = opts.islandWobble ?? 3.2;
     // Water margin from the (warped) exterior; stay under ~half apothem so
     // unlinked neighbouring masses don't fuse across a shared hex edge.
-    const islandMassInset = opts.islandMassInset ?? 8.5;
-    const islandMassWarp = opts.islandMassWarp ?? 11;
-    const islandMassBlur = Math.round(opts.islandMassBlur ?? 5);
+    const islandMassInset = opts.islandMassInset ?? 7.5;
+    const islandMassWarp = opts.islandMassWarp ?? 16;
+    const islandMassBlur = Math.round(opts.islandMassBlur ?? 4);
+    // Hard corridor on edges facing another unlinked island-chain stroke.
+    // Must survive blur so adjacent masses don't fuse into an isthmus.
+    const islandMassGap = opts.islandMassGap ?? 7.5;
     const seed = (opts.seed ?? 0) * 7919 + lake.id + 1;
 
     const pushIslandBlob = (
@@ -492,18 +510,22 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         mx /= Math.max(1, mass.centers.length);
         my /= Math.max(1, mass.centers.length);
 
-        // Irregular lobes that reshape the whole mass (not just the shoreline).
+        // Strong radial lobes + stretch so the silhouette isn't a hex union.
+        const stretch = 0.55 + 0.7 * (n(16) * 0.5 + 0.5);
         const lobes = {
-            a1: 0.18 + 0.28 * (n(6) * 0.5 + 0.5),
-            a2: 0.12 + 0.24 * (n(7) * 0.5 + 0.5),
-            a3: 0.08 + 0.18 * (n(8) * 0.5 + 0.5),
-            a4: 0.05 + 0.12 * (n(14) * 0.5 + 0.5),
+            a1: 0.28 + 0.38 * (n(6) * 0.5 + 0.5),
+            a2: 0.18 + 0.32 * (n(7) * 0.5 + 0.5),
+            a3: 0.12 + 0.24 * (n(8) * 0.5 + 0.5),
+            a4: 0.08 + 0.18 * (n(14) * 0.5 + 0.5),
             p1: n(9) * Math.PI,
             p2: n(10) * Math.PI,
             p3: n(11) * Math.PI,
             p4: n(15) * Math.PI,
-            cx: mx,
-            cy: my,
+            sx: stretch,
+            sy: 1 / stretch,
+            angle: (n(17) * 0.5 + 0.5) * Math.PI,
+            cx: mx + n(18) * 6,
+            cy: my + n(19) * 6,
             seed: s,
         };
 
@@ -598,7 +620,7 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     /**
      * Solid fill for a path-linked island mass. Domain-warp + radial lobes +
      * variable inset turn the hex union into a weird coastline; the hard hex
-     * clip is only a soft containment after warp.
+     * clip is only a soft containment after warp. Gap edges stay water.
      */
     const massLand = (
         x: number,
@@ -607,11 +629,18 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         lobes: (typeof massMeta)[number],
         massSeed: number
     ) => {
+        // Unwarped gap check first — adjacent strokes must not fuse.
+        let gapDist = Infinity;
+        for (const e of mass.gapEdges) gapDist = Math.min(gapDist, distToSeg(x, y, e));
+        if (gapDist < islandMassGap) {
+            return -islandMassGap + gapDist - 1.5;
+        }
+
         const warp =
             islandMassWarp *
-            (0.85 + 0.35 * (fbm(x / 40, y / 40, massSeed + 2) * 0.5 + 0.5));
-        const qx = x + fbm(x / 20, y / 20, massSeed + 1) * warp;
-        const qy = y + fbm(x / 20, y / 20, massSeed + 3) * warp;
+            (0.85 + 0.4 * (fbm(x / 36, y / 36, massSeed + 2) * 0.5 + 0.5));
+        const qx = x + fbm(x / 18, y / 18, massSeed + 1) * warp;
+        const qy = y + fbm(x / 18, y / 18, massSeed + 3) * warp;
 
         let d = Infinity;
         for (const e of mass.shoreEdges) d = Math.min(d, distToSeg(qx, qy, e));
@@ -621,26 +650,38 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             return -islandMassInset - d;
         }
 
-        const ang = Math.atan2(qy - lobes.cy, qx - lobes.cx);
+        // Stretch the lobe frame so bays/headlands aren't hex-aligned.
+        const c = Math.cos(lobes.angle);
+        const s = Math.sin(lobes.angle);
+        const lx = (qx - lobes.cx) * c + (qy - lobes.cy) * s;
+        const ly = -(qx - lobes.cx) * s + (qy - lobes.cy) * c;
+        const ang = Math.atan2(ly * lobes.sy, lx * lobes.sx);
         const radial =
             1 +
             lobes.a1 * Math.cos(ang + lobes.p1) +
             lobes.a2 * Math.cos(2 * ang + lobes.p2) +
             lobes.a3 * Math.cos(3 * ang + lobes.p3) +
-            lobes.a4 * Math.cos(4 * ang + lobes.p4);
-        // Inset varies along the coast so bays and headlands appear.
+            lobes.a4 * Math.cos(4 * ang + lobes.p4) +
+            fbm(Math.cos(ang) * 1.4, Math.sin(ang) * 1.4, massSeed + 31) * 0.12;
+        // Deep bays / fat headlands — inset swings hard with the lobes.
         const localInset =
             islandMassInset *
-            (0.45 + 0.85 * (0.5 + 0.5 * fbm(Math.cos(ang) * 2.1, Math.sin(ang) * 2.1, massSeed + 8))) /
-            Math.max(0.55, radial);
+            (0.25 + 1.15 * (0.5 + 0.5 * fbm(Math.cos(ang) * 2.4, Math.sin(ang) * 2.4, massSeed + 8))) /
+            Math.max(0.45, radial);
+
+        // Near a neighbour mass, keep the corridor even after warp.
+        const gapBoost = gapDist < islandMassGap * 2.2
+            ? (islandMassGap * 2.2 - gapDist) * 0.85
+            : 0;
 
         const fade = Math.min(1, Math.max(0, d / (localInset + 6)));
         return (
             d -
-            localInset +
-            fbm(x * scale * 1.05, y * scale * 1.05, massSeed) * islandWobble * 2.4 * fade +
-            fbm(x / 12, y / 12, massSeed + 19) * 4.5 +
-            fbm(x / 7, y / 7, massSeed + 23) * 2.2
+            localInset -
+            gapBoost +
+            fbm(x * scale * 1.05, y * scale * 1.05, massSeed) * islandWobble * 2.8 * fade +
+            fbm(x / 11, y / 11, massSeed + 19) * 5.5 +
+            fbm(x / 6, y / 6, massSeed + 23) * 2.8
         );
     };
 
@@ -654,6 +695,16 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                 land,
                 massLand(x, y, islandMasses[m], massMeta[m], seed + 4400 * (m + 1))
             );
+        }
+        // Blobs + warp can spill into the corridor between unlinked strokes.
+        let gapDist = Infinity;
+        for (const mass of islandMasses) {
+            for (const e of mass.gapEdges) {
+                gapDist = Math.min(gapDist, distToSeg(x, y, e));
+            }
+        }
+        if (gapDist < islandMassGap) {
+            land = Math.min(land, -islandMassGap + gapDist - 1.5);
         }
         return land;
     };
@@ -714,6 +765,27 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             islandMassBlur > 0
                 ? boxBlur(boxBlur(rawLand, gw, gh, islandMassBlur), gw, gh, islandMassBlur)
                 : rawLand;
+
+        // Re-carve neighbour corridors after blur so soft edges can't fuse strokes.
+        if (islandMasses.some(m => m.gapEdges.length > 0)) {
+            for (let j = 0; j < gh; j++) {
+                for (let i = 0; i < gw; i++) {
+                    let gapDist = Infinity;
+                    for (const mass of islandMasses) {
+                        for (const e of mass.gapEdges) {
+                            gapDist = Math.min(gapDist, distToSeg(i, j, e));
+                        }
+                    }
+                    if (gapDist < islandMassGap) {
+                        const k = j * gw + i;
+                        islandLandGrid[k] = Math.min(
+                            islandLandGrid[k],
+                            -islandMassGap + gapDist - 1.5
+                        );
+                    }
+                }
+            }
+        }
     }
 
     // Carve islands after shoreline smoothing so the blur doesn't swallow them.
