@@ -106,9 +106,9 @@
   pointer-events: none;
 }
 
-/* Multi-hex island: larger, less regular mass; links match via PathDot. */
+/* Multi-hex island: nearly fill the hex so a blob stroke reads solid. */
 .container .hex.painting .island-marker.island-chain-marker {
-  width: 44px;
-  height: 36px;
-  border-radius: 62% 38% 58% 42% / 48% 55% 45% 52%;
+  width: 62px;
+  height: 54px;
+  border-radius: 48% 52% 45% 55% / 55% 42% 58% 45%;
 }

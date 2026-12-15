@@ -17,8 +17,8 @@ const FACING_ANGLES = [0, 60, 120, 180, 240, 300] as const;
 /** Reach just past the hex edge so neighbouring segments meet cleanly. */
 const EDGE_LENGTH = 42;
 const STROKE_WIDTH = 5;
-/** Matches `.island-chain-marker` (~44×36) so links read as wide as the circles. */
-const ISLAND_CHAIN_STROKE = 40;
+/** Wide enough that meshed island-mass links fill the hex like solid land. */
+const ISLAND_CHAIN_STROKE = 52;
 
 function edgePoint(angleDeg: number, length: number) {
   const rad = (angleDeg * Math.PI) / 180;
