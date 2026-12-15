@@ -39,7 +39,6 @@ export const { setUser } = userSlice.actions
 export const isUserLoggedOn = (state: any): boolean => state.user.isUserLoggedIn
 export const getUserImage = (state: any): string | undefined => state.user.img
 export const getUserInfo = (state: any): ReturnedUserInfo => {
-  console.log(state.user)
   const { img, stringID } = state.user
   return {
     stringID,
