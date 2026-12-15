@@ -1,4 +1,5 @@
 import { fbm, type Lake } from "./lakeGeometry";
+import type { TerrainRGB } from "@hexforge/common/utilities/terrainBaseColor";
 
 type RGB = [number, number, number];
 
@@ -76,7 +77,9 @@ export function paintLake(
     swampMask: (x: number, y: number) => number,
     seed: number,
     RES: number,
-    swampColors: [string, string]
+    swampColors: [string, string],
+    islandLand: (x: number, y: number) => number = () => 0,
+    islandLandColor: (x: number, y: number) => TerrainRGB = () => [127, 137, 106]
 ) {
     const S = LAKE_STYLE;
     const swampA = hexToRgb(swampColors[0]);
@@ -93,6 +96,7 @@ export function paintLake(
 
             const s = swampMask(x, y);   // 0 = water, 1 = swamp
             const w = 1 - s;             // how much "water look" applies here
+            const land = islandLand(x, y);
 
             let r = 0, g = 0, b = 0, A = 0;
             const over = (c: RGB, a: number) => {
@@ -103,6 +107,12 @@ export function paintLake(
                 b = (c[2] * a + b * A * (1 - a)) / outA;
                 A = outA;
             };
+
+            // ----- island land fill (opaque canvas land, hides hex-tile seams) -----
+            if (land > 0) {
+                const landCol = islandLandColor(x, y);
+                over(landCol, clamp01(land * RES));
+            }
 
             // ----- body: water and swamp layers, cross-faded by `s` -----
             // Water layer
