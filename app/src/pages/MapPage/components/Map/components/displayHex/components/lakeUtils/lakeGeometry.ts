@@ -19,6 +19,8 @@ export interface Lake {
     w: number; h: number;
     polys: Pt[][];
     swampPolys: Pt[][];
+    /** Centers of island water hexes, relative to the lake bounding box. */
+    islands: Pt[];
     shoreEdges: Edge[];    // edges that touch land
     openEdges: Edge[];     // edges on the map boundary: water continues past these
     spines: Edge[];
@@ -58,6 +60,11 @@ export function buildLakes(
 ): Lake[] {
     const swampIds = new Set(
         waterHexes.filter(h => h.groundCover.background === ("swamp" as any)).map(h => h.index)
+    );
+    const islandIds = new Set(
+        waterHexes
+            .filter(h => h.groundCover.background === "water" && h.groundCover.subtype === "island")
+            .map(h => h.index)
     );
 
     const centerOf = (i: number): Pt => {
@@ -165,6 +172,7 @@ export function buildLakes(
             x, y, w, h,
             polys: ids.map(i => polys.get(i)!.map(rel)),
             swampPolys: ids.filter(i => swampIds.has(i)).map(i => polys.get(i)!.map(rel)),
+            islands: ids.filter(i => islandIds.has(i)).map(i => rel(centers.get(i)!)),
             shoreEdges: boundary.filter(v => !v.open).map(v => v.e),
             openEdges: boundary.filter(v => v.open).map(v => v.e),
             spines,
@@ -223,6 +231,8 @@ export interface LakeShapeOptions {
     smoothRadius?: number;  // how much sticking-out parts are rounded off (px)
     smoothChance?: number;  // 0..1: how much of the shoreline gets smoothed
     seed?: number;          // changes the shape; same seed = same lake
+    islandRadius?: number;  // base radius of in-hex islands (keep well under HEX_W)
+    islandWobble?: number;  // how irregular the island shoreline is
 }
 
 // Smooth maximum: like Math.max, but rounds off the crease where two shapes meet
@@ -274,7 +284,28 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     const blend = opts.blend ?? 10;
     const smoothRadius = Math.round(opts.smoothRadius ?? 5);
     const smoothChance = opts.smoothChance ?? 0.45;
+    const islandRadius = opts.islandRadius ?? 10.5;
+    const islandWobble = opts.islandWobble ?? 3.2;
     const seed = (opts.seed ?? 0) * 7919 + lake.id + 1;
+
+    const carveIslands = (x: number, y: number, field: number) => {
+        if (lake.islands.length === 0) return field;
+        let out = field;
+        for (let i = 0; i < lake.islands.length; i++) {
+            const [cx0, cy0] = lake.islands[i];
+            // Nudge each island off dead-center so they don't look stamped.
+            const cx = cx0 + fbm(cx0 * 0.08, cy0 * 0.08, seed + 17 + i * 13) * 3.5;
+            const cy = cy0 + fbm(cx0 * 0.08, cy0 * 0.08, seed + 19 + i * 13) * 3.5;
+            const dist = Math.hypot((x - cx) * 1.05, (y - cy) * 0.95);
+            const edge =
+                islandRadius -
+                dist +
+                fbm(x / 14, y / 14, seed + 77 + i * 31) * islandWobble;
+            // Positive `edge` is land: fold it into the water field as a hole.
+            out = Math.min(out, -edge);
+        }
+        return out;
+    };
 
     const raw = (x: number, y: number) => {
         let d = Infinity;
@@ -290,7 +321,7 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         }
 
         const fade = Math.min(1, d / inset);   // noise fades out near land
-        const base = d - inset + fbm(x * scale, y * scale, seed) * wobble * fade;
+        let base = d - inset + fbm(x * scale, y * scale, seed) * wobble * fade;
         if (lake.spines.length === 0) return base;
 
         let s = Infinity;
@@ -318,9 +349,10 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         }
     }
 
+    // Carve islands after shoreline smoothing so the blur doesn't swallow them.
     return (x: number, y: number) => {
         if (!lake.polys.some(p => inPoly(x, y, p))) return -Infinity;
-        return sampleGrid(blurred, gw, gh, x, y);
+        return carveIslands(x, y, sampleGrid(blurred, gw, gh, x, y));
     };
 }
 
