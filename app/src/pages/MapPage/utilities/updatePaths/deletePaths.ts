@@ -1,10 +1,10 @@
-import HexInfo, { PaintPathTypes } from "@hexforge/common/interfaces/hex";
+import HexInfo, { PathTypeObject } from "@hexforge/common/interfaces/hex";
 
 export default function deletePaths(
   id: string,
   index: number,
   hexesPerRow: number,
-  pathType: PaintPathTypes
+  pathType: keyof PathTypeObject
 ) {
   return (hex: HexInfo, _: number, hexes: HexInfo[]): HexInfo => {
     if (hex.id === id && hex.groundCover.paths) {
@@ -29,7 +29,7 @@ function updateConnections(
   index: number,
   hexesPerRow: number,
   hexes: HexInfo[],
-  pathType: PaintPathTypes
+  pathType: keyof PathTypeObject
 ): HexInfo {
   const isOddRow = Math.floor(index / hexesPerRow) % 2 === 1;
   const offset = isOddRow ? 1 : 0;
@@ -51,7 +51,7 @@ function updateConnections(
 
 function clearFacings(
   hex: HexInfo,
-  pathType: PaintPathTypes,
+  pathType: keyof PathTypeObject,
   pathIndex: number
 ): HexInfo {
   const paths = hex.groundCover.paths;

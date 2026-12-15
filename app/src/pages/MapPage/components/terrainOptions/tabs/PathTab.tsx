@@ -1,4 +1,4 @@
-import { PaintPathTypes } from "@hexforge/common/interfaces/hex";
+import { PathTypeObject } from "@hexforge/common/interfaces/hex";
 import type { PathObject } from "../../../hooks/hexHooks";
 
 interface Props {
@@ -7,7 +7,7 @@ interface Props {
 }
 
 interface PathOption {
-  option: PaintPathTypes;
+  option: keyof PathTypeObject;
   label: string;
 }
 
