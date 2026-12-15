@@ -3,13 +3,13 @@ import getRandom, { Rng } from '../../utils/getRandom';
 import { Bush, DecorItem } from "@hexforge/common/interfaces/render/decor";
 
 export interface IslandDecorOptions {
-  /** Multi-hex island chain: skip satellite bias, spread a bit farther on the mass. */
+  /** Multi-hex island chain: larger main bushes, same satellite chance. */
   chain?: boolean;
 }
 
 /**
  * Bushes for island hexes: mostly on the main mass (centre), with a chance
- * to sit farther out on a valence / satellite islet (single islands only).
+ * to sit farther out on a valence / satellite islet.
  */
 export default (rng: Rng, hexIndex: number, options: IslandDecorOptions = {}) => {
     return (bushes: DecorItem[], _: any): DecorItem[] => {
@@ -19,7 +19,6 @@ export default (rng: Rng, hexIndex: number, options: IslandDecorOptions = {}) =>
 
 export function getIslandBush(rng: Rng, hexIndex: number, options: IslandDecorOptions = {}): Bush {
     const onSatellite =
-        !options.chain &&
         getRandom(rng, 0, 1) === 1 &&
         getRandom(rng, 0, 2) === 0;
     const size = onSatellite

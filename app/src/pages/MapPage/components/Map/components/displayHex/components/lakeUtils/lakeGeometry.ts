@@ -348,8 +348,10 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     const smoothChance = opts.smoothChance ?? 0.45;
     const islandRadius = opts.islandRadius ?? 10.5;
     const islandWobble = opts.islandWobble ?? 3.2;
-    const islandChainRadius = opts.islandChainRadius ?? 19;
-    const islandChainChannel = opts.islandChainChannel ?? 15;
+    // Keep under hex apothem (~31) so unlinked neighbouring chains leave a water gap.
+    const islandChainRadius = opts.islandChainRadius ?? 16.5;
+    // Land bridges match the main mass radius so links read as wide as the circles.
+    const islandChainChannel = opts.islandChainChannel ?? islandChainRadius;
     const seed = (opts.seed ?? 0) * 7919 + lake.id + 1;
 
     const pushIslandBlob = (
@@ -357,13 +359,21 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         cy0: number,
         s: number,
         baseRadius: number,
-        withSatellites: boolean
+        withSatellites: boolean,
+        /** Chain masses get stronger stretch / lobes / warp than single islands. */
+        wild = false
     ) => {
         const n = (k: number) => fbm(cx0 * 0.07 + k, cy0 * 0.07, s + k);
-        const cx = cx0 + n(1) * (withSatellites ? 3.2 : 2.4);
-        const cy = cy0 + n(2) * (withSatellites ? 3.2 : 2.4);
-        const r0 = baseRadius * (0.85 + 0.25 * (n(3) * 0.5 + 0.5));
-        const stretch = 0.72 + 0.45 * (n(4) * 0.5 + 0.5);
+        const jitter = wild ? 3.6 : withSatellites ? 3.2 : 2.4;
+        const cx = cx0 + n(1) * jitter;
+        const cy = cy0 + n(2) * jitter;
+        const r0 = baseRadius * (wild
+            ? 0.78 + 0.35 * (n(3) * 0.5 + 0.5)
+            : 0.85 + 0.25 * (n(3) * 0.5 + 0.5));
+        // Irregular, but not so elongated that unlinked neighbours fuse.
+        const stretch = wild
+            ? 0.62 + 0.55 * (n(4) * 0.5 + 0.5)
+            : 0.72 + 0.45 * (n(4) * 0.5 + 0.5);
         const angle = (n(5) * 0.5 + 0.5) * Math.PI;
 
         islandBlobs.push({
@@ -371,31 +381,41 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             sx: stretch,
             sy: 1 / stretch,
             angle,
-            a1: 0.12 + 0.18 * (n(6) * 0.5 + 0.5),
-            a2: 0.08 + 0.16 * (n(7) * 0.5 + 0.5),
-            a3: 0.04 + 0.10 * (n(8) * 0.5 + 0.5),
+            a1: (wild ? 0.16 : 0.12) + (wild ? 0.22 : 0.18) * (n(6) * 0.5 + 0.5),
+            a2: (wild ? 0.10 : 0.08) + (wild ? 0.20 : 0.16) * (n(7) * 0.5 + 0.5),
+            a3: (wild ? 0.06 : 0.04) + (wild ? 0.14 : 0.10) * (n(8) * 0.5 + 0.5),
             p1: n(9) * Math.PI,
             p2: n(10) * Math.PI,
             p3: n(11) * Math.PI,
-            noiseAmp: 0.08 + 0.10 * (n(12) * 0.5 + 0.5),
-            shore: islandWobble * (0.7 + 0.5 * (n(13) * 0.5 + 0.5)),
+            noiseAmp: (wild ? 0.10 : 0.08) + (wild ? 0.14 : 0.10) * (n(12) * 0.5 + 0.5),
+            shore: islandWobble * (wild
+                ? 0.85 + 0.55 * (n(13) * 0.5 + 0.5)
+                : 0.7 + 0.5 * (n(13) * 0.5 + 0.5)),
             seed: s + 77,
         });
 
         if (!withSatellites) return;
 
         // Chance of 0–2 smaller valence / satellite islets around the main mass.
+        // Chain hexes lean a bit toward at least one satellite.
         const satRoll = n(20) * 0.5 + 0.5;
-        const satCount = satRoll < 0.35 ? 0 : satRoll < 0.72 ? 1 : 2;
+        const satCount = wild
+            ? (satRoll < 0.22 ? 0 : satRoll < 0.62 ? 1 : 2)
+            : (satRoll < 0.35 ? 0 : satRoll < 0.72 ? 1 : 2);
         for (let k = 0; k < satCount; k++) {
             const sk = s + 500 + k * 97;
             const sn = (t: number) => fbm(cx * 0.1 + t, cy * 0.1, sk + t);
             const bearing = (sn(1) * 0.5 + 0.5) * Math.PI * 2 + k * 2.1;
-            // Sit clear of the main shore so they read as separate islets.
-            const dist = r0 * (1.4 + 0.55 * (sn(2) * 0.5 + 0.5));
+            // Sit clear of the main shore; chain sats stay a bit closer so they
+            // don't bridge into a neighbouring unlinked chain.
+            const dist = r0 * (wild
+                ? 1.25 + 0.35 * (sn(2) * 0.5 + 0.5)
+                : 1.4 + 0.55 * (sn(2) * 0.5 + 0.5));
             const scx = cx + Math.cos(bearing) * dist;
             const scy = cy + Math.sin(bearing) * dist;
-            const sr0 = r0 * (0.28 + 0.22 * (sn(3) * 0.5 + 0.5));
+            const sr0 = r0 * (wild
+                ? 0.22 + 0.16 * (sn(3) * 0.5 + 0.5)
+                : 0.28 + 0.22 * (sn(3) * 0.5 + 0.5));
             const sStretch = 0.75 + 0.4 * (sn(4) * 0.5 + 0.5);
             islandBlobs.push({
                 cx: scx,
@@ -427,8 +447,8 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     const chainSpines = lake.islandChainSpines ?? [];
     for (let i = 0; i < chainCenters.length; i++) {
         const [cx0, cy0] = chainCenters[i];
-        // No satellites on chain hexes — the multi-hex mass is the feature.
-        pushIslandBlob(cx0, cy0, seed + 3001 * (i + 1), islandChainRadius, false);
+        // Wilder silhouettes + the same satellite chance as single islands.
+        pushIslandBlob(cx0, cy0, seed + 3001 * (i + 1), islandChainRadius, true, true);
     }
 
     /** Positive inside the land blob (used to punch holes in water). */
@@ -437,9 +457,10 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         const dy = y - b.cy;
         const c = Math.cos(b.angle);
         const s = Math.sin(b.angle);
-        // Mild domain warp so the silhouette isn't a clean ellipse.
-        const wx = fbm(x / 18, y / 18, b.seed + 3) * (b.r0 * 0.22);
-        const wy = fbm(x / 18, y / 18, b.seed + 5) * (b.r0 * 0.22);
+        // Domain warp scales with noiseAmp so wilder chain masses get lumpier edges.
+        const warp = b.r0 * (0.16 + b.noiseAmp);
+        const wx = fbm(x / 18, y / 18, b.seed + 3) * warp;
+        const wy = fbm(x / 18, y / 18, b.seed + 5) * warp;
         const lx = (dx + wx) * c + (dy + wy) * s;
         const ly = -(dx + wx) * s + (dy + wy) * c;
         const ang = Math.atan2(ly * b.sy, lx * b.sx);
@@ -468,10 +489,12 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         if (chainSpines.length > 0) {
             let s = Infinity;
             for (const e of chainSpines) s = Math.min(s, distToSeg(x, y, e));
+            // Wobble the bridge the same way shores wobble so links aren't perfect capsules.
             const radius =
-                islandChainChannel +
-                fbm(x * scale * 1.4, y * scale * 1.4, seed + 7777) * islandWobble;
-            land = smax(land, radius - s, blend);
+                islandChainChannel *
+                    (0.92 + 0.16 * (fbm(x * scale * 1.1, y * scale * 1.1, seed + 5555) * 0.5 + 0.5)) +
+                fbm(x * scale * 1.4, y * scale * 1.4, seed + 7777) * islandWobble * 1.15;
+            land = smax(land, radius - s, blend * 1.2);
         }
 
         if (land === -Infinity) return field;
