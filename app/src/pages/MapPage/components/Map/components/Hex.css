@@ -73,15 +73,12 @@
 .container .square .path-dot {
   width: 5px;
   height: 5px;
-  border-radius: 5px;
   position: relative;
+  /* Stack above terrain art so stroke paths stay visible while painting. */
+  z-index: 2;
 }
 
-.container .hex .path-dot .path-direction,
-.container .square .path-dot .path-direction {
-  position: absolute;
-  width: 5px;
-  height: 45px;
-  border-radius: 5px;
-  transform-origin: center;
+.container .hex .path-dot .path-svg,
+.container .square .path-dot .path-svg {
+  display: block;
 }
