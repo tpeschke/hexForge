@@ -1093,13 +1093,16 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     }
 
     // Carve islands after shoreline smoothing so the blur doesn't swallow them.
+    // Outside land, -land ≈ distance to the island coast, so Math.min with the
+    // mainland water field both punches holes and caps depth near islands —
+    // the same soft blend multiple shore edges already get via min-distance.
     return (x: number, y: number) => {
         if (!lake.polys.some(p => inPoly(x, y, p))) return -Infinity;
         const water = sampleGrid(blurred, gw, gh, x, y);
         if (!islandLandGrid) return water;
         const land = sampleGrid(islandLandGrid, gw, gh, x, y);
-        // Positive land => punch a hole in the water field.
-        return land > 0 ? Math.min(water, -land) : water;
+        if (!Number.isFinite(land)) return water;
+        return Math.min(water, -land);
     };
 }
 
