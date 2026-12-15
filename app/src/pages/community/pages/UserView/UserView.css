@@ -3,6 +3,10 @@
   padding: 15px;
 }
 
+.user-view.page {
+  min-height: unset;
+}
+
 .user-view h1 {
   font-family: var(--main-font);
   text-align: left;

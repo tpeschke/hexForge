@@ -35,7 +35,15 @@ export const HEAVY: Heavy = "heavy";
 export type Light = "light";
 export const LIGHT: Light = "light";
 
-export type WaterVariations = Island;
+export type WaterVariations = Island | Islands;
 
+/** Single-hex island carved inside a water hex. */
 export type Island = "island";
 export const ISLAND: Island = "island";
+
+/**
+ * Multi-hex islands. Painted like terrain, but linked with path-style
+ * edge facings so two chains can sit next to each other without merging.
+ */
+export type Islands = "islands";
+export const ISLANDS: Islands = "islands";

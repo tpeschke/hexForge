@@ -1,5 +1,5 @@
 import { PathFacingOptions, PathTypeObject } from "@hexforge/common/interfaces/hex";
-import { PATH_COLORS } from "@hexforge/common/utilities/path/pathScene";
+import { PAINT_PATH_COLORS } from "@hexforge/common/utilities/path/pathScene";
 
 interface Props {
   paths: PathFacingOptions[] | undefined;
@@ -7,6 +7,8 @@ interface Props {
   hexIndex?: string;
   /** Fixed world-space shift so this path type always sits in the same lane. */
   offset?: number;
+  /** Override stroke width (island-chain links match the paint-view marker). */
+  strokeWidth?: number;
 }
 
 /** Degrees clockwise from up — same facing order as path connection data. */
@@ -15,7 +17,8 @@ const FACING_ANGLES = [0, 60, 120, 180, 240, 300] as const;
 /** Reach just past the hex edge so neighbouring segments meet cleanly. */
 const EDGE_LENGTH = 42;
 const STROKE_WIDTH = 5;
-const EXTENT = EDGE_LENGTH + STROKE_WIDTH + 4;
+/** Matches `.island-chain-marker` (~44×36) so links read as wide as the circles. */
+const ISLAND_CHAIN_STROKE = 40;
 
 function edgePoint(angleDeg: number, length: number) {
   const rad = (angleDeg * Math.PI) / 180;
@@ -25,7 +28,13 @@ function edgePoint(angleDeg: number, length: number) {
   };
 }
 
-export default function PathDot({ paths, pathType, hexIndex, offset = 0 }: Props) {
+export default function PathDot({
+  paths,
+  pathType,
+  hexIndex,
+  offset = 0,
+  strokeWidth,
+}: Props) {
   if (!paths) {
     return null;
   }
@@ -35,7 +44,11 @@ export default function PathDot({ paths, pathType, hexIndex, offset = 0 }: Props
     return null;
   }
 
-  const color = PATH_COLORS[pathType];
+  const width =
+    strokeWidth ??
+    (pathType === "islands" ? ISLAND_CHAIN_STROKE : STROKE_WIDTH);
+  const extent = EDGE_LENGTH + width / 2 + 4;
+  const color = PAINT_PATH_COLORS[pathType];
   const pieceClass = hexIndex ? ` hex-path-${hexIndex}` : "";
   const ends = active.map((index) => edgePoint(FACING_ANGLES[index], EDGE_LENGTH));
 
@@ -46,13 +59,13 @@ export default function PathDot({ paths, pathType, hexIndex, offset = 0 }: Props
     >
       <svg
         className="path-svg path-svg-paint"
-        width={EXTENT * 2}
-        height={EXTENT * 2}
-        viewBox={`${-EXTENT} ${-EXTENT} ${EXTENT * 2} ${EXTENT * 2}`}
+        width={extent * 2}
+        height={extent * 2}
+        viewBox={`${-extent} ${-extent} ${extent * 2} ${extent * 2}`}
         style={{
           position: "absolute",
-          left: -EXTENT,
-          top: -EXTENT,
+          left: -extent,
+          top: -extent,
           overflow: "visible",
           pointerEvents: "none",
         }}
@@ -69,15 +82,15 @@ export default function PathDot({ paths, pathType, hexIndex, offset = 0 }: Props
                   x2={end.x}
                   y2={end.y}
                   stroke={color}
-                  strokeWidth={STROKE_WIDTH}
-                  strokeLinecap="butt"
+                  strokeWidth={width}
+                  strokeLinecap="round"
                 />
               ))}
               <circle
                 className={"path-junction" + pieceClass}
                 cx={0}
                 cy={0}
-                r={STROKE_WIDTH * 0.9}
+                r={width * 0.5}
                 fill={color}
               />
             </>
@@ -91,8 +104,8 @@ export default function PathDot({ paths, pathType, hexIndex, offset = 0 }: Props
               }
               fill="none"
               stroke={color}
-              strokeWidth={STROKE_WIDTH}
-              strokeLinecap="butt"
+              strokeWidth={width}
+              strokeLinecap="round"
               strokeLinejoin="round"
             />
           )}
