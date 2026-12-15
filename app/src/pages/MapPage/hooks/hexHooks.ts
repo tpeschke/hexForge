@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createInitialHexes } from "../utilities/createInitialHexes";
 import updateHexStyles, {
   updateLandmarkHexStyle,
 } from "../utilities/updateHexStyles";
 import addPaths from "../utilities/updatePaths/addPaths";
 import deletePaths from "../utilities/updatePaths/deletePaths";
+import linkIslandChainHexes from "../utilities/updatePaths/linkIslandChain";
 import HexInfo, { PathTypeObject } from "@hexforge/common/interfaces/hex";
 import { LandmarkBackgrounds } from "@hexforge/common/interfaces/hexInnards/landmarks";
 import {
@@ -58,30 +59,35 @@ export default function hexHooks(
   >(null);
 
   const [previousHexIndex, setPreviousHexIndex] = useState<number | null>(null);
+  /** Island-chain hexes painted in the current mouse stroke (for mesh linking). */
+  const islandStrokeRef = useRef<Set<number>>(new Set());
 
-  // End of a stroke: don't accidentally link the next stroke to the last hex.
+  // End of a stroke: don't link the next stroke into the last one.
   useEffect(() => {
-    if (!isPainting) setPreviousHexIndex(null);
+    if (!isPainting) {
+      setPreviousHexIndex(null);
+      islandStrokeRef.current = new Set();
+    }
   }, [isPainting]);
 
   const updateHex = (id: string, index: number, clickOverride?: boolean) => {
     if ((isPainting || clickOverride) && terrainToPaint) {
-      // Large island are terrain, but link across hexes like paths so two
-      // neighbouring chains stay separate unless you drag-connect them.
+      // Large islands are terrain, but link like paths so two neighbouring
+      // masses stay separate unless this stroke mesh-connects them.
       if (isIslandChainTerrain(terrainToPaint)) {
         const withTerrain = rawHexes.map(updateHexStyles(id, terrainToPaint));
-        const withLinks = withTerrain.map(
-          addPaths(
-            id,
-            previousHexIndex,
-            setPreviousHexIndex,
-            hexesPerRow,
-            "islands"
-          )
+        const withLinks = linkIslandChainHexes(
+          withTerrain,
+          index,
+          previousHexIndex,
+          hexesPerRow,
+          islandStrokeRef.current
         );
+        setPreviousHexIndex(index);
         setRawHexes(withLinks);
       } else {
         setPreviousHexIndex(null);
+        islandStrokeRef.current = new Set();
         setRawHexes(rawHexes.map(updateHexStyles(id, terrainToPaint)));
       }
     } else if (
