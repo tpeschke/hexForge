@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import AllRoutes from "./AllRoutes";
+import AllRoutes from "./routes/AllRoutes";
 import { isUserLoggedOn, setUser } from "./store/slices/userSlice";
 import "./styles.css";
 import { useDispatch, useSelector } from "react-redux";
