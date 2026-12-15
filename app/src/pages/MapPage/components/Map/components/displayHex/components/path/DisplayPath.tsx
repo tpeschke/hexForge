@@ -8,6 +8,9 @@ import {
   getPaths,
   planMountainRidges,
 } from "../../../../../../../../../../backend/server/controllers/render/workhorses/getPaths";
+import { mountainsFromPathLayers } from "../../../../../../../../../../backend/server/controllers/render/workhorses/paths/mountainPathDecor";
+import { createRng } from "../../../../../../../../../../backend/server/controllers/render/utils/getRandom";
+import { MountainComponent } from "../decorations/terrainDecor/getMountainsDecor";
 import RenderPath from "./RenderPath";
 
 interface Props {
@@ -15,11 +18,12 @@ interface Props {
   hexes: RenderedHex[];
   hexesPerRow: number;
   seed: number;
+  mountainColor?: string;
   /** Shared ridge plan for the whole map; avoids recomputing per hex. */
   mountainPlan?: number[][];
 }
 
-/** Mountains are drawn as decorations along the ridge, not as SVG strokes. */
+/** Rivers/roads stay as SVG strokes; mountains are drawn as sprites along the ridge. */
 function strokeLayers(paths: PathLayers): PathLayers {
   const { mountains: _omit, ...rest } = paths;
   return rest;
@@ -46,8 +50,15 @@ export function resolveMountainPaths(
   return { ...hex.paths, ...generated };
 }
 
-export default function DisplayPath({ hex, hexes, hexesPerRow, seed, mountainPlan }: Props) {
-  const { index } = hex;
+export default function DisplayPath({
+  hex,
+  hexes,
+  hexesPerRow,
+  seed,
+  mountainColor,
+  mountainPlan,
+}: Props) {
+  const { index, neighbors } = hex;
 
   const paths = useMemo(
     () => resolveMountainPaths(hex, hexes, hexesPerRow, seed, mountainPlan),
@@ -56,7 +67,23 @@ export default function DisplayPath({ hex, hexes, hexesPerRow, seed, mountainPla
 
   const drawable = useMemo(() => (paths ? strokeLayers(paths) : undefined), [paths]);
 
-  if (!drawable || Object.values(drawable).every((layers) => !layers?.length)) {
+  const mountainSprites = useMemo(() => {
+    if (!paths?.mountains?.length) {
+      return [];
+    }
+    return mountainsFromPathLayers(
+      paths.mountains,
+      index,
+      createRng(seed * 10007 + index),
+      mountainColor ?? "#808080"
+    );
+  }, [paths, index, seed, mountainColor]);
+
+  const hasStrokes =
+    !!drawable && Object.values(drawable).some((layers) => layers?.length);
+  const hasMountains = mountainSprites.length > 0;
+
+  if (!hasStrokes && !hasMountains) {
     return null;
   }
 
@@ -67,7 +94,16 @@ export default function DisplayPath({ hex, hexes, hexesPerRow, seed, mountainPla
       className="square path"
       style={{ left: `${left}px`, top: `${top}px`, zIndex: 2, overflow: "visible" }}
     >
-      <RenderPath layers={drawable} hexIndex={`${index}`} />
+      {hasStrokes && drawable ? (
+        <RenderPath layers={drawable} hexIndex={`${index}`} />
+      ) : null}
+      {mountainSprites.map((mountain, i) => (
+        <MountainComponent
+          key={`hex-${index}-mountain-${i}`}
+          neighbors={neighbors}
+          {...mountain}
+        />
+      ))}
     </div>
   );
 }

@@ -45,7 +45,7 @@ export default function RenderPath({ layers, order, hexIndex, strokeWidth }: Pro
   const pieceClass = hexIndex ? `hex-path-${hexIndex}` : undefined;
 
   return (
-    <div className="path-scene">
+    <div className="path-dot">
       <svg
         className="path-svg"
         width={extent * 2}

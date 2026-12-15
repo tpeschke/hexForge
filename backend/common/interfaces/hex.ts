@@ -28,9 +28,6 @@ export const MOUNTAIN_PATH: MountainPath = 'mountains';
 /** All path kinds that can appear on a rendered hex. */
 export type PathTypes = River | Road | MountainPath;
 
-/** User-painted path kinds only (mountains are derived from terrain). */
-export type PaintPathTypes = River | Road;
-
 export type PathTypeObject = {
   rivers: PathFacingOptions[],
   roads: PathFacingOptions[],
