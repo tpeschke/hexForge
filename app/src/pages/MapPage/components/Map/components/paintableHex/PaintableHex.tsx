@@ -98,8 +98,10 @@ export default function PaintableHex({
       )}
 
       <LandmarkDisplay landmark={groundCover.landmark} terrain={image} subtype={groundCover.subtype} />
+      {/* Fixed lanes: rivers on-centre, roads always shifted the same way so shared
+          hexes don't change alignment and both stay visible side-by-side. */}
       <PathDot paths={groundCover.paths?.rivers} pathType="rivers" />
-      <PathDot paths={groundCover.paths?.roads} pathType="roads" offset={7} />
+      <PathDot paths={groundCover.paths?.roads} pathType="roads" offset={8} />
     </div>
   );
 }
