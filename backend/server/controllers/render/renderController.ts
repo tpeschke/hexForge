@@ -9,7 +9,11 @@ import { getPaths, planMountainRidges } from "./workhorses/getPaths";
 import { mountainsFromPathLayers } from "./workhorses/paths/mountainPathDecor";
 import { makeHexNeighbors } from "./utils/makeHexNeighbors";
 import getDecorations from "./workhorses/getDecorations";
-import { MOUNTAINS } from "@hexforge/common/interfaces/hexInnards/terrain";
+import {
+  MOUNTAINS,
+  WATER,
+  isWaterIslandSubtype,
+} from "@hexforge/common/interfaces/hexInnards/terrain";
 
 interface RequestWithBody extends Request {
     body: RawMap
@@ -53,10 +57,17 @@ export async function renderMap(request: RequestWithBody, response: Response) {
                     )
                     : [];
 
+            const blurTerrain =
+                hex.groundCover.background === WATER &&
+                isWaterIslandSubtype(hex.groundCover.subtype) &&
+                hex.groundCover.islandTerrain
+                    ? hex.groundCover.islandTerrain.background
+                    : hex.groundCover.background;
+
             return {
                 ...hex,
                 neighbors: neighborIndices(hexIndex),
-                blurs: getBlur(hex.groundCover.background, colorPalette, rng),
+                blurs: getBlur(blurTerrain, colorPalette, rng),
                 paths,
                 // Mountain sprites are path-derived and rendered by DisplayPath (not getDecorations).
                 decorations: [...baseDecor, ...mountainDecor],

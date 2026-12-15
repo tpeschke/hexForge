@@ -1,5 +1,5 @@
 import { LandmarkBackgrounds } from "./hexInnards/landmarks";
-import { Terrain, SubtypeTypes } from "./hexInnards/terrain";
+import { Terrain, SubtypeTypes, IslandLandCover } from "./hexInnards/terrain";
 import Blur from "./render/blur";
 import { DecorItem } from "./render/decor";
 import { Layer } from "./render/pathTypes";
@@ -43,6 +43,11 @@ export type GroundCover = {
   landmark?: LandmarkBackgrounds | null;
   subtype?: SubtypeTypes;
   paths?: PathTypeObject;
+  /**
+   * Land cover for water island subtypes (`island` / `islands` / `archipelago`).
+   * Omitted = default plains-like island land.
+   */
+  islandTerrain?: IslandLandCover;
 };
 
 export type PathFacingOptions = 0 | 1

@@ -3,32 +3,126 @@ import getRandom, { Rng } from "../utils/getRandom";
 import { ColorObject } from "@hexforge/common/interfaces/color";
 import getLandmarkDecor from "./decor/getLandmarkDecor";
 import { DecorItem } from "@hexforge/common/interfaces/render/decor";
-import { ARCHIPELAGO, FOREST, HILLS, ISLAND, ISLANDS, LIGHT, MOUNTAINS, PLAINS, SWAMP, WATER } from "@hexforge/common/interfaces/hexInnards/terrain";
+import {
+  ARCHIPELAGO,
+  FOREST,
+  HILLS,
+  ISLANDS,
+  IslandLandCover,
+  LIGHT,
+  MOUNTAINS,
+  PLAINS,
+  SWAMP,
+  WATER,
+  WaterVariations,
+  isWaterIslandSubtype,
+} from "@hexforge/common/interfaces/hexInnards/terrain";
 import getPlainsDecor from "./decor/getPlainsDecor";
 import getSwampDecor from "./decor/getSwampDecor";
 import getForestDecor from "./decor/getForestDecor";
 import getHillsDecor from "./decor/getHillsDecor";
 import getIslandDecor from "./decor/getIslandDecor";
+import { CenteredPlacementOptions } from "./decor/decorPlacement";
+
+type IslandShape = WaterVariations;
+
+function islandPlacement(shape: IslandShape): CenteredPlacementOptions {
+  if (shape === ISLANDS) {
+    return { maxRadius: 14, sizeRange: [18, 28] };
+  }
+  if (shape === ARCHIPELAGO) {
+    return { maxRadius: 10, sizeRange: [14, 22] };
+  }
+  return { maxRadius: 8, sizeRange: [16, 24] };
+}
+
+function decorateIslandLand(
+  rng: Rng,
+  hexIndex: number,
+  colorPalette: ColorObject,
+  startingDecor: DecorItem[],
+  shape: IslandShape,
+  cover: IslandLandCover | undefined
+): DecorItem[] {
+  const background = cover?.background ?? PLAINS;
+  const chain = shape === ISLANDS || shape === ARCHIPELAGO;
+  const placement = islandPlacement(shape);
+
+  if (background === FOREST) {
+    const forestLight = cover?.subtype === LIGHT;
+    const length =
+      shape === ISLANDS
+        ? getRandom(rng, forestLight ? [3, 4, 4, 5] : [5, 6, 7, 8])
+        : shape === ARCHIPELAGO
+          ? getRandom(rng, forestLight ? [1, 1, 2, 2] : [1, 2, 2, 3])
+          : getRandom(rng, forestLight ? [2, 2, 3] : [3, 3, 4, 5]);
+    const support = forestLight ? [1, 1, 2] : [0, 1, 1, 2];
+    return Array.from({ length }).reduce(
+      getForestDecor(rng, hexIndex, support, placement),
+      startingDecor
+    );
+  }
+
+  if (background === HILLS) {
+    const length =
+      shape === ISLANDS
+        ? getRandom(rng, [3, 4, 4, 5])
+        : shape === ARCHIPELAGO
+          ? getRandom(rng, [1, 1, 2, 2])
+          : getRandom(rng, [2, 2, 3, 3]);
+    return Array.from({ length }).reduce(
+      getHillsDecor(rng, hexIndex, colorPalette.hillColor, {
+        ...placement,
+        sizeRange: [20, 32],
+      }),
+      startingDecor
+    );
+  }
+
+  if (background === SWAMP) {
+    const length =
+      shape === ISLANDS
+        ? getRandom(rng, [3, 4, 4, 5])
+        : shape === ARCHIPELAGO
+          ? getRandom(rng, [1, 1, 2])
+          : getRandom(rng, [2, 2, 3]);
+    return Array.from({ length }).reduce(
+      getSwampDecor(rng, hexIndex, placement),
+      startingDecor
+    );
+  }
+
+  if (background === MOUNTAINS) {
+    // Mountain ridges are path-planned on full mountain hexes; island mountains
+    // are colour + blur only (no ridge mesh on water subtypes).
+    return startingDecor;
+  }
+
+  // Default plains-like island bushes.
+  return Array.from({
+    length:
+      shape === ISLANDS
+        ? getRandom(rng, [2, 3, 3, 4, 5])
+        : shape === ARCHIPELAGO
+          ? getRandom(rng, [0, 1, 1, 2, 2, 3])
+          : getRandom(rng, [1, 1, 2, 2, 3]),
+  }).reduce(getIslandDecor(rng, hexIndex, { chain }), startingDecor);
+}
 
 export default (rng: Rng, groundCover: GroundCover, hexIndex: number, colorPalette: ColorObject) => {
-    const { landmark, background, subtype } = groundCover;
+    const { landmark, background, subtype, islandTerrain } = groundCover;
     const { hillColor } = colorPalette
 
     const startingDecor = landmark ? getLandmarkDecor(rng, landmark, hexIndex) : [] as DecorItem[];
 
-    if (background === WATER && subtype === ISLAND) {
-        return Array.from({ length: getRandom(rng, [1, 1, 2, 2, 3]) }).reduce(getIslandDecor(rng, hexIndex), startingDecor);
-    } else if (background === WATER && subtype === ISLANDS) {
-        // Larger landmass → a few more bushes, kept near the chain spine.
-        return Array.from({ length: getRandom(rng, [2, 3, 3, 4, 5]) }).reduce(
-            getIslandDecor(rng, hexIndex, { chain: true }),
-            startingDecor
-        );
-    } else if (background === WATER && subtype === ARCHIPELAGO) {
-        // Sparse bushes — many hexes are mostly water between islets.
-        return Array.from({ length: getRandom(rng, [0, 1, 1, 2, 2, 3]) }).reduce(
-            getIslandDecor(rng, hexIndex, { chain: true }),
-            startingDecor
+    if (background === WATER && isWaterIslandSubtype(subtype)) {
+        return decorateIslandLand(
+          rng,
+          hexIndex,
+          colorPalette,
+          startingDecor,
+          subtype,
+          islandTerrain
         );
     } else if (background === PLAINS) {
         return Array.from({ length: getRandom(rng, [0, 0, 0, 1, 1, 1, 2]) }).reduce(getPlainsDecor(rng, hexIndex), startingDecor);
