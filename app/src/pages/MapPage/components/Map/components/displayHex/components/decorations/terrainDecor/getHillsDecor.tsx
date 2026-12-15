@@ -1,7 +1,6 @@
 import '../Decor.css'
-import { Hill, Tree } from '@hexforge/common/interfaces/render/decor';
-import { useMemo } from 'react';
-import { useOverlapsClasses } from '../../GeoUtils/checkingCollision';
+import { Hill } from '@hexforge/common/interfaces/render/decor';
+import { useHexPlacement } from '../../GeoUtils/checkingCollision';
 import { useTintedImage } from '../utils/tintImage';
 import hills from '../images/hills';
 
@@ -13,26 +12,20 @@ interface Props extends Hill {
     neighbors: number[]
 }
 
-export function HillComponent({ hexIndex, imageIndex, size, top, left, color, isFlipped }: Props): React.JSX.Element {
-    const [ref, overlaps, , offset] = useOverlapsClasses<HTMLDivElement>([`hex-${hexIndex}-landmark`, `hex-path-${hexIndex}`, 'hex-water'], {
-        step: size
-    });
+export function HillComponent({ neighbors, hexIndex, imageIndex, size, top, left, color, isFlipped }: Props): React.JSX.Element {
+    const { ref, left: x, top: y, visible } = useHexPlacement<HTMLDivElement>(
+        hexIndex, neighbors, { left, top, maxDistance: size * 2 }
+    )
 
     const hill = hills[imageIndex]
     const tinted = useTintedImage(`${hill}`, color);
 
-    const yOffsetIsAcceptable = top + (offset?.y ?? 0) > 12 || top + (offset?.y ?? 0) < 74
-    const xOffsetIsAcceptable = top + (offset?.x ?? 0) > 27 || top + (offset?.x ?? 0) < 98
-
-    if (overlaps || offset === null || !yOffsetIsAcceptable || !xOffsetIsAcceptable) {
-        return <></>
-    }
-
     return (
         <div
             style={{
-                top: `${top + (offset?.y ?? 0)}px`,
-                left: `${left + (offset?.x ?? 0)}px`,
+                display: visible ? "block" : "none",
+                top: `${y ?? top}px`,
+                left: `${x ?? left}px`,
                 position: "absolute",
                 transform: isFlipped ? "scaleX(-1)" : "none",
             }}>

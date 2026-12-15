@@ -19,13 +19,13 @@ export default (hex: RenderedHex, hexIndex: number) => {
             return getLandmarkDecor(landmark, hexIndex)
         } else if (decor.type === 'bush') {
             const bush = decor as Bush
-            return getBushDecor(bush, hexIndex, index)
+            return getBushDecor(bush, hexIndex, index, neighbors)
         } else if (decor.type === 'bigBush') {
             const bush = decor as BushBig
-            return getBigBush(bush, hexIndex, index)
+            return getBigBush(bush, hexIndex, index, neighbors)
         } else if (decor.type === 'boulder') {
             const boulder = decor as Boulder
-            return getBoulder(boulder, hexIndex, index)
+            return getBoulder(boulder, hexIndex, index, neighbors)
         } else if (decor.type === 'swamp') {
             const bush = decor as Swamp
             return getSwampDecor(bush, hexIndex, index, neighbors)
@@ -40,7 +40,7 @@ export default (hex: RenderedHex, hexIndex: number) => {
             return getMountainsDecor(mountain, hexIndex, index, neighbors)
         } else if (decor.type === 'longGrass') {
             const longGrass = decor as LongGrass
-            return getLongGrassDecor(longGrass, hexIndex, index)
+            return getLongGrassDecor(longGrass, hexIndex, index, neighbors)
         }
     })
 }

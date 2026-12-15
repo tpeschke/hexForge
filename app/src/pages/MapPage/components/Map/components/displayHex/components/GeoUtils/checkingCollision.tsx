@@ -4,247 +4,21 @@ export type Point = { x: number; y: number };
 type Frame = { cx: number; cy: number; m: DOMMatrix; w: number; h: number };
 type AlphaMask = { w: number; h: number; data: Uint8ClampedArray };
 
-// ---------- Geometry ----------
-
-// Separating Axis Theorem for convex polygons
-function polygonsOverlap(a: Point[], b: Point[]): boolean {
-  for (const poly of [a, b]) {
-    for (let i = 0; i < poly.length; i++) {
-      const p1 = poly[i];
-      const p2 = poly[(i + 1) % poly.length];
-      const ax = p2.y - p1.y;
-      const ay = p1.x - p2.x;
-      let minA = Infinity, maxA = -Infinity, minB = Infinity, maxB = -Infinity;
-      for (const p of a) { const d = p.x * ax + p.y * ay; minA = Math.min(minA, d); maxA = Math.max(maxA, d); }
-      for (const p of b) { const d = p.x * ax + p.y * ay; minB = Math.min(minB, d); maxB = Math.max(maxB, d); }
-      if (maxA <= minB || maxB <= minA) return false;
-    }
-  }
-  return true;
-}
-
-function rectsOverlap(a: DOMRect, b: DOMRect): boolean {
-  return !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
-}
-
-// Center, combined 2D transform, and untransformed size of an element
-function getFrame(el: Element): Frame {
-  const box = el.getBoundingClientRect();
-  let m = new DOMMatrix();
-  for (let node: Element | null = el; node; node = node.parentElement) {
-    const t = getComputedStyle(node).transform;
-    if (t && t !== "none") m = new DOMMatrix(t).multiply(m);
-  }
-  const html = el as HTMLElement;
-  return {
-    cx: box.left + box.width / 2,
-    cy: box.top + box.height / 2,
-    m,
-    w: html.offsetWidth ?? box.width,
-    h: html.offsetHeight ?? box.height,
-  };
-}
-
-// Local point (0..w, 0..h) -> screen point
-function toScreen(f: Frame, lx: number, ly: number): Point {
-  const x = lx - f.w / 2;
-  const y = ly - f.h / 2;
-  return { x: f.cx + f.m.a * x + f.m.c * y, y: f.cy + f.m.b * x + f.m.d * y };
-}
-
-// Screen point -> local point (0..w, 0..h). Inverse of toScreen.
-function toLocal(f: Frame, sx: number, sy: number): Point {
-  const { a, b, c, d } = f.m;
-  const det = a * d - b * c || 1;
-  const dx = sx - f.cx;
-  const dy = sy - f.cy;
-  return {
-    x: (d * dx - c * dy) / det + f.w / 2,
-    y: (-b * dx + a * dy) / det + f.h / 2,
-  };
-}
-
-function getCorners(el: Element): Point[] {
-  if (!(el instanceof HTMLElement)) {
-    // SVG: getBoundingClientRect is already in screen space
-    const r = el.getBoundingClientRect();
-    return [
-      { x: r.left, y: r.top },
-      { x: r.right, y: r.top },
-      { x: r.right, y: r.bottom },
-      { x: r.left, y: r.bottom },
-    ];
-  }
-  const f = getFrame(el);
-  return [toScreen(f, 0, 0), toScreen(f, f.w, 0), toScreen(f, f.w, f.h), toScreen(f, 0, f.h)];
-}
-
-function spriteHitsSvgShape(sprite: Element, shape: SVGGeometryElement, shift: Point, step = 2): boolean {
-  const svg = shape.ownerSVGElement;
-  const ctm = shape.getScreenCTM();
-  if (!svg || !ctm) return false;
-  const inv = ctm.inverse();
-  const s = getFrame(sprite);
-  for (let ly = 0; ly <= s.h; ly += Math.min(step, s.h)) {
-    for (let lx = 0; lx <= s.w; lx += Math.min(step, s.w)) {
-      const p = toScreen(s, lx, ly);
-      const pt = new DOMPoint(p.x + shift.x, p.y + shift.y).matrixTransform(inv);
-      if (shape.isPointInFill(pt)) return true;
-    }
-  }
-  return false;
-}
-
-// `shift` tests `a` as if it were moved by that many screen px
-function elementsOverlap(a: Element, b: Element, shift: Point = { x: 0, y: 0 }): boolean {
-  const ra = a.getBoundingClientRect();
-  const shifted = new DOMRect(ra.x + shift.x, ra.y + shift.y, ra.width, ra.height);
-  if (!rectsOverlap(shifted, b.getBoundingClientRect())) return false;
-  const ca = getCorners(a).map(p => ({ x: p.x + shift.x, y: p.y + shift.y }));
-  return polygonsOverlap(ca, getCorners(b));
-}
-
-// ---------- Alpha masks of the TARGET images (the magenta PNGs) ----------
-
-const maskCache = new Map<string, Promise<AlphaMask | null>>();
-const resolvedMasks = new Map<string, AlphaMask | null>();
-
-function loadMask(src: string): Promise<AlphaMask | null> {
-  let p = maskCache.get(src);
-  if (!p) {
-    p = new Promise<AlphaMask | null>(resolve => {
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onload = () => {
-        try {
-          const c = document.createElement("canvas");
-          c.width = img.naturalWidth;
-          c.height = img.naturalHeight;
-          const ctx = c.getContext("2d", { willReadFrequently: true })!;
-          ctx.drawImage(img, 0, 0);
-          const rgba = ctx.getImageData(0, 0, c.width, c.height).data;
-          const alpha = new Uint8ClampedArray(c.width * c.height);
-          for (let i = 0; i < alpha.length; i++) alpha[i] = rgba[i * 4 + 3];
-          resolve({ w: c.width, h: c.height, data: alpha });
-        } catch {
-          console.warn(`useOverlapsClass: can't read pixels of ${src} (CORS). Falling back to box test.`);
-          resolve(null);
-        }
-      };
-      img.onerror = () => resolve(null);
-      img.src = src;
-    });
-    p.then(m => { resolvedMasks.set(src, m); notify(); }); // re-run every check once loaded
-    maskCache.set(src, p);
-  }
-  return p;
-}
-
-// undefined = still loading, null = unreadable (use box test)
-function getMaskSync(src: string): AlphaMask | null | undefined {
-  if (resolvedMasks.has(src)) return resolvedMasks.get(src);
-  loadMask(src);
-  return undefined;
-}
-
-// The image a target element displays: <img src> or CSS background-image
-function maskSrcOf(el: Element): string | null {
-  if (el instanceof HTMLImageElement) return el.currentSrc || el.src || null;
-  const bg = getComputedStyle(el).backgroundImage;
-  const m = bg && bg.match(/url\(["']?(.*?)["']?\)/);
-  return m ? m[1] : null;
-}
-
-// ---------- Alpha masks of <canvas> targets (read live from the canvas) ----------
-
-const canvasMasks = new WeakMap<HTMLCanvasElement, AlphaMask>();
-
-/**
- * Call after you (re)paint a canvas that other objects collide with, so the
- * collision and depth code re-reads its pixels.
- */
-export function invalidateCanvasMask(canvas: HTMLCanvasElement) {
-  canvasMasks.delete(canvas);
-  notify();
-}
-
-function canvasMaskOf(canvas: HTMLCanvasElement): AlphaMask | null {
-  const cached = canvasMasks.get(canvas);
-  if (cached && cached.w === canvas.width && cached.h === canvas.height) return cached;
-  if (!canvas.width || !canvas.height) return null;
-  try {
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return null;
-    const rgba = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-    const alpha = new Uint8ClampedArray(canvas.width * canvas.height);
-    let any = false;
-    for (let i = 0; i < alpha.length; i++) {
-      const a = rgba[i * 4 + 3];
-      alpha[i] = a;
-      if (a) any = true;
-    }
-    const mask = { w: canvas.width, h: canvas.height, data: alpha };
-    if (any) canvasMasks.set(canvas, mask); // a still-blank canvas isn't painted yet; don't keep it
-    return mask;
-  } catch {
-    return null; // tainted canvas: fall back to the box test
-  }
-}
-
-// Does this element show pixels we can read (an image, background image or canvas)?
-function hasPixels(el: Element): boolean {
-  return el instanceof HTMLCanvasElement || !!maskSrcOf(el);
-}
-
-// undefined = still loading, null = nothing readable (use box test)
-function maskOf(el: Element): AlphaMask | null | undefined {
-  if (el instanceof HTMLCanvasElement) return canvasMaskOf(el);
-  const src = maskSrcOf(el);
-  return src ? getMaskSync(src) : null;
-}
-
-// Does any part of the sprite sit on an opaque pixel of the target image?
-// Assumes the image is stretched to fill the target element (no object-fit: contain/cover).
-function spriteOnOpaquePixels(
-  sprite: Element,
-  target: Element,
-  mask: AlphaMask,
-  step = 2,       // CSS px between samples on the sprite
-  threshold = 32, // alpha 0-255 that counts as "solid"
-  shift?: Point   // screen px to test the sprite at, instead of where it is
-): boolean {
-  const s0 = getFrame(sprite);
-  const s = shift ? { ...s0, cx: s0.cx + shift.x, cy: s0.cy + shift.y } : s0;
-  const t = getFrame(target);
-  if (!s.w || !s.h || !t.w || !t.h) return false;
-
-  const sample = (lx: number, ly: number) => {
-    const p = toScreen(s, lx, ly);
-    const q = toLocal(t, p.x, p.y);
-    if (q.x < 0 || q.y < 0 || q.x >= t.w || q.y >= t.h) return false;
-    const ix = Math.min(mask.w - 1, Math.floor((q.x / t.w) * mask.w));
-    const iy = Math.min(mask.h - 1, Math.floor((q.y / t.h) * mask.h));
-    return mask.data[iy * mask.w + ix] >= threshold;
-  };
-
-  for (let ly = 0; ly <= s.h; ly += Math.min(step, s.h)) {
-    for (let lx = 0; lx <= s.w; lx += Math.min(step, s.w)) {
-      if (sample(lx, ly)) return true;
-    }
-  }
-  return false;
-}
+const ALPHA_THRESHOLD = 32; // alpha (0-255) that counts as "solid"
+const SAMPLE_STEP = 2;      // CSS px between samples on a sprite
+const ZERO: Point = { x: 0, y: 0 };
 
 // ---------- One page-wide observer ----------
 
 const listeners = new Set<() => void>();
 let observer: MutationObserver | null = null;
-let frame = 0;
+let pendingFrame = 0;
 
+/** Schedules every subscribed check to re-run on the next animation frame. */
 function notify() {
-  if (frame) return;
-  frame = requestAnimationFrame(() => {
-    frame = 0;
+  if (pendingFrame) return;
+  pendingFrame = requestAnimationFrame(() => {
+    pendingFrame = 0;
     listeners.forEach(fn => fn());
   });
 }
@@ -278,7 +52,245 @@ function elementsWithAnyClass(classNames: string[]): Element[] {
   return Array.from(found);
 }
 
-// ---------- Hook ----------
+// ---------- Geometry ----------
+
+const applyLinear = (m: DOMMatrix, x: number, y: number): Point => ({
+  x: m.a * x + m.c * y,
+  y: m.b * x + m.d * y,
+});
+
+const applyInverseLinear = (m: DOMMatrix, x: number, y: number): Point => {
+  const det = m.a * m.d - m.b * m.c || 1;
+  return { x: (m.d * x - m.c * y) / det, y: (-m.b * x + m.a * y) / det };
+};
+
+function project(poly: Point[], ax: number, ay: number): [min: number, max: number] {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const p of poly) {
+    const d = p.x * ax + p.y * ay;
+    if (d < min) min = d;
+    if (d > max) max = d;
+  }
+  return [min, max];
+}
+
+// Separating Axis Theorem for convex polygons
+function polygonsOverlap(a: Point[], b: Point[]): boolean {
+  for (const poly of [a, b]) {
+    for (let i = 0; i < poly.length; i++) {
+      const p1 = poly[i];
+      const p2 = poly[(i + 1) % poly.length];
+      const ax = p2.y - p1.y;
+      const ay = p1.x - p2.x;
+      const [minA, maxA] = project(a, ax, ay);
+      const [minB, maxB] = project(b, ax, ay);
+      if (maxA <= minB || maxB <= minA) return false;
+    }
+  }
+  return true;
+}
+
+function rectsOverlap(a: DOMRect, b: DOMRect): boolean {
+  return !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+}
+
+// All 2D transforms from the element up through its ancestors, combined
+function combinedTransform(el: Element): DOMMatrix {
+  let m = new DOMMatrix();
+  for (let node: Element | null = el; node; node = node.parentElement) {
+    const t = getComputedStyle(node).transform;
+    if (t && t !== "none") m = new DOMMatrix(t).multiply(m);
+  }
+  return m;
+}
+
+// Center, combined 2D transform, and untransformed size of an element
+function getFrame(el: Element): Frame {
+  const box = el.getBoundingClientRect();
+  const { offsetWidth, offsetHeight } = el as HTMLElement; // undefined on SVG elements
+  return {
+    cx: box.left + box.width / 2,
+    cy: box.top + box.height / 2,
+    m: combinedTransform(el),
+    w: offsetWidth ?? box.width,
+    h: offsetHeight ?? box.height,
+  };
+}
+
+// Local point (0..w, 0..h) -> screen point
+function toScreen(f: Frame, lx: number, ly: number): Point {
+  const v = applyLinear(f.m, lx - f.w / 2, ly - f.h / 2);
+  return { x: f.cx + v.x, y: f.cy + v.y };
+}
+
+// Screen point -> local point (0..w, 0..h). Inverse of toScreen.
+function toLocal(f: Frame, sx: number, sy: number): Point {
+  const v = applyInverseLinear(f.m, sx - f.cx, sy - f.cy);
+  return { x: v.x + f.w / 2, y: v.y + f.h / 2 };
+}
+
+function getCorners(el: Element): Point[] {
+  if (!(el instanceof HTMLElement)) {
+    // SVG: getBoundingClientRect is already in screen space
+    const r = el.getBoundingClientRect();
+    return [
+      { x: r.left, y: r.top },
+      { x: r.right, y: r.top },
+      { x: r.right, y: r.bottom },
+      { x: r.left, y: r.bottom },
+    ];
+  }
+  const f = getFrame(el);
+  return [toScreen(f, 0, 0), toScreen(f, f.w, 0), toScreen(f, f.w, f.h), toScreen(f, 0, f.h)];
+}
+
+// Runs `test` on a grid of screen points covering the sprite; true as soon as one passes
+function anySpritePoint(sprite: Frame, test: (screenPoint: Point) => boolean, step = SAMPLE_STEP): boolean {
+  if (!sprite.w || !sprite.h) return false;
+  const dx = Math.min(step, sprite.w);
+  const dy = Math.min(step, sprite.h);
+  for (let ly = 0; ly <= sprite.h; ly += dy) {
+    for (let lx = 0; lx <= sprite.w; lx += dx) {
+      if (test(toScreen(sprite, lx, ly))) return true;
+    }
+  }
+  return false;
+}
+
+function spriteHitsSvgShape(sprite: Element, shape: SVGGeometryElement, shift: Point): boolean {
+  const ctm = shape.getScreenCTM();
+  if (!ctm) return false;
+  const inv = ctm.inverse();
+  return anySpritePoint(getFrame(sprite), p =>
+    shape.isPointInFill(new DOMPoint(p.x + shift.x, p.y + shift.y).matrixTransform(inv))
+  );
+}
+
+// `shift` tests `a` as if it were moved by that many screen px
+function elementsOverlap(a: Element, b: Element, shift: Point = ZERO): boolean {
+  const ra = a.getBoundingClientRect();
+  const shifted = new DOMRect(ra.x + shift.x, ra.y + shift.y, ra.width, ra.height);
+  if (!rectsOverlap(shifted, b.getBoundingClientRect())) return false;
+  const ca = getCorners(a).map(p => ({ x: p.x + shift.x, y: p.y + shift.y }));
+  return polygonsOverlap(ca, getCorners(b));
+}
+
+// ---------- Alpha masks ----------
+
+function readAlpha(ctx: CanvasRenderingContext2D, w: number, h: number): AlphaMask {
+  const rgba = ctx.getImageData(0, 0, w, h).data;
+  const data = new Uint8ClampedArray(w * h);
+  for (let i = 0; i < data.length; i++) data[i] = rgba[i * 4 + 3];
+  return { w, h, data };
+}
+
+// Masks of image files. null = unreadable (CORS, load error), so callers use the box test.
+const imageMasks = new Map<string, AlphaMask | null>();
+const loadingMasks = new Set<string>();
+
+function loadImageMask(src: string): Promise<AlphaMask | null> {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      try {
+        const c = document.createElement("canvas");
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
+        const ctx = c.getContext("2d", { willReadFrequently: true })!;
+        ctx.drawImage(img, 0, 0);
+        resolve(readAlpha(ctx, c.width, c.height));
+      } catch {
+        console.warn(`useOverlapsClasses: can't read pixels of ${src} (CORS). Falling back to box test.`);
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+// undefined = still loading, null = unreadable (use box test)
+function getImageMask(src: string): AlphaMask | null | undefined {
+  if (imageMasks.has(src)) return imageMasks.get(src);
+  if (!loadingMasks.has(src)) {
+    loadingMasks.add(src);
+    loadImageMask(src).then(mask => {
+      imageMasks.set(src, mask);
+      loadingMasks.delete(src);
+      notify(); // re-run every check now that the pixels are known
+    });
+  }
+  return undefined;
+}
+
+// The image an element displays: <img src> or CSS background-image
+function maskSrcOf(el: Element): string | null {
+  if (el instanceof HTMLImageElement) return el.currentSrc || el.src || null;
+  const bg = getComputedStyle(el).backgroundImage;
+  const m = bg && bg.match(/url\(["']?(.*?)["']?\)/);
+  return m ? m[1] : null;
+}
+
+// <canvas> masks are read live from the canvas
+const canvasMasks = new WeakMap<HTMLCanvasElement, AlphaMask>();
+
+/**
+ * Call after you (re)paint a canvas that other objects collide with, so the
+ * collision and depth code re-reads its pixels.
+ */
+export function invalidateCanvasMask(canvas: HTMLCanvasElement) {
+  canvasMasks.delete(canvas);
+  notify();
+}
+
+function canvasMaskOf(canvas: HTMLCanvasElement): AlphaMask | null {
+  const cached = canvasMasks.get(canvas);
+  if (cached && cached.w === canvas.width && cached.h === canvas.height) return cached;
+  if (!canvas.width || !canvas.height) return null;
+  try {
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    const mask = readAlpha(ctx, canvas.width, canvas.height);
+    if (mask.data.some(a => a)) canvasMasks.set(canvas, mask); // a still-blank canvas isn't painted yet; don't keep it
+    return mask;
+  } catch {
+    return null; // tainted canvas: fall back to the box test
+  }
+}
+
+// Does this element show pixels we can read (an image, background image or canvas)?
+function hasPixels(el: Element): boolean {
+  return el instanceof HTMLCanvasElement || !!maskSrcOf(el);
+}
+
+// undefined = still loading, null = nothing readable (use box test)
+function maskOf(el: Element): AlphaMask | null | undefined {
+  if (el instanceof HTMLCanvasElement) return canvasMaskOf(el);
+  const src = maskSrcOf(el);
+  return src ? getImageMask(src) : null;
+}
+
+// Does any part of the sprite sit on an opaque pixel of the target?
+// Assumes the image is stretched to fill the target element (no object-fit: contain/cover).
+function spriteOnOpaquePixels(sprite: Element, target: Element, mask: AlphaMask, shift: Point = ZERO): boolean {
+  const s = getFrame(sprite);
+  s.cx += shift.x;
+  s.cy += shift.y;
+  const t = getFrame(target);
+  if (!t.w || !t.h) return false;
+
+  return anySpritePoint(s, p => {
+    const q = toLocal(t, p.x, p.y);
+    if (q.x < 0 || q.y < 0 || q.x >= t.w || q.y >= t.h) return false;
+    const ix = Math.min(mask.w - 1, Math.floor((q.x / t.w) * mask.w));
+    const iy = Math.min(mask.h - 1, Math.floor((q.y / t.h) * mask.h));
+    return mask.data[iy * mask.w + ix] >= ALPHA_THRESHOLD;
+  });
+}
+
+// ---------- Overlap hook ----------
 
 export type OffsetOptions = {
   /**
@@ -293,32 +305,32 @@ export type OffsetOptions = {
   step?: number;
 };
 
-const ZERO: Point = { x: 0, y: 0 };
-
 // 16 directions, starting straight down the screen
 const SEARCH_DIRECTIONS: Point[] = Array.from({ length: 16 }, (_, i) => {
   const t = Math.PI / 2 + (i * 2 * Math.PI) / 16;
   return { x: Math.cos(t), y: Math.sin(t) };
 });
 
-// Screen-space delta -> the coordinate space `el`'s left/top live in (its parent's)
+// The matrix of the space `el`'s left/top live in (its parent's)
+const parentMatrix = (el: HTMLElement): DOMMatrix | null =>
+  el.parentElement ? combinedTransform(el.parentElement) : null;
+
+// Screen-space delta -> `el`'s left/top space
 function screenDeltaToParentSpace(el: HTMLElement, dx: number, dy: number): Point {
-  const parent = el.parentElement;
-  if (!parent) return { x: dx, y: dy };
-  const { a, b, c, d } = getFrame(parent).m;
-  const det = a * d - b * c || 1;
-  return { x: (d * dx - c * dy) / det, y: (-b * dx + a * dy) / det };
+  const m = parentMatrix(el);
+  return m ? applyInverseLinear(m, dx, dy) : { x: dx, y: dy };
 }
 
-// Inverse of the above
+// `el`'s left/top space -> screen-space delta
 function parentSpaceToScreenDelta(el: HTMLElement, lx: number, ly: number): Point {
-  const parent = el.parentElement;
-  if (!parent) return { x: lx, y: ly };
-  const { a, b, c, d } = getFrame(parent).m;
-  return { x: a * lx + c * ly, y: b * lx + d * ly };
+  const m = parentMatrix(el);
+  return m ? applyLinear(m, lx, ly) : { x: lx, y: ly };
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
+
+const samePoint = (a: Point | null, b: Point | null) =>
+  a === b || (!!a && !!b && a.x === b.x && a.y === b.y);
 
 /**
  * Returns [ref, overlaps, ready, offset].
@@ -384,43 +396,40 @@ export function useOverlapsClasses<T extends HTMLElement = HTMLDivElement>(
             if (spriteHitsSvgShape(node, el, shift)) return true;
             continue;
           }
-          const mask = maskOf(el); // null: not an image or unreadable, so the box test is all we have
+          const mask = maskOf(el);
           if (mask === undefined) { loading = true; continue; } // notify() re-runs us
-          if (mask === null || spriteOnOpaquePixels(node, el, mask, 2, 32, shift)) return true;
+          if (mask === null || spriteOnOpaquePixels(node, el, mask, shift)) return true; // null: box test is all we have
         }
         return loading ? undefined : false;
       };
 
-      // Test the object where it would naturally be, without our own offset
-      const atNatural = collidesAt({ x: -applied.x, y: -applied.y });
-      const hit = atNatural === true;
-      let ready = atNatural !== undefined;
-      let offset: Point | null = ZERO;
-
-      if (hit && mover) {
-        offset = null;
-        search: for (let r = step; r <= maxDistance; r += step) {
+      // Nearest collision-free offset from the natural spot, or null if none (or images still loading)
+      const searchFreeOffset = (movable: HTMLElement): Point | null => {
+        for (let r = step; r <= maxDistance; r += step) {
           for (const dir of SEARCH_DIRECTIONS) {
-            const ox = dir.x * r, oy = dir.y * r; // candidate offset from the natural spot
+            const ox = dir.x * r;
+            const oy = dir.y * r;
             const free = collidesAt({ x: ox - applied.x, y: oy - applied.y });
-            if (free === undefined) { ready = false; break search; }
-            if (!free) {
-              const local = screenDeltaToParentSpace(mover, ox, oy);
-              offset = { x: round2(local.x), y: round2(local.y) };
-              break search;
-            }
+            if (free === undefined) return null;
+            if (free) continue;
+            const local = screenDeltaToParentSpace(movable, ox, oy);
+            return { x: round2(local.x), y: round2(local.y) };
           }
         }
-      }
-      if (hit) ready = ready || atNatural === true;
+        return null;
+      };
 
-      setState(s => {
-        const same =
-          s.overlaps === hit &&
-          s.ready === ready &&
-          (s.offset === offset || (!!s.offset && !!offset && s.offset.x === offset.x && s.offset.y === offset.y));
-        return same ? s : { overlaps: hit, ready, offset };
-      });
+      // Test the object where it would naturally be, without our own offset
+      const atNatural = collidesAt({ x: -applied.x, y: -applied.y });
+      const overlaps = atNatural === true;
+      const ready = atNatural !== undefined;
+      const offset = overlaps && mover ? searchFreeOffset(mover) : ZERO;
+
+      setState(s =>
+        s.overlaps === overlaps && s.ready === ready && samePoint(s.offset, offset)
+          ? s
+          : { overlaps, ready, offset }
+      );
     };
 
     check();
@@ -431,6 +440,62 @@ export function useOverlapsClasses<T extends HTMLElement = HTMLDivElement>(
   }, [node, key, findOffset, maxDistance, step]);
 
   return [setNode, state.overlaps, state.ready, state.offset];
+}
+
+// ---------- Placement (collision-free position + visibility) ----------
+
+export type Range = { min: number; max: number };
+export type Bounds = { x?: Range; y?: Range };
+
+/** Map-wide limits (exclusive) on where an object may be shown. */
+export const MAP_BOUNDS: Bounds = {
+  x: { min: 27, max: 98 },
+  y: { min: 12, max: 74 },
+};
+
+const inRange = (v: number, r?: Range) => !r || (v > r.min && v < r.max);
+
+export type PlacementOptions = OffsetOptions & {
+  /** Natural position, in the same units as the moved element's left/top. */
+  left: number;
+  top: number;
+  /** Overrides MAP_BOUNDS for this object. */
+  bounds?: Bounds;
+};
+
+/**
+ * Wraps useOverlapsClasses: finds a collision-free spot near (left, top) and
+ * decides whether the object should be shown there. Passing options always
+ * turns on the offset search, so `visible` is false when no free spot exists
+ * within `maxDistance`.
+ */
+export function usePlacement<T extends HTMLElement = HTMLDivElement>(
+  classNames: string[],
+  { left, top, bounds = MAP_BOUNDS, ...offsetOptions }: PlacementOptions
+) {
+  const [ref, overlaps, ready, offset] = useOverlapsClasses<T>(classNames, offsetOptions);
+
+  const x = left + (offset?.x ?? 0);
+  const y = top + (offset?.y ?? 0);
+  const visible = ready && offset !== null && inRange(x, bounds.x) && inRange(y, bounds.y);
+
+  return { ref, left: x, top: y, visible, overlaps, ready };
+}
+
+/**
+ * usePlacement with this map's obstacles: water, plus the landmarks and paths
+ * of the object's own hex and its neighbors.
+ */
+export function useHexPlacement<T extends HTMLElement = HTMLDivElement>(
+  hexIndex: number,
+  neighbors: number[],
+  options: PlacementOptions
+) {
+  const classes = [
+    ...[hexIndex, ...neighbors].flatMap(h => [`hex-${h}-landmark`, `hex-path-${h}`]),
+    "hex-water",
+  ];
+  return usePlacement<T>(classes, options);
 }
 
 // ---------- Depth sorting (z-index) ----------
@@ -457,20 +522,27 @@ function footOf(el: Element): Point {
   };
 }
 
-// Fraction (0..1) down the image where its lowest visible pixel row ends
-const opaqueBottomCache = new WeakMap<AlphaMask, number>();
-function opaqueBottomFraction(mask: AlphaMask, threshold = 32): number {
-  let f = opaqueBottomCache.get(mask);
-  if (f === undefined) {
-    f = 1;
-    rows: for (let y = mask.h - 1; y >= 0; y--) {
-      for (let x = 0; x < mask.w; x++) {
-        if (mask.data[y * mask.w + x] >= threshold) { f = (y + 1) / mask.h; break rows; }
+// Per column of the image: fraction (0..1) down where its lowest visible pixel ends, or -1 if empty
+const columnBottomCache = new WeakMap<AlphaMask, Float32Array>();
+function columnBottoms(mask: AlphaMask): Float32Array {
+  let cols = columnBottomCache.get(mask);
+  if (!cols) {
+    cols = new Float32Array(mask.w).fill(-1);
+    for (let x = 0; x < mask.w; x++) {
+      for (let y = mask.h - 1; y >= 0; y--) {
+        if (mask.data[y * mask.w + x] >= ALPHA_THRESHOLD) { cols[x] = (y + 1) / mask.h; break; }
       }
     }
-    opaqueBottomCache.set(mask, f);
+    columnBottomCache.set(mask, cols);
   }
-  return f;
+  return cols;
+}
+
+// Fraction (0..1) down the image where its lowest visible pixel row ends (1 if fully transparent)
+function opaqueBottomFraction(mask: AlphaMask): number {
+  let lowest = 0;
+  for (const bottom of columnBottoms(mask)) if (bottom > lowest) lowest = bottom;
+  return lowest || 1;
 }
 
 // What actually shows on screen for an object: itself if it's an image, else its first <img>
@@ -522,32 +594,28 @@ function resolveRoot(root: string | Element | undefined): Element {
   return (root && document.querySelector(root)) || document.documentElement;
 }
 
-// Per column of the image: fraction (0..1) down where its lowest visible pixel ends, or -1 if empty
-const columnBottomCache = new WeakMap<AlphaMask, Float32Array>();
-function columnBottoms(mask: AlphaMask, threshold = 32): Float32Array {
-  let cols = columnBottomCache.get(mask);
-  if (!cols) {
-    cols = new Float32Array(mask.w).fill(-1);
-    for (let x = 0; x < mask.w; x++) {
-      for (let y = mask.h - 1; y >= 0; y--) {
-        if (mask.data[y * mask.w + x] >= threshold) { cols[x] = (y + 1) / mask.h; break; }
-      }
-    }
-    columnBottomCache.set(mask, cols);
+/**
+ * The element whose z-index actually orders this object on the map. z-index does
+ * nothing on a static element, so if the class sits on e.g. an <img> inside a
+ * positioned wrapper, the wrapper is the one to set.
+ */
+function layerOf(el: HTMLElement, root: Element): HTMLElement {
+  for (let n: HTMLElement | null = el; n && n !== root; n = n.parentElement) {
+    if (getComputedStyle(n).position !== "static") return n;
   }
-  return cols;
+  return el;
 }
 
 type DepthInfo = {
   target: HTMLElement;
-  rect: DOMRect;                   // on-screen box of the visible picture
-  baseZ: number;                   // z from the object's lowest point
-  footX: number;                   // screen x of the lowest point of the hit shape
-  footY: number;                   // map-space y of that point
+  rect: DOMRect;                         // on-screen box of the visible picture
+  baseZ: number;                         // z from the object's lowest point
+  footX: number;                         // screen x of the lowest point of the hit shape
+  footY: number;                         // map-space y of that point
   groundAt: (screenX: number) => number; // map-space y of the object's ground at this screen x
 };
 
-// Screen points along the bottom of the red hit shape ([] if it has no readable shape)
+// Screen points along the bottom of the hit shape ([] if it has no readable shape)
 function hitShapePoints(anchor: Element): Point[] {
   const selector = "canvas, img, path, polygon, polyline, circle, ellipse, rect";
   const el = anchor.matches(selector) || maskSrcOf(anchor)
@@ -592,7 +660,7 @@ function depthInfo(obj: DepthObject, rootEl: Element, rootFrame: Frame, base: nu
     footX = lowest.reduce((sum, p) => sum + p.x, 0) / lowest.length;
 
     // Bottom edge of the shape at this x (nearest edge if x is outside it)
-    groundAt = (x: number) => {
+    groundAt = x => {
       const nearest = points.reduce((d, p) => Math.min(d, Math.abs(p.x - x)), Infinity);
       return points.reduce(
         (max, p) => (Math.abs(p.x - x) <= nearest + 2 ? Math.max(max, p.y) : max),
@@ -609,97 +677,11 @@ function depthInfo(obj: DepthObject, rootEl: Element, rootFrame: Frame, base: nu
   return {
     target: layerOf(el, rootEl),
     rect: pic.getBoundingClientRect(),
-    baseZ: Math.max(0, Math.round(footY + base)),
+    baseZ: depthZIndex(footY, base),
     footX,
     footY,
     groundAt,
   };
-}
-
-/**
- * Sets each object's z-index so that whichever object stands lower on the map
- * draws on top.
- *
- * Each object starts from a z-index equal to how far down the map the lowest
- * point of its hit shape is, which keeps hexes consistent with each other. Then
- * every pair of overlapping objects is compared where the narrower one stands:
- * its lowest point against the wider one's hit shape at that x. Objects without
- * a hit area use the visible pixels of their image instead.
- * z-indexes are only ever raised from the starting value to satisfy those pairs.
- *
- * If the matched element isn't positioned, its nearest positioned ancestor gets
- * the z-index. Containers between the object and the map must NOT create
- * stacking contexts; any that do are logged to the console once.
- */
-export function applyDepthZIndex(classNames: string[], options: DepthOptions = {}) {
-  const { anchorClass = "overlap-area", root, base = 1 } = options;
-  const rootEl = resolveRoot(root);
-  const rootFrame = getFrame(rootEl);
-
-  const objects = resolveObjects(elementsWithAnyClass(classNames), anchorClass);
-  objects.sort((a, b) =>
-    a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
-  );
-  const info = objects.map(o => depthInfo(o, rootEl, rootFrame, base));
-  const n = info.length;
-
-  // behind[i] = objects that must draw under i
-  const behind: number[][] = info.map(() => []);
-  for (let i = 0; i < n; i++) {
-    for (let j = i + 1; j < n; j++) {
-      if (!rectsOverlap(info[i].rect, info[j].rect)) continue;
-
-      // Compare where the narrower object stands
-      const [s, l] = info[i].rect.width <= info[j].rect.width ? [i, j] : [j, i];
-      const small = info[s], large = info[l];
-      const largeGround = large.groundAt(small.footX);
-
-      // Ties fall back to the starting z, then DOM order (later = on top)
-      const smallInFront =
-        small.footY !== largeGround ? small.footY > largeGround :
-        small.baseZ !== large.baseZ ? small.baseZ > large.baseZ :
-        s > l;
-
-      if (smallInFront) behind[s].push(l); else behind[l].push(s);
-    }
-  }
-
-  // Assign in dependency order, lowest starting z first, raising only as needed
-  const z = info.map(d => d.baseZ);
-  const done = new Array<boolean>(n).fill(false);
-  for (let count = 0; count < n; count++) {
-    let pick = -1;
-    for (let i = 0; i < n; i++) {
-      if (done[i] || !behind[i].every(k => done[k])) continue;
-      if (pick < 0 || info[i].baseZ < info[pick].baseZ) pick = i;
-    }
-    if (pick < 0) {
-      // Cycle (rare, odd shapes): place the lowest remaining object and carry on
-      for (let i = 0; i < n; i++) {
-        if (!done[i] && (pick < 0 || info[i].baseZ < info[pick].baseZ)) pick = i;
-      }
-    }
-    for (const k of behind[pick]) if (done[k]) z[pick] = Math.max(z[pick], z[k] + 1);
-    done[pick] = true;
-  }
-
-  info.forEach((d, i) => {
-    const value = String(z[i]);
-    if (d.target.style.zIndex !== value) d.target.style.zIndex = value; // skip no-op writes so the observer settles
-    warnIfTrapped(d.target, rootEl);
-  });
-}
-
-/**
- * The element whose z-index actually orders this object on the map. z-index does
- * nothing on a static element, so if the class sits on e.g. an <img> inside a
- * positioned wrapper, the wrapper is the one to set.
- */
-function layerOf(el: HTMLElement, root: Element): HTMLElement {
-  for (let n: HTMLElement | null = el; n && n !== root; n = n.parentElement) {
-    if (getComputedStyle(n).position !== "static") return n;
-  }
-  return el;
 }
 
 // Why an element would trap its children's z-indexes inside it, or null
@@ -737,6 +719,78 @@ function warnIfTrapped(target: Element, root: Element) {
       );
     }
   }
+}
+
+/**
+ * Sets each object's z-index so that whichever object stands lower on the map
+ * draws on top.
+ *
+ * Each object starts from a z-index equal to how far down the map the lowest
+ * point of its hit shape is, which keeps hexes consistent with each other. Then
+ * every pair of overlapping objects is compared where the narrower one stands:
+ * its lowest point against the wider one's hit shape at that x. Objects without
+ * a hit area use the visible pixels of their image instead.
+ * z-indexes are only ever raised from the starting value to satisfy those pairs.
+ *
+ * If the matched element isn't positioned, its nearest positioned ancestor gets
+ * the z-index. Containers between the object and the map must NOT create
+ * stacking contexts; any that do are logged to the console once.
+ */
+export function applyDepthZIndex(classNames: string[], options: DepthOptions = {}) {
+  const { anchorClass = "overlap-area", root, base = 1 } = options;
+  const rootEl = resolveRoot(root);
+  const rootFrame = getFrame(rootEl);
+
+  const objects = resolveObjects(elementsWithAnyClass(classNames), anchorClass);
+  objects.sort((a, b) =>
+    a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1
+  );
+  const info = objects.map(o => depthInfo(o, rootEl, rootFrame, base));
+  const n = info.length;
+
+  // behind[i] = objects that must draw under i
+  const behind: number[][] = info.map(() => []);
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      if (!rectsOverlap(info[i].rect, info[j].rect)) continue;
+
+      // Compare where the narrower object stands
+      const [s, l] = info[i].rect.width <= info[j].rect.width ? [i, j] : [j, i];
+      const small = info[s];
+      const large = info[l];
+      const largeGround = large.groundAt(small.footX);
+
+      // Ties fall back to the starting z, then DOM order (later = on top)
+      const smallInFront =
+        small.footY !== largeGround ? small.footY > largeGround :
+        small.baseZ !== large.baseZ ? small.baseZ > large.baseZ :
+        s > l;
+
+      if (smallInFront) behind[s].push(l); else behind[l].push(s);
+    }
+  }
+
+  // Assign in dependency order, lowest starting z first, raising only as needed
+  const z = info.map(d => d.baseZ);
+  const done = new Array<boolean>(n).fill(false);
+  const lowestStart = (ids: number[]) =>
+    ids.reduce((best, i) => (info[i].baseZ < info[best].baseZ ? i : best));
+
+  for (let count = 0; count < n; count++) {
+    const pending = info.map((_, i) => i).filter(i => !done[i]);
+    const unblocked = pending.filter(i => behind[i].every(k => done[k]));
+    // With a cycle (rare, odd shapes) nothing is unblocked: place the lowest remaining and carry on
+    const pick = lowestStart(unblocked.length ? unblocked : pending);
+
+    for (const k of behind[pick]) if (done[k]) z[pick] = Math.max(z[pick], z[k] + 1);
+    done[pick] = true;
+  }
+
+  info.forEach((d, i) => {
+    const value = String(z[i]);
+    if (d.target.style.zIndex !== value) d.target.style.zIndex = value; // skip no-op writes so the observer settles
+    warnIfTrapped(d.target, rootEl);
+  });
 }
 
 /**

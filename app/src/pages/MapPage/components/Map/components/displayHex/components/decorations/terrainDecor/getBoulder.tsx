@@ -1,28 +1,31 @@
 import '../Decor.css'
 import { useTintedImage } from "../utils/tintImage";
-import { useOverlapsClasses } from '../../GeoUtils/checkingCollision';
+import { useHexPlacement } from '../../GeoUtils/checkingCollision';
 import { Boulder } from "@hexforge/common/interfaces/render/decor";
 import boulders from '../images/boulders';
 
-export default (bigBush: Boulder, hexIndex: number, index: number) => {
-    return <BoulderComponent key={`hex-${hexIndex}-boulder-${index}`} {...bigBush} />
+export default (bigBush: Boulder, hexIndex: number, index: number, neighbors: number[]) => {
+    return <BoulderComponent key={`hex-${hexIndex}-boulder-${index}`} neighbors={neighbors} {...bigBush} />
 }
 
-export function BoulderComponent({ hexIndex, size, top, left, color, imageIndex, isFlipped }: Boulder): React.JSX.Element {
-    const [ref, overlaps, , offset] = useOverlapsClasses<HTMLDivElement>([`hex-${hexIndex}-landmark`, `hex-path-${hexIndex}`, 'hex-water']);
+interface Props extends Boulder {
+    neighbors: number[]
+}
+
+export function BoulderComponent({ neighbors, hexIndex, size, top, left, color, imageIndex, isFlipped }: Props): React.JSX.Element {
+    const { ref, left: x, top: y, visible } = useHexPlacement<HTMLDivElement>(
+        hexIndex, neighbors, { left, top, maxDistance: size * 2 }
+    )
 
     const bush = boulders[imageIndex]
     const tinted = useTintedImage(`${bush}`, color);
 
-    if (overlaps || offset === null) {
-        return <></>
-    }
-
     return (
         <div
             style={{
-                top: `${top}px`,
-                left: `${left}px`,
+                display: visible ? "block" : "none",
+                top: `${y ?? top}px`,
+                left: `${x ?? left}px`,
                 position: "absolute",
                 transform: isFlipped ? "scaleX(-1)" : "none",
                 zIndex: 1

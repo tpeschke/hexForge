@@ -1,28 +1,31 @@
 import '../Decor.css'
 import { useTintedImage } from "../utils/tintImage";
-import { useOverlapsClasses } from '../../GeoUtils/checkingCollision';
+import { useHexPlacement } from '../../GeoUtils/checkingCollision';
 import { Bush } from "@hexforge/common/interfaces/render/decor";
 import bushes from '../images/bushes';
 
-export default (bush: Bush, hexIndex: number, index: number) => {
-    return <BushComponent key={`hex-${hexIndex}-bush-${index}`} {...bush} />
+export default (bush: Bush, hexIndex: number, index: number, neighbors: number[]) => {
+    return <BushComponent key={`hex-${hexIndex}-bush-${index}`} neighbors={neighbors} {...bush} />
 }
 
-export function BushComponent({ hexIndex, size, top, left, color, imageIndex, isFlipped }: Bush): React.JSX.Element {
-    const [ref, overlaps, , offset] = useOverlapsClasses<HTMLDivElement>([`hex-${hexIndex}-landmark`, `hex-path-${hexIndex}`, 'hex-water']);
+interface Props extends Bush {
+    neighbors: number[]
+}
+
+export function BushComponent({ neighbors, hexIndex, size, top, left, color, imageIndex, isFlipped }: Props): React.JSX.Element {
+    const { ref, left: x, top: y, visible } = useHexPlacement<HTMLDivElement>(
+        hexIndex, neighbors, { left, top, maxDistance: size * 2 }
+    )
 
     const bush = bushes[imageIndex]
     const tinted = useTintedImage(`${bush}`, color);
 
-    if (overlaps || offset === null) {
-        return <></>
-    }
-
     return (
         <div
             style={{
-                top: `${top}px`,
-                left: `${left}px`,
+                display: visible ? "block" : "none",
+                top: `${y ?? top}px`,
+                left: `${x ?? left}px`,
                 position: "absolute",
                 transform: isFlipped ? "scaleX(-1)" : "none",
                 zIndex: 1

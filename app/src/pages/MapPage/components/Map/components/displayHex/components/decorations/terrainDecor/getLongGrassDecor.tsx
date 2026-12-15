@@ -1,28 +1,30 @@
 import '../Decor.css'
 import { useTintedImage } from "../utils/tintImage";
-import { useOverlapsClasses } from '../../GeoUtils/checkingCollision';
+import { useHexPlacement } from '../../GeoUtils/checkingCollision';
 import { LongGrass } from "@hexforge/common/interfaces/render/decor";
 import { longGrasses } from '../images/bushes';
 
-export default (longGrass: LongGrass, hexIndex: number, index: number) => {
-    return <LongGrassComponent key={`hex-${hexIndex}-long-grass-${index}`} {...longGrass} />
+export default (longGrass: LongGrass, hexIndex: number, index: number, neighbors: number[]) => {
+    return <LongGrassComponent key={`hex-${hexIndex}-long-grass-${index}`} neighbors={neighbors} {...longGrass} />
 }
 
-export function LongGrassComponent({ hexIndex, size, top, left, color, imageIndex, isFlipped }: LongGrass): React.JSX.Element {
-    const [ref, overlaps, , offset] = useOverlapsClasses<HTMLDivElement>([`hex-${hexIndex}-landmark`, `hex-path-${hexIndex}`, 'hex-water']);
+interface Props extends LongGrass {
+    neighbors: number[]
+}
 
+export function LongGrassComponent({ neighbors, hexIndex, size, top, left, color, imageIndex, isFlipped }: Props): React.JSX.Element {
+    const { ref, left: x, top: y, visible } = useHexPlacement<HTMLDivElement>(
+        hexIndex, neighbors, { left, top, maxDistance: size * 2 }
+    )
     const bush = longGrasses[imageIndex]
     const tinted = useTintedImage(`${bush}`, color);
-
-    if (overlaps || offset === null) {
-        return <></>
-    }
 
     return (
         <div
             style={{
-                top: `${top}px`,
-                left: `${left}px`,
+                display: visible ? "block" : "none",
+                top: `${y ?? top}px`,
+                left: `${x ?? left}px`,
                 position: "absolute",
                 transform: isFlipped ? "scaleX(-1)" : "none",
                 zIndex: 1
@@ -40,7 +42,7 @@ export function LongGrassComponent({ hexIndex, size, top, left, color, imageInde
                     }}
                 />
             )}
-            <div ref={ref} className={"overlap-area"  + ` z-index-check-${hexIndex}`}></div>
+            <div ref={ref} className={"overlap-area" + ` z-index-check-${hexIndex}`}></div>
         </div>
     )
 }

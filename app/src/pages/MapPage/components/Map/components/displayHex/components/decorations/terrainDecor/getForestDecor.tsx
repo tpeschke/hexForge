@@ -1,7 +1,6 @@
 import '../Decor.css'
 import { Tree } from '@hexforge/common/interfaces/render/decor';
-import { useMemo } from 'react';
-import { useOverlapsClasses } from '../../GeoUtils/checkingCollision';
+import { useHexPlacement } from '../../GeoUtils/checkingCollision';
 import { useTintedImage } from '../utils/tintImage';
 import trees from '../images/trees';
 
@@ -14,28 +13,19 @@ interface Props extends Tree {
 }
 
 function TreeComponent({ neighbors, hexIndex, imageIndex, size, top, left, color, isFlipped }: Props): React.JSX.Element {
-    const classes = useMemo(() => {
-        const hexes = [hexIndex, ...neighbors];
-        return [...hexes.flatMap(h => [`hex-${h}-landmark`, `hex-path-${h}`]), "hex-water"];
-    }, [hexIndex, neighbors]);
-
-    const [ref, overlaps, , offset] = useOverlapsClasses<HTMLDivElement>(classes, {
-        step: size, maxDistance: size * 2
-    });
+    const { ref, left: x, top: y, visible } = useHexPlacement<HTMLDivElement>(
+        hexIndex, neighbors, { left, top, maxDistance: size * 2 }
+    )
 
     const image = trees[imageIndex]
     const tinted = useTintedImage(`${image}`, color);
 
-    const yOffsetIsAcceptable = top + (offset?.y ?? 0) > 12 || top + (offset?.y ?? 0) < 74
-    const xOffsetIsAcceptable = top + (offset?.x ?? 0) > 27 || top + (offset?.x ?? 0) < 98
-
-    if (overlaps || offset === null || !yOffsetIsAcceptable || !xOffsetIsAcceptable) return <></>
-
     return (
         <div
             style={{
-                top: `${top + (offset?.y ?? 0)}px`,
-                left: `${left + (offset?.x ?? 0)}px`,
+                display: visible ? "block" : "none",
+                top: `${y ?? top}px`,
+                left: `${x ?? left}px`,
                 position: "absolute",
                 transform: isFlipped ? "scaleX(-1)" : "none",
             }}>
@@ -45,7 +35,6 @@ function TreeComponent({ neighbors, hexIndex, imageIndex, size, top, left, color
                     alt="tree"
                     draggable={false}
                     style={{
-                        display: "block",
                         width: `auto`,
                         height: `${size}px`,
                         objectFit: "contain",

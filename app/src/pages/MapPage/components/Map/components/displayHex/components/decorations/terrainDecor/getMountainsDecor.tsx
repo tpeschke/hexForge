@@ -1,8 +1,7 @@
 import { Mountain } from '@hexforge/common/interfaces/render/decor';
 import '../Decor.css'
 import mountains from '../images/mountains';
-import { useMemo } from 'react';
-import { useOverlapsClasses } from '../../GeoUtils/checkingCollision';
+import { useHexPlacement } from '../../GeoUtils/checkingCollision';
 import { useTintedImage } from '../utils/tintImage';
 
 export default (hill: Mountain, hexIndex: number, index: number, neighbors: number[]) => {
@@ -14,30 +13,19 @@ interface Props extends Mountain {
 }
 
 export function MountainComponent({ hexIndex, neighbors, imageIndex, size, top, left, color, isFlipped }: Props): React.JSX.Element {
-    const classes = useMemo(() => {
-        const hexes = [hexIndex, ...neighbors];
-        return [...hexes.flatMap(h => [`hex-${h}-pool`, `hex-${h}-landmark`, `hex-path-${h}`]), "hex-water"];
-    }, [hexIndex, neighbors]);
-
-    const [ref, overlaps, , offset] = useOverlapsClasses<HTMLDivElement>(classes, {
-        step: size
-    });
+    const { ref, left: x, top: y, visible } = useHexPlacement<HTMLDivElement>(
+        hexIndex, neighbors, { left, top, maxDistance: size * 2 }
+    )
 
     const mountain = mountains[imageIndex]
     const tinted = useTintedImage(`${mountain}`, color);
 
-    const yOffsetIsAcceptable = top + (offset?.y ?? 0) > 12 || top + (offset?.y ?? 0) < 74
-    const xOffsetIsAcceptable = top + (offset?.x ?? 0) > 27 || top + (offset?.x ?? 0) < 98
-
-    if (overlaps || offset === null || !yOffsetIsAcceptable || !xOffsetIsAcceptable) {
-        return <></>
-    }
-
     return (
         <div
             style={{
-                top: `${top + (offset?.y ?? 0)}px`,
-                left: `${left + (offset?.x ?? 0)}px`,
+                display: visible ? "block" : "none",
+                top: `${y ?? top}px`,
+                left: `${x ?? left}px`,
                 position: "absolute",
                 transform: isFlipped ? "scaleX(-1)" : "none",
             }}>
