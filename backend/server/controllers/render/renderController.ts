@@ -40,7 +40,7 @@ export async function renderMap(request: RequestWithBody, response: Response) {
                 ...hex,
                 neighbors: neighborIndices(hexIndex),
                 blurs: getBlur(hex.groundCover.background, colorPalette, rng),
-                paths: getPaths(hex, dimensions.hexesPerRow, seedToUse),
+                paths: getPaths(hex, hexes, dimensions.hexesPerRow, seed),
                 decorations: getDecorations(rng, hex.groundCover, hexIndex, colorPalette)
             }
         })

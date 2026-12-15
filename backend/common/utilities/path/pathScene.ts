@@ -4,9 +4,10 @@ import { Piece, SceneItem, Layer, SceneKind, PathLayers, PlanOptions, PathScene,
 export const PATH_COLORS: Record<PathTypes, string> = {
   rivers: "#425f73",
   roads: "#C2B280",
+  mountains: "#808080",
 };
 
-export const DEFAULT_PATH_ORDER: PathTypes[] = ["rivers", "roads"];
+export const DEFAULT_PATH_ORDER: PathTypes[] = ["rivers", "roads", "mountains"];
 export const DEFAULT_STROKE_WIDTH = 6;
 const BORDER_OVERLAP = 3;
 const EXTENT_PADDING = 10;
