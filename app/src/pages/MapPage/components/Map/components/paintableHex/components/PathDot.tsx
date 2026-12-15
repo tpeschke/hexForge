@@ -1,5 +1,5 @@
 import { PathFacingOptions, PathTypeObject } from "@hexforge/common/interfaces/hex";
-import { PATH_COLORS } from "@hexforge/common/utilities/path/pathScene";
+import { PAINT_PATH_COLORS } from "@hexforge/common/utilities/path/pathScene";
 
 interface Props {
   paths: PathFacingOptions[] | undefined;
@@ -35,7 +35,7 @@ export default function PathDot({ paths, pathType, hexIndex, offset = 0 }: Props
     return null;
   }
 
-  const color = PATH_COLORS[pathType];
+  const color = PAINT_PATH_COLORS[pathType];
   const pieceClass = hexIndex ? ` hex-path-${hexIndex}` : "";
   const ends = active.map((index) => edgePoint(FACING_ANGLES[index], EDGE_LENGTH));
 

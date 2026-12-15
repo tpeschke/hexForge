@@ -1,4 +1,5 @@
 import HexInfo from "@hexforge/common/interfaces/hex";
+import { hexEdgeNeighborIndices } from "@hexforge/common/utilities/hexGrid";
 
 // Flat-top hex: corners at (±HEX_W, 0) and (±HEX_W/2, ±HEX_H)
 export const HEX_W = 36;
@@ -19,8 +20,15 @@ export interface Lake {
     w: number; h: number;
     polys: Pt[][];
     swampPolys: Pt[][];
-    /** Centers of island water hexes, relative to the lake bounding box. */
+    /** Centers of single-hex island water hexes, relative to the lake bounding box. */
     islands: Pt[];
+    /** Centers of multi-hex island-chain hexes (path-linked landmasses). */
+    islandChains: Pt[];
+    /**
+     * Land bridges between island-chain hexes that share a painted edge facing.
+     * Adjacent chains without a facing stay separate.
+     */
+    islandChainSpines: Edge[];
     shoreEdges: Edge[];    // edges that touch land
     openEdges: Edge[];     // edges on the map boundary: water continues past these
     spines: Edge[];
@@ -66,6 +74,12 @@ export function buildLakes(
             .filter(h => h.groundCover.background === "water" && h.groundCover.subtype === "island")
             .map(h => h.index)
     );
+    const islandChainIds = new Set(
+        waterHexes
+            .filter(h => h.groundCover.background === "water" && h.groundCover.subtype === "islands")
+            .map(h => h.index)
+    );
+    const hexByIndex = new Map(allHexes.map(h => [h.index, h]));
 
     const centerOf = (i: number): Pt => {
         const [ox, oy] = hexOrigin(i, hexesPerRow);
@@ -164,6 +178,29 @@ export function buildLakes(
             .filter(([a, b]) => idSet.has(a) && idSet.has(b))
             .map(([a, b]) => ({ a: rel(centers.get(a)!), b: rel(centers.get(b)!) }));
 
+        // Island-chain spines: only when both hexes paint the shared edge (path-style).
+        const islandChainSpines: Edge[] = [];
+        const seenChainLink = new Set<string>();
+        for (const i of ids) {
+            if (!islandChainIds.has(i)) continue;
+            const facings = hexByIndex.get(i)?.groundCover.paths?.islands ?? [];
+            const neighbours = hexEdgeNeighborIndices(i, hexesPerRow, allHexes.length);
+            neighbours.forEach((n, edge) => {
+                if (n === null || n < i || !idSet.has(n) || !islandChainIds.has(n)) return;
+                if (!facings[edge]) return;
+                const back = hexEdgeNeighborIndices(n, hexesPerRow, allHexes.length).indexOf(i);
+                const otherFacings = hexByIndex.get(n)?.groundCover.paths?.islands ?? [];
+                if (back < 0 || !otherFacings[back]) return;
+                const key = `${i}|${n}`;
+                if (seenChainLink.has(key)) return;
+                seenChainLink.add(key);
+                islandChainSpines.push({
+                    a: rel(centers.get(i)!),
+                    b: rel(centers.get(n)!),
+                });
+            });
+        }
+
         const boundary = [...edgeCount.values()].filter(v => v.n === 1);
 
         return {
@@ -173,6 +210,8 @@ export function buildLakes(
             polys: ids.map(i => polys.get(i)!.map(rel)),
             swampPolys: ids.filter(i => swampIds.has(i)).map(i => polys.get(i)!.map(rel)),
             islands: ids.filter(i => islandIds.has(i)).map(i => rel(centers.get(i)!)),
+            islandChains: ids.filter(i => islandChainIds.has(i)).map(i => rel(centers.get(i)!)),
+            islandChainSpines,
             shoreEdges: boundary.filter(v => !v.open).map(v => v.e),
             openEdges: boundary.filter(v => v.open).map(v => v.e),
             spines,
@@ -233,6 +272,10 @@ export interface LakeShapeOptions {
     seed?: number;          // changes the shape; same seed = same lake
     islandRadius?: number;  // base radius of the main in-hex island (keep under HEX_W)
     islandWobble?: number;  // shoreline noise on island edges
+    /** Base radius for multi-hex island-chain masses (larger than single islands). */
+    islandChainRadius?: number;
+    /** Half-width of the land bridge along an island-chain spine. */
+    islandChainChannel?: number;
 }
 
 /** One land blob used to carve an island (or a satellite) out of water. */
@@ -305,18 +348,21 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     const smoothChance = opts.smoothChance ?? 0.45;
     const islandRadius = opts.islandRadius ?? 10.5;
     const islandWobble = opts.islandWobble ?? 3.2;
+    const islandChainRadius = opts.islandChainRadius ?? 19;
+    const islandChainChannel = opts.islandChainChannel ?? 15;
     const seed = (opts.seed ?? 0) * 7919 + lake.id + 1;
 
-    // Build each hex's island once: irregular main mass + optional satellite islets.
-    const islandBlobs: IslandBlob[] = [];
-    for (let i = 0; i < lake.islands.length; i++) {
-        const [cx0, cy0] = lake.islands[i];
-        const s = seed + 1009 * (i + 1);
+    const pushIslandBlob = (
+        cx0: number,
+        cy0: number,
+        s: number,
+        baseRadius: number,
+        withSatellites: boolean
+    ) => {
         const n = (k: number) => fbm(cx0 * 0.07 + k, cy0 * 0.07, s + k);
-
-        const cx = cx0 + n(1) * 3.2;
-        const cy = cy0 + n(2) * 3.2;
-        const r0 = islandRadius * (0.85 + 0.25 * (n(3) * 0.5 + 0.5));
+        const cx = cx0 + n(1) * (withSatellites ? 3.2 : 2.4);
+        const cy = cy0 + n(2) * (withSatellites ? 3.2 : 2.4);
+        const r0 = baseRadius * (0.85 + 0.25 * (n(3) * 0.5 + 0.5));
         const stretch = 0.72 + 0.45 * (n(4) * 0.5 + 0.5);
         const angle = (n(5) * 0.5 + 0.5) * Math.PI;
 
@@ -335,6 +381,8 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             shore: islandWobble * (0.7 + 0.5 * (n(13) * 0.5 + 0.5)),
             seed: s + 77,
         });
+
+        if (!withSatellites) return;
 
         // Chance of 0–2 smaller valence / satellite islets around the main mass.
         const satRoll = n(20) * 0.5 + 0.5;
@@ -367,6 +415,20 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                 seed: sk + 33,
             });
         }
+    };
+
+    // Build each hex's island once: irregular main mass + optional satellite islets.
+    const islandBlobs: IslandBlob[] = [];
+    for (let i = 0; i < lake.islands.length; i++) {
+        const [cx0, cy0] = lake.islands[i];
+        pushIslandBlob(cx0, cy0, seed + 1009 * (i + 1), islandRadius, true);
+    }
+    const chainCenters = lake.islandChains ?? [];
+    const chainSpines = lake.islandChainSpines ?? [];
+    for (let i = 0; i < chainCenters.length; i++) {
+        const [cx0, cy0] = chainCenters[i];
+        // No satellites on chain hexes — the multi-hex mass is the feature.
+        pushIslandBlob(cx0, cy0, seed + 3001 * (i + 1), islandChainRadius, false);
     }
 
     /** Positive inside the land blob (used to punch holes in water). */
@@ -396,13 +458,25 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     };
 
     const carveIslands = (x: number, y: number, field: number) => {
-        if (islandBlobs.length === 0) return field;
-        let out = field;
+        if (islandBlobs.length === 0 && chainSpines.length === 0) return field;
+
+        // Positive inside land (blobs + optional chain bridges).
+        let land = -Infinity;
         for (const blob of islandBlobs) {
-            // Positive edge => land: fold into the water field as a hole.
-            out = Math.min(out, -blobEdge(x, y, blob));
+            land = Math.max(land, blobEdge(x, y, blob));
         }
-        return out;
+        if (chainSpines.length > 0) {
+            let s = Infinity;
+            for (const e of chainSpines) s = Math.min(s, distToSeg(x, y, e));
+            const radius =
+                islandChainChannel +
+                fbm(x * scale * 1.4, y * scale * 1.4, seed + 7777) * islandWobble;
+            land = smax(land, radius - s, blend);
+        }
+
+        if (land === -Infinity) return field;
+        // Positive land => punch a hole in the water field.
+        return Math.min(field, -land);
     };
 
     const raw = (x: number, y: number) => {

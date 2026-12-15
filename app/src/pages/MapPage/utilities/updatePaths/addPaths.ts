@@ -11,35 +11,40 @@ export default function addPaths(
     if (!hex.groundCover.paths) {
       hex.groundCover.paths = {
         rivers: [],
-        roads: []
+        roads: [],
+        islands: [],
       }
+    } else if (!hex.groundCover.paths.islands) {
+      hex.groundCover.paths.islands = [];
     }
 
+    const facings = hex.groundCover.paths[pathType] ?? [];
     const isFewerThanThree =
-      !hex.groundCover.paths ||
-      hex.groundCover.paths[pathType].filter((element: any) => element === pathType).length <
-      3;
+      facings.filter((element: any) => element === pathType).length < 3;
     if (hex.id === id && isFewerThanThree) {
       const updatedPathInfo = updateConnections(
-        hex.groundCover.paths?.[pathType],
+        facings,
         hex.index,
         hexesPerRow,
         previousHexIndex
       );
 
-      if (previousHexIndex || previousHexIndex === 0) {
+      if (previousHexIndex !== null && previousHexIndex !== undefined) {
         const previousHex = hexes[previousHexIndex];
 
         if (!previousHex.groundCover.paths) {
           previousHex.groundCover.paths = {
-            'rivers': [],
-            'roads': []
+            rivers: [],
+            roads: [],
+            islands: [],
           }
+        } else if (!previousHex.groundCover.paths.islands) {
+          previousHex.groundCover.paths.islands = [];
         }
 
+        const previousFacings = previousHex.groundCover.paths[pathType] ?? [];
         const previousHasFewerThanThree =
-          previousHex.groundCover.paths &&
-          previousHex.groundCover.paths[pathType].filter(
+          previousFacings.filter(
             (element: any) => element === pathType
           ).length < 3;
 
@@ -51,7 +56,7 @@ export default function addPaths(
               paths: {
                 ...previousHex.groundCover.paths,
                 [pathType]: updateConnections(
-                  previousHex.groundCover.paths[pathType],
+                  previousFacings,
                   previousHexIndex,
                   hexesPerRow,
                   hex.index
@@ -88,7 +93,7 @@ function updateConnections(
   hexesPerRow: number,
   previousHexIndex: number | null
 ): PathFacingOptions[] {
-  if (!previousHexIndex) {
+  if (previousHexIndex === null || previousHexIndex === undefined) {
     return [...paths];
   }
 

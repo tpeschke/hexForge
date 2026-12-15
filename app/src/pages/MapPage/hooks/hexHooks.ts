@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { createInitialHexes } from "../utilities/createInitialHexes";
 import updateHexStyles, {
   updateLandmarkHexStyle,
@@ -7,7 +7,11 @@ import addPaths from "../utilities/updatePaths/addPaths";
 import deletePaths from "../utilities/updatePaths/deletePaths";
 import HexInfo, { PathTypeObject } from "@hexforge/common/interfaces/hex";
 import { LandmarkBackgrounds } from "@hexforge/common/interfaces/hexInnards/landmarks";
-import { TerrainWithSubtype, WATER } from "@hexforge/common/interfaces/hexInnards/terrain";
+import {
+  ISLANDS,
+  TerrainWithSubtype,
+  WATER,
+} from "@hexforge/common/interfaces/hexInnards/terrain";
 
 type HookReturn = [
   [HexInfo[], Function],
@@ -28,6 +32,10 @@ export type PathObject = {
   action: PathPaintOptions;
   type: keyof PathTypeObject;
 };
+
+function isIslandChainTerrain(terrain: TerrainWithSubtype | null): boolean {
+  return terrain?.background === WATER && terrain.subtype === ISLANDS;
+}
 
 export default function hexHooks(
   rows: number,
@@ -51,10 +59,31 @@ export default function hexHooks(
 
   const [previousHexIndex, setPreviousHexIndex] = useState<number | null>(null);
 
+  // End of a stroke: don't accidentally link the next stroke to the last hex.
+  useEffect(() => {
+    if (!isPainting) setPreviousHexIndex(null);
+  }, [isPainting]);
+
   const updateHex = (id: string, index: number, clickOverride?: boolean) => {
     if ((isPainting || clickOverride) && terrainToPaint) {
-      const newHexes = rawHexes.map(updateHexStyles(id, terrainToPaint));
-      setRawHexes(newHexes);
+      // Island chains are terrain, but link across hexes like paths so two
+      // neighbouring chains stay separate unless you drag-connect them.
+      if (isIslandChainTerrain(terrainToPaint)) {
+        const withTerrain = rawHexes.map(updateHexStyles(id, terrainToPaint));
+        const withLinks = withTerrain.map(
+          addPaths(
+            id,
+            previousHexIndex,
+            setPreviousHexIndex,
+            hexesPerRow,
+            "islands"
+          )
+        );
+        setRawHexes(withLinks);
+      } else {
+        setPreviousHexIndex(null);
+        setRawHexes(rawHexes.map(updateHexStyles(id, terrainToPaint)));
+      }
     } else if (
       (isPainting || clickOverride) &&
       isPaintingPath?.action === "add"

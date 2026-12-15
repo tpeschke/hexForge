@@ -8,6 +8,14 @@ export const PATH_COLORS: Record<PathTypes, string> = {
   roads: "#C2B280",
 };
 
+/** Paint-view stroke colors for user-editable path overlays (includes island chains). */
+export const PAINT_PATH_COLORS: Record<"rivers" | "roads" | "islands", string> = {
+  rivers: PATH_COLORS.rivers,
+  roads: PATH_COLORS.roads,
+  // Match the island land marker so chain links read as land, not water paths.
+  islands: "#7f896a",
+};
+
 /** Stroke path types only; mountain ridges render as decorations along the path. */
 export const DEFAULT_PATH_ORDER: PathTypes[] = ["rivers", "roads"];
 export const DEFAULT_STROKE_WIDTH = 6;

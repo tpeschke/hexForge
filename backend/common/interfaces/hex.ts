@@ -31,6 +31,11 @@ export type PathTypes = River | Road | MountainPath;
 export type PathTypeObject = {
   rivers: PathFacingOptions[],
   roads: PathFacingOptions[],
+  /**
+   * Edge links for multi-hex island chains (water + subtype `islands`).
+   * Not drawn as SVG strokes — only used to join landmasses across hexes.
+   */
+  islands: PathFacingOptions[],
 }
 
 export type GroundCover = {
