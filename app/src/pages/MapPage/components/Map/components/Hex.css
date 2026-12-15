@@ -113,43 +113,44 @@
   border-radius: 48% 52% 45% 55% / 55% 42% 58% 45%;
 }
 
-/* Archipelago: a few varied islets hinting at a directional chain. */
+/* Archipelago: three equal islets (∴), equidistant, centered in the hex. */
 .container .hex.painting .archipelago-marker {
+  --arch-islet: 10px;
+  /* Distance from cluster centre to each islet centre (equilateral). */
+  --arch-radius: 9px;
   position: absolute;
-  inset: 0;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
   z-index: 1;
   pointer-events: none;
 }
 
 .container .hex.painting .archipelago-islet {
   position: absolute;
+  width: var(--arch-islet);
+  height: var(--arch-islet);
+  margin: calc(var(--arch-islet) / -2) 0 0 calc(var(--arch-islet) / -2);
+  border-radius: 50%;
   background: #7f896a;
   border: 1px solid #5f6850;
 }
 
+/* Top */
 .container .hex.painting .archipelago-islet-a {
-  width: 12px;
-  height: 9px;
-  border-radius: 55% 45% 50% 50%;
-  left: 22%;
-  top: 36%;
-  transform: rotate(-22deg);
+  left: 0;
+  top: calc(var(--arch-radius) * -1);
 }
 
+/* Bottom-left */
 .container .hex.painting .archipelago-islet-b {
-  width: 20px;
-  height: 14px;
-  border-radius: 48% 52% 42% 58%;
-  left: 42%;
-  top: 44%;
-  transform: rotate(14deg);
+  left: calc(var(--arch-radius) * -0.866);
+  top: calc(var(--arch-radius) * 0.5);
 }
 
+/* Bottom-right */
 .container .hex.painting .archipelago-islet-c {
-  width: 9px;
-  height: 7px;
-  border-radius: 50% 45% 55% 50%;
-  left: 66%;
-  top: 58%;
-  transform: rotate(-6deg);
+  left: calc(var(--arch-radius) * 0.866);
+  top: calc(var(--arch-radius) * 0.5);
 }

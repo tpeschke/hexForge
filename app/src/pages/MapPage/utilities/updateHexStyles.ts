@@ -13,6 +13,9 @@ export default function updateHexStyles(
         groundCover: {
           ...hex.groundCover,
           ...background,
+          // Always replace subtype — painting plain Water / Plains must clear
+          // Island / Large Island / Archipelago, not leave the old one behind.
+          subtype: background.subtype,
         },
       };
     }

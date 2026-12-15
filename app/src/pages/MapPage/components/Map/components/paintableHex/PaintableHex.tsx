@@ -116,8 +116,9 @@ export default function PaintableHex({
           Island-chain links use the land colour so they read as joined landmasses. */}
       <PathDot paths={groundCover.paths?.rivers} pathType="rivers" />
       <PathDot paths={groundCover.paths?.roads} pathType="roads" offset={8} />
-      {/* Large Island shows thick land links; Archipelago relies on islet markers. */}
-      {groundCover.subtype !== ARCHIPELAGO && (
+      {/* Only Large Island draws thick land links — leftover island paths on
+          plain Water / Archipelago must not show as a green sausage stroke. */}
+      {groundCover.background === WATER && groundCover.subtype === ISLANDS && (
         <PathDot paths={groundCover.paths?.islands} pathType="islands" />
       )}
     </div>

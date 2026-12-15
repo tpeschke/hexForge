@@ -543,8 +543,9 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     }
 
     /**
-     * Archipelago strokes: place separate islands of varied size/shape along
-     * the stroke's principal axis so the chain reads with a clear direction.
+     * Archipelago strokes: place separate islands of varied size/shape tightly
+     * along the stroke's principal axis so the chain has a clear direction
+     * (not a scatter of random dots).
      */
     const archipelagos = lake.archipelagos ?? [];
     for (let a = 0; a < archipelagos.length; a++) {
@@ -575,7 +576,7 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         const eig = trace / 2 + Math.sqrt(Math.max(0, (trace / 2) ** 2 - det));
         let ux: number, uy: number;
         if (pts.length < 2 || eig < 1e-3) {
-            // Single hex / tiny cluster — pick a seeded direction.
+            // Single hex — still give the mini-chain a fixed bearing.
             const ang = (n0(1) * 0.5 + 0.5) * Math.PI;
             ux = Math.cos(ang);
             uy = Math.sin(ang);
@@ -592,104 +593,120 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         const px = -uy, py = ux; // perpendicular
         const dirAngle = Math.atan2(uy, ux);
 
-        // Sort along the axis so sizes/spacing progress along the chain.
+        // Project onto the axis, then place islands on that spine (not at
+        // jittered hex centres) so the chain reads as one directed line.
         const ordered = pts
-            .map((p, i) => ({ p, i, t: (p[0] - mx) * ux + (p[1] - my) * uy }))
+            .map((p) => ({
+                p,
+                t: (p[0] - mx) * ux + (p[1] - my) * uy,
+            }))
             .sort((a, b) => a.t - b.t);
 
-        // Guarantee at least one larger island; others draw from a size palette.
-        const largeSlot = Math.floor((n0(4) * 0.5 + 0.5) * ordered.length) % ordered.length;
-        // Track placed main islands so neighbours stay separated by water.
+        const tMin = ordered[0].t;
+        const tMax = ordered[ordered.length - 1].t;
+        const span = Math.max(HEX_W * 0.5, tMax - tMin);
+
+        // Size wave along the spine: ends smaller, one clear large mass mid-chain.
+        const largeSlot = Math.floor(
+            ordered.length * (0.35 + 0.3 * (n0(4) * 0.5 + 0.5))
+        ) % ordered.length;
         const placed: { cx: number; cy: number; r: number }[] = [];
 
         for (let i = 0; i < ordered.length; i++) {
-            const { p: [hx, hy] } = ordered[i];
+            const { t } = ordered[i];
             const hs = s + 131 * (i + 1);
-            const hn = (k: number) => fbm(hx * 0.09 + k, hy * 0.09, hs + k);
+            const hn = (k: number) => fbm(t * 0.05 + k, a * 3.1, hs + k);
             const roll = hn(3) * 0.5 + 0.5;
 
-            // Occasional skip leaves a water gap in the chain (still directional).
-            if (ordered.length > 2 && i !== largeSlot && roll < 0.22) continue;
+            // Rare skip mid-chain only — keeps spacing directional, not random.
+            if (ordered.length > 3 && i !== largeSlot && i !== 0 && i !== ordered.length - 1 && roll < 0.12) {
+                continue;
+            }
 
-            // Mean radii as a fraction of hex height — large enough to read as
-            // landmasses, not pinholes, while leaving water between neighbours.
+            // Progress 0..1 along the spine drives size: small → large → small.
+            const progress = span > 1e-3 ? (t - tMin) / span : 0.5;
+            const endTaper = 0.55 + 0.45 * Math.sin(Math.PI * progress);
             let sizeMul: number;
-            if (i === largeSlot) sizeMul = 1.05 + 0.25 * (hn(5) * 0.5 + 0.5); // ~full hex
-            else if (roll < 0.34) sizeMul = 0.48 + 0.14 * (hn(5) * 0.5 + 0.5); // small
-            else if (roll < 0.70) sizeMul = 0.68 + 0.18 * (hn(5) * 0.5 + 0.5); // medium
-            else sizeMul = 0.88 + 0.22 * (hn(5) * 0.5 + 0.5); // large
+            if (i === largeSlot) {
+                sizeMul = (1.05 + 0.2 * (hn(5) * 0.5 + 0.5)) * endTaper;
+            } else if (roll < 0.4) {
+                sizeMul = (0.42 + 0.12 * (hn(5) * 0.5 + 0.5)) * endTaper;
+            } else if (roll < 0.75) {
+                sizeMul = (0.62 + 0.16 * (hn(5) * 0.5 + 0.5)) * endTaper;
+            } else {
+                sizeMul = (0.82 + 0.18 * (hn(5) * 0.5 + 0.5)) * endTaper;
+            }
 
-            // Drift along / across the axis so islets aren't hex-centered.
-            const along = hn(1) * HEX_W * (landLocked ? 0.08 : 0.16);
-            const across = hn(2) * HEX_H * (landLocked ? 0.12 : 0.28);
-            let cx = hx + ux * along + px * across;
-            let cy = hy + uy * along + py * across;
-            let r0 = HEX_H * 0.72 * sizeMul * sizeScale;
+            // Sit on the spine: tiny along-shift, almost no cross-axis wander.
+            const along = hn(1) * HEX_W * 0.06;
+            const across = hn(2) * HEX_H * (landLocked ? 0.04 : 0.08);
+            let cx = mx + ux * (t + along) + px * across;
+            let cy = my + uy * (t + along) + py * across;
+            let r0 = HEX_H * 0.7 * sizeMul * sizeScale;
 
-            // Push away from already-placed islands so they don't fuse.
+            // Separate along the axis only — never shove islands off the line.
             for (const prev of placed) {
                 const dx = cx - prev.cx;
                 const dy = cy - prev.cy;
-                const dist = Math.hypot(dx, dy);
-                const minDist = prev.r + r0 + HEX_H * 0.22;
-                if (dist > 1e-3 && dist < minDist) {
-                    const push = (minDist - dist) / dist;
-                    cx += dx * push;
-                    cy += dy * push;
-                } else if (dist <= 1e-3) {
-                    cx += ux * minDist * 0.5;
-                    cy += uy * minDist * 0.5;
+                const alongGap = dx * ux + dy * uy;
+                const minGap = prev.r + r0 + HEX_H * 0.28;
+                if (Math.abs(alongGap) < minGap) {
+                    const sign = alongGap >= 0 ? 1 : -1;
+                    const push = (minGap - Math.abs(alongGap)) * sign;
+                    cx += ux * push;
+                    cy += uy * push;
                 }
             }
 
-            // Stretch strongly with the chain direction for a sense of bearing.
-            const stretch = 0.55 + 0.85 * (hn(6) * 0.5 + 0.5);
-            const angle = dirAngle + hn(7) * 0.28;
+            // Elongate along the chain bearing — shapes reinforce direction.
+            const stretch = 1.35 + 0.55 * (hn(6) * 0.5 + 0.5); // long axis
+            const angle = dirAngle + hn(7) * 0.1; // almost locked to the spine
 
             islandBlobs.push({
                 cx,
                 cy,
                 r0,
-                sx: stretch,
-                sy: 1 / Math.max(0.4, stretch * (0.9 + 0.25 * (hn(8) * 0.5 + 0.5))),
+                sx: 1 / stretch, // compressed across the bearing
+                sy: stretch,    // stretched along the bearing (after rotation)
                 angle,
-                a1: 0.16 + 0.28 * (hn(9) * 0.5 + 0.5),
-                a2: 0.10 + 0.24 * (hn(10) * 0.5 + 0.5),
-                a3: 0.05 + 0.16 * (hn(11) * 0.5 + 0.5),
+                a1: 0.10 + 0.18 * (hn(9) * 0.5 + 0.5),
+                a2: 0.08 + 0.16 * (hn(10) * 0.5 + 0.5),
+                a3: 0.04 + 0.12 * (hn(11) * 0.5 + 0.5),
                 p1: hn(12) * Math.PI,
                 p2: hn(13) * Math.PI,
                 p3: hn(14) * Math.PI,
-                noiseAmp: 0.10 + 0.14 * (hn(15) * 0.5 + 0.5),
-                shore: islandWobble * (0.9 + 0.7 * (hn(16) * 0.5 + 0.5)),
+                noiseAmp: 0.08 + 0.10 * (hn(15) * 0.5 + 0.5),
+                shore: islandWobble * (0.8 + 0.5 * (hn(16) * 0.5 + 0.5)),
                 seed: hs + 77,
             });
             placed.push({ cx, cy, r: r0 });
 
-            // Occasional satellite off the main axis (keep sparse so mains dominate).
+            // Sparse satellite, still near the spine (ahead/behind, slight side).
             const satRoll = hn(20) * 0.5 + 0.5;
-            if (sizeMul > 0.75 && satRoll > 0.55) {
+            if (sizeMul > 0.7 && satRoll > 0.62) {
                 const sk = hs + 500;
                 const sn = (tt: number) => fbm(cx * 0.1 + tt, cy * 0.1, sk + tt);
                 const side = sn(1) > 0 ? 1 : -1;
-                const dist = r0 * (1.35 + 0.45 * (sn(2) * 0.5 + 0.5));
-                const scx = cx + px * side * dist + ux * sn(3) * HEX_W * 0.15;
-                const scy = cy + py * side * dist + uy * sn(3) * HEX_W * 0.15;
-                const sStretch = 0.6 + 0.65 * (sn(4) * 0.5 + 0.5);
+                const scx = cx + ux * r0 * (0.9 + 0.4 * (sn(2) * 0.5 + 0.5))
+                    + px * side * r0 * 0.35;
+                const scy = cy + uy * r0 * (0.9 + 0.4 * (sn(2) * 0.5 + 0.5))
+                    + py * side * r0 * 0.35;
+                const sStretch = 1.2 + 0.5 * (sn(4) * 0.5 + 0.5);
                 islandBlobs.push({
                     cx: scx,
                     cy: scy,
-                    r0: r0 * (0.28 + 0.2 * (sn(5) * 0.5 + 0.5)),
-                    sx: sStretch,
-                    sy: 1 / sStretch,
-                    angle: dirAngle + sn(6) * 0.45,
-                    a1: 0.12 + 0.18 * (sn(7) * 0.5 + 0.5),
-                    a2: 0.08 + 0.14 * (sn(8) * 0.5 + 0.5),
-                    a3: 0.04 + 0.10 * (sn(9) * 0.5 + 0.5),
+                    r0: r0 * (0.26 + 0.16 * (sn(5) * 0.5 + 0.5)),
+                    sx: 1 / sStretch,
+                    sy: sStretch,
+                    angle: dirAngle + sn(6) * 0.15,
+                    a1: 0.10 + 0.14 * (sn(7) * 0.5 + 0.5),
+                    a2: 0.06 + 0.12 * (sn(8) * 0.5 + 0.5),
+                    a3: 0.03 + 0.08 * (sn(9) * 0.5 + 0.5),
                     p1: sn(10) * Math.PI,
                     p2: sn(11) * Math.PI,
                     p3: sn(12) * Math.PI,
-                    noiseAmp: 0.08 + 0.10 * (sn(13) * 0.5 + 0.5),
-                    shore: islandWobble * 0.55,
+                    noiseAmp: 0.06 + 0.08 * (sn(13) * 0.5 + 0.5),
+                    shore: islandWobble * 0.5,
                     seed: sk + 33,
                 });
             }

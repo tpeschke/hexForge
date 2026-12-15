@@ -8,6 +8,7 @@ import deletePaths from "../utilities/updatePaths/deletePaths";
 import linkIslandChainHexes, {
   isPathLinkedIslandSubtype,
 } from "../utilities/updatePaths/linkIslandChain";
+import clearIslandLinks from "../utilities/updatePaths/clearIslandLinks";
 import HexInfo, { PathTypeObject } from "@hexforge/common/interfaces/hex";
 import { LandmarkBackgrounds } from "@hexforge/common/interfaces/hexInnards/landmarks";
 import {
@@ -92,7 +93,10 @@ export default function hexHooks(
       } else {
         setPreviousHexIndex(null);
         islandStrokeRef.current = new Set();
-        setRawHexes(rawHexes.map(updateHexStyles(id, terrainToPaint)));
+        // Drop leftover Large Island / Archipelago edge links so Water (etc.)
+        // doesn't keep showing the thick land stroke in paint view.
+        const withTerrain = rawHexes.map(updateHexStyles(id, terrainToPaint));
+        setRawHexes(clearIslandLinks(withTerrain, index, hexesPerRow));
       }
     } else if (
       (isPainting || clickOverride) &&
