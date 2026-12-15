@@ -32,8 +32,8 @@ export type PathTypeObject = {
   rivers: PathFacingOptions[],
   roads: PathFacingOptions[],
   /**
-   * Edge links for multi-hex islands(water + subtype `islands`).
-   * Not drawn as SVG strokes — only used to join landmasses across hexes.
+   * Edge links for multi-hex land-in-water strokes (`islands` / `archipelago`).
+   * Not drawn as SVG strokes — only used to join components across hexes.
    */
   islands: PathFacingOptions[],
 }

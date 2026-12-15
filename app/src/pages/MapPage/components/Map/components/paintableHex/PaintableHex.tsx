@@ -9,7 +9,7 @@ import LandmarkDisplay from "./components/LandmarkDisplay";
 import PathDot from "./components/PathDot";
 import colorDictionary from "../../../../../../../../backend/server/controllers/render/colors/colorDictionary";
 import HexInfo from "@hexforge/common/interfaces/hex";
-import { TerrainWithSubtype, WATER, SWAMP, FOREST, HILLS, MOUNTAINS, ISLAND, ISLANDS } from "@hexforge/common/interfaces/hexInnards/terrain";
+import { TerrainWithSubtype, WATER, SWAMP, FOREST, HILLS, MOUNTAINS, ISLAND, ISLANDS, ARCHIPELAGO } from "@hexforge/common/interfaces/hexInnards/terrain";
 
 interface Props {
   hex: HexInfo;
@@ -104,12 +104,22 @@ export default function PaintableHex({
       {groundCover.background === WATER && groundCover.subtype === ISLANDS && (
         <div className="island-marker island-chain-marker" aria-hidden="true" />
       )}
+      {groundCover.background === WATER && groundCover.subtype === ARCHIPELAGO && (
+        <div className="archipelago-marker" aria-hidden="true">
+          <span className="archipelago-islet archipelago-islet-a" />
+          <span className="archipelago-islet archipelago-islet-b" />
+          <span className="archipelago-islet archipelago-islet-c" />
+        </div>
+      )}
       {/* Fixed lanes: rivers on-centre, roads always shifted the same way so shared
           hexes don't change alignment and both stay visible side-by-side.
           Island-chain links use the land colour so they read as joined landmasses. */}
       <PathDot paths={groundCover.paths?.rivers} pathType="rivers" />
       <PathDot paths={groundCover.paths?.roads} pathType="roads" offset={8} />
-      <PathDot paths={groundCover.paths?.islands} pathType="islands" />
+      {/* Large Island shows thick land links; Archipelago relies on islet markers. */}
+      {groundCover.subtype !== ARCHIPELAGO && (
+        <PathDot paths={groundCover.paths?.islands} pathType="islands" />
+      )}
     </div>
   );
 }

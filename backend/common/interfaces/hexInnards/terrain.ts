@@ -35,7 +35,7 @@ export const HEAVY: Heavy = "heavy";
 export type Light = "light";
 export const LIGHT: Light = "light";
 
-export type WaterVariations = Island | Islands;
+export type WaterVariations = Island | Islands | Archipelago;
 
 /** Single-hex island carved inside a water hex. */
 export type Island = "island";
@@ -47,3 +47,10 @@ export const ISLAND: Island = "island";
  */
 export type Islands = "islands";
 export const ISLANDS: Islands = "islands";
+
+/**
+ * Multi-hex archipelago: path-linked like Large Island, but carved as a
+ * directional chain of separate islands with varied sizes and shapes.
+ */
+export type Archipelago = "archipelago";
+export const ARCHIPELAGO: Archipelago = "archipelago";

@@ -1,5 +1,10 @@
 import HexInfo, { PathFacingOptions } from "@hexforge/common/interfaces/hex";
-import { ISLANDS, WATER } from "@hexforge/common/interfaces/hexInnards/terrain";
+import {
+  ARCHIPELAGO,
+  ISLANDS,
+  SubtypeTypes,
+  WATER,
+} from "@hexforge/common/interfaces/hexInnards/terrain";
 import { hexEdgeNeighborIndices } from "@hexforge/common/utilities/hexGrid";
 
 function emptyFacings(): PathFacingOptions[] {
@@ -14,8 +19,21 @@ function ensureIslandPaths(hex: HexInfo): NonNullable<HexInfo["groundCover"]["pa
   return paths;
 }
 
-function isIslandChainHex(hex: HexInfo | undefined): boolean {
-  return !!hex && hex.groundCover.background === WATER && hex.groundCover.subtype === ISLANDS;
+/** Large Island and Archipelago both mesh-link via `paths.islands`. */
+export function isPathLinkedIslandSubtype(subtype: SubtypeTypes | undefined): boolean {
+  return subtype === ISLANDS || subtype === ARCHIPELAGO;
+}
+
+function isSameLinkedIslandHex(
+  hex: HexInfo | undefined,
+  subtype: SubtypeTypes | undefined
+): boolean {
+  return (
+    !!hex &&
+    hex.groundCover.background === WATER &&
+    hex.groundCover.subtype === subtype &&
+    isPathLinkedIslandSubtype(subtype)
+  );
 }
 
 function withFacing(hex: HexInfo, edge: number): HexInfo {
@@ -32,16 +50,18 @@ function withFacing(hex: HexInfo, edge: number): HexInfo {
 }
 
 /**
- * Mesh-link a newly painted island-chain hex to every neighbouring
- * island-chain hex in the current stroke (and to the previous hex).
- * Updates the whole array in place so earlier indices keep reciprocal facings.
+ * Mesh-link a newly painted path-linked island hex (Large Island or
+ * Archipelago) to every neighbouring same-subtype hex in the current stroke
+ * (and to the previous hex). Updates the whole array in place so earlier
+ * indices keep reciprocal facings.
  */
 export default function linkIslandChainHexes(
   hexes: HexInfo[],
   paintedIndex: number,
   previousHexIndex: number | null,
   hexesPerRow: number,
-  strokeHexes: Set<number>
+  strokeHexes: Set<number>,
+  subtype: SubtypeTypes | undefined = ISLANDS
 ): HexInfo[] {
   strokeHexes.add(paintedIndex);
   const next = [...hexes];
@@ -54,7 +74,7 @@ export default function linkIslandChainHexes(
   for (const n of neighbours) {
     if (n === null) continue;
     if (!strokeHexes.has(n)) continue;
-    if (!isIslandChainHex(next[n])) continue;
+    if (!isSameLinkedIslandHex(next[n], subtype)) continue;
     linkTo.add(n);
   }
 

@@ -5,11 +5,12 @@ import updateHexStyles, {
 } from "../utilities/updateHexStyles";
 import addPaths from "../utilities/updatePaths/addPaths";
 import deletePaths from "../utilities/updatePaths/deletePaths";
-import linkIslandChainHexes from "../utilities/updatePaths/linkIslandChain";
+import linkIslandChainHexes, {
+  isPathLinkedIslandSubtype,
+} from "../utilities/updatePaths/linkIslandChain";
 import HexInfo, { PathTypeObject } from "@hexforge/common/interfaces/hex";
 import { LandmarkBackgrounds } from "@hexforge/common/interfaces/hexInnards/landmarks";
 import {
-  ISLANDS,
   TerrainWithSubtype,
   WATER,
 } from "@hexforge/common/interfaces/hexInnards/terrain";
@@ -34,8 +35,10 @@ export type PathObject = {
   type: keyof PathTypeObject;
 };
 
-function isIslandChainTerrain(terrain: TerrainWithSubtype | null): boolean {
-  return terrain?.background === WATER && terrain.subtype === ISLANDS;
+function isPathLinkedIslandTerrain(terrain: TerrainWithSubtype | null): boolean {
+  return (
+    terrain?.background === WATER && isPathLinkedIslandSubtype(terrain.subtype)
+  );
 }
 
 export default function hexHooks(
@@ -72,16 +75,17 @@ export default function hexHooks(
 
   const updateHex = (id: string, index: number, clickOverride?: boolean) => {
     if ((isPainting || clickOverride) && terrainToPaint) {
-      // Large islands are terrain, but link like paths so two neighbouring
-      // masses stay separate unless this stroke mesh-connects them.
-      if (isIslandChainTerrain(terrainToPaint)) {
+      // Large Island / Archipelago are terrain, but link like paths so two
+      // neighbouring strokes stay separate unless this stroke mesh-connects them.
+      if (isPathLinkedIslandTerrain(terrainToPaint)) {
         const withTerrain = rawHexes.map(updateHexStyles(id, terrainToPaint));
         const withLinks = linkIslandChainHexes(
           withTerrain,
           index,
           previousHexIndex,
           hexesPerRow,
-          islandStrokeRef.current
+          islandStrokeRef.current,
+          terrainToPaint.subtype
         );
         setPreviousHexIndex(index);
         setRawHexes(withLinks);
