@@ -18,7 +18,7 @@ export default function DisplayPath({ hex, hexesPerRow }: Props) {
   const { left, top } = getPathPlacement(index, hexesPerRow);
 
   return (
-    <div className="square path" style={{ left: `${left}px`, top: `${top}px`, zIndex: 1 }}>
+    <div className="square path" style={{ left: `${left}px`, top: `${top}px`, zIndex: 3 }}>
       <RenderPath layers={paths} hexIndex={`${index}`} />
     </div>
   );

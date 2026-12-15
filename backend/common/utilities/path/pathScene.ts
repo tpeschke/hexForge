@@ -4,7 +4,8 @@ import { Piece, SceneItem, Layer, SceneKind, PathLayers, PlanOptions, PathScene,
 export const PATH_COLORS: Record<PathTypes, string> = {
   rivers: "#425f73",
   roads: "#C2B280",
-  mountains: "#808080",
+  // Darker than stone blur greys so ridges stay visible on mountain hexes.
+  mountains: "#2a2a2a",
 };
 
 export const DEFAULT_PATH_ORDER: PathTypes[] = ["rivers", "roads", "mountains"];
