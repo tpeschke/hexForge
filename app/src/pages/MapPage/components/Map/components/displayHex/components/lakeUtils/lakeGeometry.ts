@@ -606,107 +606,82 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         const tMax = ordered[ordered.length - 1].t;
         const span = Math.max(HEX_W * 0.5, tMax - tMin);
 
-        // Size wave along the spine: ends smaller, one clear large mass mid-chain.
-        const largeSlot = Math.floor(
-            ordered.length * (0.35 + 0.3 * (n0(4) * 0.5 + 0.5))
-        ) % ordered.length;
-        const placed: { cx: number; cy: number; r: number }[] = [];
+        // Fewer islands than hexes → clear water gaps along the spine.
+        const count = Math.max(
+            1,
+            Math.min(ordered.length, Math.round(ordered.length * 0.55 + 0.25 * (n0(4) * 0.5 + 0.5)))
+        );
+        const largeSlot = Math.floor(count * (0.35 + 0.3 * (n0(5) * 0.5 + 0.5))) % count;
 
-        for (let i = 0; i < ordered.length; i++) {
-            const { t } = ordered[i];
+        for (let i = 0; i < count; i++) {
             const hs = s + 131 * (i + 1);
+            // Even spacing along the spine (direction), not jittered hex centres.
+            const u = count === 1 ? 0.5 : i / (count - 1);
+            const t = tMin + span * u;
             const hn = (k: number) => fbm(t * 0.05 + k, a * 3.1, hs + k);
             const roll = hn(3) * 0.5 + 0.5;
 
-            // Rare skip mid-chain only — keeps spacing directional, not random.
-            if (ordered.length > 3 && i !== largeSlot && i !== 0 && i !== ordered.length - 1 && roll < 0.12) {
-                continue;
-            }
-
-            // Progress 0..1 along the spine drives size: small → large → small.
-            const progress = span > 1e-3 ? (t - tMin) / span : 0.5;
-            const endTaper = 0.55 + 0.45 * Math.sin(Math.PI * progress);
+            // Size palette + mid-chain peak so the chain has a clear hierarchy.
             let sizeMul: number;
-            if (i === largeSlot) {
-                sizeMul = (1.05 + 0.2 * (hn(5) * 0.5 + 0.5)) * endTaper;
-            } else if (roll < 0.4) {
-                sizeMul = (0.42 + 0.12 * (hn(5) * 0.5 + 0.5)) * endTaper;
-            } else if (roll < 0.75) {
-                sizeMul = (0.62 + 0.16 * (hn(5) * 0.5 + 0.5)) * endTaper;
-            } else {
-                sizeMul = (0.82 + 0.18 * (hn(5) * 0.5 + 0.5)) * endTaper;
-            }
+            if (i === largeSlot) sizeMul = 1.25 + 0.2 * (hn(5) * 0.5 + 0.5);
+            else if (roll < 0.35) sizeMul = 0.7 + 0.12 * (hn(5) * 0.5 + 0.5);
+            else if (roll < 0.7) sizeMul = 0.92 + 0.14 * (hn(5) * 0.5 + 0.5);
+            else sizeMul = 1.08 + 0.15 * (hn(5) * 0.5 + 0.5);
 
-            // Sit on the spine: tiny along-shift, almost no cross-axis wander.
-            const along = hn(1) * HEX_W * 0.06;
-            const across = hn(2) * HEX_H * (landLocked ? 0.04 : 0.08);
-            let cx = mx + ux * (t + along) + px * across;
-            let cy = my + uy * (t + along) + py * across;
-            let r0 = HEX_H * 0.7 * sizeMul * sizeScale;
+            // Keep centres on the spine — tiny nudge only.
+            const along = hn(1) * HEX_W * 0.04;
+            const across = hn(2) * HEX_H * (landLocked ? 0.03 : 0.06);
+            const cx = mx + ux * (t + along) + px * across;
+            const cy = my + uy * (t + along) + py * across;
+            // Large enough to read as land, small enough for a water ring in-hex.
+            const r0 = HEX_W * 0.4 * sizeMul * sizeScale;
 
-            // Separate along the axis only — never shove islands off the line.
-            for (const prev of placed) {
-                const dx = cx - prev.cx;
-                const dy = cy - prev.cy;
-                const alongGap = dx * ux + dy * uy;
-                const minGap = prev.r + r0 + HEX_H * 0.28;
-                if (Math.abs(alongGap) < minGap) {
-                    const sign = alongGap >= 0 ? 1 : -1;
-                    const push = (minGap - Math.abs(alongGap)) * sign;
-                    cx += ux * push;
-                    cy += uy * push;
-                }
-            }
-
-            // Elongate along the chain bearing — shapes reinforce direction.
-            const stretch = 1.35 + 0.55 * (hn(6) * 0.5 + 0.5); // long axis
-            const angle = dirAngle + hn(7) * 0.1; // almost locked to the spine
+            // Mild elongation along the spine (sx < 1 stretches local-x = bearing).
+            const stretch = 0.62 + 0.22 * (hn(6) * 0.5 + 0.5); // 0.62–0.84
+            const angle = dirAngle + hn(7) * 0.08;
 
             islandBlobs.push({
                 cx,
                 cy,
                 r0,
-                sx: 1 / stretch, // compressed across the bearing
-                sy: stretch,    // stretched along the bearing (after rotation)
+                sx: stretch,
+                sy: 1 / stretch,
                 angle,
-                a1: 0.10 + 0.18 * (hn(9) * 0.5 + 0.5),
-                a2: 0.08 + 0.16 * (hn(10) * 0.5 + 0.5),
-                a3: 0.04 + 0.12 * (hn(11) * 0.5 + 0.5),
+                a1: 0.14 + 0.22 * (hn(9) * 0.5 + 0.5),
+                a2: 0.10 + 0.18 * (hn(10) * 0.5 + 0.5),
+                a3: 0.05 + 0.12 * (hn(11) * 0.5 + 0.5),
                 p1: hn(12) * Math.PI,
                 p2: hn(13) * Math.PI,
                 p3: hn(14) * Math.PI,
-                noiseAmp: 0.08 + 0.10 * (hn(15) * 0.5 + 0.5),
-                shore: islandWobble * (0.8 + 0.5 * (hn(16) * 0.5 + 0.5)),
+                noiseAmp: 0.09 + 0.11 * (hn(15) * 0.5 + 0.5),
+                shore: islandWobble * (0.9 + 0.5 * (hn(16) * 0.5 + 0.5)),
                 seed: hs + 77,
             });
-            placed.push({ cx, cy, r: r0 });
 
-            // Sparse satellite, still near the spine (ahead/behind, slight side).
+            // Occasional small satellite just ahead on the spine.
             const satRoll = hn(20) * 0.5 + 0.5;
-            if (sizeMul > 0.7 && satRoll > 0.62) {
+            if (sizeMul > 0.85 && satRoll > 0.58) {
                 const sk = hs + 500;
                 const sn = (tt: number) => fbm(cx * 0.1 + tt, cy * 0.1, sk + tt);
                 const side = sn(1) > 0 ? 1 : -1;
-                const scx = cx + ux * r0 * (0.9 + 0.4 * (sn(2) * 0.5 + 0.5))
-                    + px * side * r0 * 0.35;
-                const scy = cy + uy * r0 * (0.9 + 0.4 * (sn(2) * 0.5 + 0.5))
-                    + py * side * r0 * 0.35;
-                const sStretch = 1.2 + 0.5 * (sn(4) * 0.5 + 0.5);
+                const scx = cx + ux * r0 * 1.15 + px * side * r0 * 0.25;
+                const scy = cy + uy * r0 * 1.15 + py * side * r0 * 0.25;
+                const sStretch = 0.8 + 0.35 * (sn(4) * 0.5 + 0.5);
                 islandBlobs.push({
                     cx: scx,
                     cy: scy,
-                    r0: r0 * (0.26 + 0.16 * (sn(5) * 0.5 + 0.5)),
-                    sx: 1 / sStretch,
-                    sy: sStretch,
-                    angle: dirAngle + sn(6) * 0.15,
+                    r0: r0 * (0.32 + 0.18 * (sn(5) * 0.5 + 0.5)),
+                    sx: sStretch,
+                    sy: 1 / sStretch,
+                    angle: dirAngle + sn(6) * 0.12,
                     a1: 0.10 + 0.14 * (sn(7) * 0.5 + 0.5),
-                    a2: 0.06 + 0.12 * (sn(8) * 0.5 + 0.5),
+                    a2: 0.07 + 0.12 * (sn(8) * 0.5 + 0.5),
                     a3: 0.03 + 0.08 * (sn(9) * 0.5 + 0.5),
                     p1: sn(10) * Math.PI,
                     p2: sn(11) * Math.PI,
                     p3: sn(12) * Math.PI,
-                    noiseAmp: 0.06 + 0.08 * (sn(13) * 0.5 + 0.5),
-                    shore: islandWobble * 0.5,
+                    noiseAmp: 0.07 + 0.09 * (sn(13) * 0.5 + 0.5),
+                    shore: islandWobble * 0.55,
                     seed: sk + 33,
                 });
             }
@@ -999,10 +974,14 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                 massLand(x, y, islandMasses[m], massMeta[m], seed + 4400 * (m + 1))
             );
         }
-        // Blobs + warp can spill into corridors between strokes or toward land.
+        // Keep Large Island strokes from fusing into neighbours / true land.
+        // Archipelago uses a thinner margin so mid-stroke islands aren't eaten
+        // down to pinholes inside a one-hex-wide water chain.
+        const archipelagoLandMargin = Math.min(6.5, islandMassLandMargin * 0.4);
         let gapDist = Infinity;
         let landDist = Infinity;
-        for (const mass of [...islandMasses, ...archipelagos]) {
+        let archLandDist = Infinity;
+        for (const mass of islandMasses) {
             for (const e of mass.gapEdges) {
                 gapDist = Math.min(gapDist, distToSeg(x, y, e));
             }
@@ -1010,11 +989,22 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                 landDist = Math.min(landDist, distToSeg(x, y, e));
             }
         }
+        for (const mass of archipelagos) {
+            for (const e of mass.gapEdges) {
+                gapDist = Math.min(gapDist, distToSeg(x, y, e));
+            }
+            for (const e of mass.landEdges ?? []) {
+                archLandDist = Math.min(archLandDist, distToSeg(x, y, e));
+            }
+        }
         if (gapDist < islandMassGap) {
             land = Math.min(land, -islandMassGap + gapDist - 1.5);
         }
         if (landDist < islandMassLandMargin) {
             land = Math.min(land, -islandMassLandMargin + landDist - 1.5);
+        }
+        if (archLandDist < archipelagoLandMargin) {
+            land = Math.min(land, -archipelagoLandMargin + archLandDist - 1);
         }
         return land;
     };
@@ -1078,20 +1068,30 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                 : rawLand;
 
         // Re-carve neighbour / land corridors after blur so soft edges can't fuse.
-        const corridorMasses = [...islandMasses, ...archipelagos];
         const needsCorridor =
-            corridorMasses.some(m => m.gapEdges.length > 0 || (m.landEdges?.length ?? 0) > 0);
+            islandMasses.some(m => m.gapEdges.length > 0 || (m.landEdges?.length ?? 0) > 0) ||
+            archipelagos.some(m => m.gapEdges.length > 0 || (m.landEdges?.length ?? 0) > 0);
         if (needsCorridor) {
+            const archipelagoLandMargin = Math.min(6.5, islandMassLandMargin * 0.4);
             for (let j = 0; j < gh; j++) {
                 for (let i = 0; i < gw; i++) {
                     let gapDist = Infinity;
                     let landDist = Infinity;
-                    for (const mass of corridorMasses) {
+                    let archLandDist = Infinity;
+                    for (const mass of islandMasses) {
                         for (const e of mass.gapEdges) {
                             gapDist = Math.min(gapDist, distToSeg(i, j, e));
                         }
                         for (const e of mass.landEdges ?? []) {
                             landDist = Math.min(landDist, distToSeg(i, j, e));
+                        }
+                    }
+                    for (const mass of archipelagos) {
+                        for (const e of mass.gapEdges) {
+                            gapDist = Math.min(gapDist, distToSeg(i, j, e));
+                        }
+                        for (const e of mass.landEdges ?? []) {
+                            archLandDist = Math.min(archLandDist, distToSeg(i, j, e));
                         }
                     }
                     const k = j * gw + i;
@@ -1105,6 +1105,12 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                         islandLandGrid[k] = Math.min(
                             islandLandGrid[k],
                             -islandMassLandMargin + landDist - 1.5
+                        );
+                    }
+                    if (archLandDist < archipelagoLandMargin) {
+                        islandLandGrid[k] = Math.min(
+                            islandLandGrid[k],
+                            -archipelagoLandMargin + archLandDist - 1
                         );
                     }
                 }
