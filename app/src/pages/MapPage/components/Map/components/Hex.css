@@ -74,8 +74,16 @@
   width: 5px;
   height: 5px;
   position: relative;
-  /* Stack above terrain art so stroke paths stay visible while painting. */
   z-index: 2;
+}
+
+/* Paintable hexes stack river + road layers; pin both to the same centre. */
+.container .hex.painting .path-dot {
+  width: 0;
+  height: 0;
+  position: absolute;
+  left: 50%;
+  top: 50%;
 }
 
 .container .hex .path-dot .path-svg,

@@ -98,9 +98,18 @@ export default function PaintableHex({
       )}
 
       <LandmarkDisplay landmark={groundCover.landmark} terrain={image} subtype={groundCover.subtype} />
-      {/* Rivers stay on-centre; roads are shifted so both show when they share a hex. */}
-      <PathDot paths={groundCover.paths?.rivers} pathType="rivers" />
-      <PathDot paths={groundCover.paths?.roads} pathType="roads" offset={10} />
+      {/* Both stay centred so edges meet across hexes. When they share a hex, a wider
+          river under a narrower road lets both colours show without a lateral offset. */}
+      <PathDot
+        paths={groundCover.paths?.rivers}
+        pathType="rivers"
+        strokeWidth={groundCover.paths?.roads?.some((p) => p > 0) ? 8 : 5}
+      />
+      <PathDot
+        paths={groundCover.paths?.roads}
+        pathType="roads"
+        strokeWidth={groundCover.paths?.rivers?.some((p) => p > 0) ? 3.5 : 5}
+      />
     </div>
   );
 }
