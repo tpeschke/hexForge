@@ -3,28 +3,55 @@
  * (to populate `RenderedHex.paths`) or on the client.
  */
 import HexInfo from "@hexforge/common/interfaces/hex";
+import { MOUNTAINS } from "@hexforge/common/interfaces/hexInnards/terrain";
+import { PathGroup, PathLayers } from "@hexforge/common/interfaces/render/pathTypes";
 import { hexEdgeKeys } from "./paths/hexEdgeKeys";
+import { planMountainRidges } from "./paths/mountainRidge";
 import { buildHexPaths } from "./paths/pathGeometry";
-import { PathLayers } from "@hexforge/common/interfaces/render/pathTypes";
 
 export function getPaths(
   hex: Pick<HexInfo, "index" | "groundCover">,
   hexesPerRow: number,
-  seed: string | number = 0
+  seed: string | number = 0,
+  allHexes?: Pick<HexInfo, "groundCover">[],
+  /** Precomputed mountain facings for this hex (from `planMountainRidges`). */
+  mountainFacings?: number[]
 ): PathLayers | undefined {
   const { index, groundCover } = hex;
-  if (!groundCover.paths) {
+  const isMountain = groundCover.background === MOUNTAINS;
+
+  if (!groundCover.paths && !isMountain) {
     return undefined;
   }
 
   const edgeKeys = hexEdgeKeys(index, hexesPerRow).map((key) => `${seed}:${key}`);
+  const groups: PathGroup<"rivers" | "roads" | "mountains">[] = [];
 
-  return buildHexPaths(
-    [
+  // Mountains sit under rivers/roads so crossings and bridges stay unchanged.
+  if (isMountain) {
+    const facings =
+      mountainFacings ??
+      (allHexes ? planMountainRidges(allHexes, hexesPerRow, seed)[index] : [0, 0, 0, 0, 0, 0]);
+    groups.push({
+      type: "mountains",
+      facings,
+      spurs: "ridge",
+      calm: true,
+    });
+  }
+
+  if (groundCover.paths) {
+    groups.push(
       { type: "rivers", facings: groundCover.paths.rivers, bridged: true },
-      { type: "roads", facings: groundCover.paths.roads },
-    ],
-    `${seed}:${index}`,
-    edgeKeys
-  );
+      { type: "roads", facings: groundCover.paths.roads }
+    );
+  }
+
+  if (groups.length === 0) {
+    return undefined;
+  }
+
+  return buildHexPaths(groups, `${seed}:${index}`, edgeKeys);
 }
+
+export { planMountainRidges };

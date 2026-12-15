@@ -19,11 +19,14 @@ export interface RenderedHex extends HexInfo {
 
 export type River = 'rivers';
 export type Road = 'roads';
+export type MountainPath = 'mountains';
 
 export const RIVER: River = 'rivers';
 export const ROAD: Road = 'roads';
+export const MOUNTAIN_PATH: MountainPath = 'mountains';
 
-export type PathTypes = River | Road;
+/** All path kinds that can appear on a rendered hex. */
+export type PathTypes = River | Road | MountainPath;
 
 export type PathTypeObject = {
   rivers: PathFacingOptions[],

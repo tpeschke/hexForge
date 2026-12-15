@@ -8,11 +8,10 @@ import getPlainsDecor from "./decor/getPlainsDecor";
 import getSwampDecor from "./decor/getSwampDecor";
 import getForestDecor from "./decor/getForestDecor";
 import getHillsDecor from "./decor/getHillsDecor";
-import getMountainsDecor from "./decor/getMountainsDecor";
 
 export default (rng: Rng, groundCover: GroundCover, hexIndex: number, colorPalette: ColorObject) => {
     const { landmark, background, subtype } = groundCover;
-    const { hillColor, mountainColor } = colorPalette
+    const { hillColor } = colorPalette
 
     const startingDecor = landmark ? getLandmarkDecor(rng, landmark, hexIndex) : [] as DecorItem[];
 
@@ -27,7 +26,8 @@ export default (rng: Rng, groundCover: GroundCover, hexIndex: number, colorPalet
     } else if (background === HILLS) {
         return Array.from({ length: getRandom(rng, 5, 8) }).reduce(getHillsDecor(rng, hexIndex, hillColor), startingDecor);
     } else if (background === MOUNTAINS) {
-        return Array.from({ length: getRandom(rng, 1, 1) }).reduce(getMountainsDecor(rng, hexIndex, mountainColor), startingDecor);
+        // Mountain ridges are drawn as paths, not decorations.
+        return startingDecor;
     }
 
     return startingDecor

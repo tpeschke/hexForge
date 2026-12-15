@@ -1,25 +1,61 @@
+import { useMemo } from "react";
 import "../../../Hex.css";
 import type { RenderedHex } from "@hexforge/common/interfaces/hex";
-import RenderPath from "./RenderPath";
+import type { Mountain } from "@hexforge/common/interfaces/render/decor";
 import { getPathPlacement } from "@hexforge/common/utilities/path/pathPlacement";
+import type { PathLayers } from "@hexforge/common/interfaces/render/pathTypes";
+import { MountainComponent } from "../decorations/terrainDecor/getMountainsDecor";
+import RenderPath from "./RenderPath";
 
 interface Props {
   hex: RenderedHex;
   hexesPerRow: number;
 }
 
-export default function DisplayPath({ hex, hexesPerRow }: Props) {
-  const { index, paths } = hex;
+/** Rivers/roads stay as SVG strokes; mountains are sprites sent from the backend. */
+function strokeLayers(paths: PathLayers): PathLayers {
+  const { mountains: _omit, ...rest } = paths;
+  return rest;
+}
 
-  if (!paths) {
+export default function DisplayPath({ hex, hexesPerRow }: Props) {
+  const { index, neighbors, paths, decorations } = hex;
+
+  const drawable = useMemo(
+    () => (paths ? strokeLayers(paths) : undefined),
+    [paths]
+  );
+
+  const mountainSprites = useMemo(
+    () => decorations.filter((d): d is Mountain => d.type === "mountain"),
+    [decorations]
+  );
+
+  const hasStrokes =
+    !!drawable && Object.values(drawable).some((layers) => layers?.length);
+  const hasMountains = mountainSprites.length > 0;
+
+  if (!hasStrokes && !hasMountains) {
     return null;
   }
 
   const { left, top } = getPathPlacement(index, hexesPerRow);
 
   return (
-    <div className="square path" style={{ left: `${left}px`, top: `${top}px`, zIndex: 1 }}>
-      <RenderPath layers={paths} hexIndex={`${index}`} />
+    <div
+      className="square path"
+      style={{ left: `${left}px`, top: `${top}px`, zIndex: 2, overflow: "visible" }}
+    >
+      {hasStrokes && drawable ? (
+        <RenderPath layers={drawable} hexIndex={`${index}`} />
+      ) : null}
+      {mountainSprites.map((mountain, i) => (
+        <MountainComponent
+          key={`hex-${index}-mountain-${i}`}
+          neighbors={neighbors}
+          {...mountain}
+        />
+      ))}
     </div>
   );
 }
