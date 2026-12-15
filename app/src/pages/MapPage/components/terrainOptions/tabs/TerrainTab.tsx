@@ -1,8 +1,8 @@
-import { FOREST, ForestVariations, HEAVY, HILLS, LIGHT, MOUNTAINS, PLAINS, SWAMP, Terrain, TerrainWithSubtype, WATER } from '@hexforge/common/interfaces/hexInnards/terrain'
+import { FOREST, HEAVY, HILLS, ISLAND, LIGHT, MOUNTAINS, PLAINS, SWAMP, SubtypeTypes, Terrain, TerrainWithSubtype, WATER } from '@hexforge/common/interfaces/hexInnards/terrain'
 
 interface TerrainOption {
   terrain: Terrain;
-  subtype?: ForestVariations;
+  subtype?: SubtypeTypes;
   label: string;
 }
 
@@ -20,6 +20,11 @@ export default function TerrainTab({
       {
         terrain: WATER,
         label: "Water",
+      },
+      {
+        terrain: WATER,
+        subtype: ISLAND,
+        label: "Island",
       },
     ],
     [

@@ -3,11 +3,12 @@ import getRandom, { Rng } from "../utils/getRandom";
 import { ColorObject } from "@hexforge/common/interfaces/color";
 import getLandmarkDecor from "./decor/getLandmarkDecor";
 import { DecorItem } from "@hexforge/common/interfaces/render/decor";
-import { FOREST, HILLS, LIGHT, MOUNTAINS, PLAINS, SWAMP } from "@hexforge/common/interfaces/hexInnards/terrain";
+import { FOREST, HILLS, ISLAND, LIGHT, MOUNTAINS, PLAINS, SWAMP, WATER } from "@hexforge/common/interfaces/hexInnards/terrain";
 import getPlainsDecor from "./decor/getPlainsDecor";
 import getSwampDecor from "./decor/getSwampDecor";
 import getForestDecor from "./decor/getForestDecor";
 import getHillsDecor from "./decor/getHillsDecor";
+import getIslandDecor from "./decor/getIslandDecor";
 
 export default (rng: Rng, groundCover: GroundCover, hexIndex: number, colorPalette: ColorObject) => {
     const { landmark, background, subtype } = groundCover;
@@ -15,7 +16,9 @@ export default (rng: Rng, groundCover: GroundCover, hexIndex: number, colorPalet
 
     const startingDecor = landmark ? getLandmarkDecor(rng, landmark, hexIndex) : [] as DecorItem[];
 
-    if (background === PLAINS) {
+    if (background === WATER && subtype === ISLAND) {
+        return Array.from({ length: getRandom(rng, [1, 1, 2, 2, 3]) }).reduce(getIslandDecor(rng, hexIndex), startingDecor);
+    } else if (background === PLAINS) {
         return Array.from({ length: getRandom(rng, [0, 0, 0, 1, 1, 1, 2]) }).reduce(getPlainsDecor(rng, hexIndex), startingDecor);
     } else if (background === SWAMP) {
         return Array.from({ length: getRandom(rng, 8, 12) }).reduce(getSwampDecor(rng, hexIndex), startingDecor);

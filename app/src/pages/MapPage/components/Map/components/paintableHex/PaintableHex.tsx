@@ -9,7 +9,7 @@ import LandmarkDisplay from "./components/LandmarkDisplay";
 import PathDot from "./components/PathDot";
 import colorDictionary from "../../../../../../../../backend/server/controllers/render/colors/colorDictionary";
 import HexInfo from "@hexforge/common/interfaces/hex";
-import { TerrainWithSubtype, WATER, SWAMP, FOREST, HILLS, MOUNTAINS } from "@hexforge/common/interfaces/hexInnards/terrain";
+import { TerrainWithSubtype, WATER, SWAMP, FOREST, HILLS, MOUNTAINS, ISLAND } from "@hexforge/common/interfaces/hexInnards/terrain";
 
 interface Props {
   hex: HexInfo;
@@ -98,6 +98,9 @@ export default function PaintableHex({
       )}
 
       <LandmarkDisplay landmark={groundCover.landmark} terrain={image} subtype={groundCover.subtype} />
+      {groundCover.background === WATER && groundCover.subtype === ISLAND && (
+        <div className="island-marker" aria-hidden="true" />
+      )}
       {/* Fixed lanes: rivers on-centre, roads always shifted the same way so shared
           hexes don't change alignment and both stay visible side-by-side. */}
       <PathDot paths={groundCover.paths?.rivers} pathType="rivers" />

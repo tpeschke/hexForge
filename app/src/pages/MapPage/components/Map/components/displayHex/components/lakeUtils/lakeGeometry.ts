@@ -19,6 +19,8 @@ export interface Lake {
     w: number; h: number;
     polys: Pt[][];
     swampPolys: Pt[][];
+    /** Centers of island water hexes, relative to the lake bounding box. */
+    islands: Pt[];
     shoreEdges: Edge[];    // edges that touch land
     openEdges: Edge[];     // edges on the map boundary: water continues past these
     spines: Edge[];
@@ -58,6 +60,11 @@ export function buildLakes(
 ): Lake[] {
     const swampIds = new Set(
         waterHexes.filter(h => h.groundCover.background === ("swamp" as any)).map(h => h.index)
+    );
+    const islandIds = new Set(
+        waterHexes
+            .filter(h => h.groundCover.background === "water" && h.groundCover.subtype === "island")
+            .map(h => h.index)
     );
 
     const centerOf = (i: number): Pt => {
@@ -165,6 +172,7 @@ export function buildLakes(
             x, y, w, h,
             polys: ids.map(i => polys.get(i)!.map(rel)),
             swampPolys: ids.filter(i => swampIds.has(i)).map(i => polys.get(i)!.map(rel)),
+            islands: ids.filter(i => islandIds.has(i)).map(i => rel(centers.get(i)!)),
             shoreEdges: boundary.filter(v => !v.open).map(v => v.e),
             openEdges: boundary.filter(v => v.open).map(v => v.e),
             spines,
@@ -223,6 +231,27 @@ export interface LakeShapeOptions {
     smoothRadius?: number;  // how much sticking-out parts are rounded off (px)
     smoothChance?: number;  // 0..1: how much of the shoreline gets smoothed
     seed?: number;          // changes the shape; same seed = same lake
+    islandRadius?: number;  // base radius of the main in-hex island (keep under HEX_W)
+    islandWobble?: number;  // shoreline noise on island edges
+}
+
+/** One land blob used to carve an island (or a satellite) out of water. */
+interface IslandBlob {
+    cx: number;
+    cy: number;
+    r0: number;       // mean radius
+    sx: number;       // elliptical stretch on x (after rotation)
+    sy: number;       // elliptical stretch on y
+    angle: number;    // rotation of the ellipse
+    a1: number;       // 1st harmonic amplitude (lobes / bias)
+    a2: number;       // 2nd harmonic
+    a3: number;       // 3rd harmonic
+    p1: number;
+    p2: number;
+    p3: number;
+    noiseAmp: number; // extra angular noise
+    shore: number;    // along-shore wobble in px
+    seed: number;
 }
 
 // Smooth maximum: like Math.max, but rounds off the crease where two shapes meet
@@ -274,7 +303,107 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     const blend = opts.blend ?? 10;
     const smoothRadius = Math.round(opts.smoothRadius ?? 5);
     const smoothChance = opts.smoothChance ?? 0.45;
+    const islandRadius = opts.islandRadius ?? 10.5;
+    const islandWobble = opts.islandWobble ?? 3.2;
     const seed = (opts.seed ?? 0) * 7919 + lake.id + 1;
+
+    // Build each hex's island once: irregular main mass + optional satellite islets.
+    const islandBlobs: IslandBlob[] = [];
+    for (let i = 0; i < lake.islands.length; i++) {
+        const [cx0, cy0] = lake.islands[i];
+        const s = seed + 1009 * (i + 1);
+        const n = (k: number) => fbm(cx0 * 0.07 + k, cy0 * 0.07, s + k);
+
+        const cx = cx0 + n(1) * 3.2;
+        const cy = cy0 + n(2) * 3.2;
+        const r0 = islandRadius * (0.85 + 0.25 * (n(3) * 0.5 + 0.5));
+        const stretch = 0.72 + 0.45 * (n(4) * 0.5 + 0.5);
+        const angle = (n(5) * 0.5 + 0.5) * Math.PI;
+
+        islandBlobs.push({
+            cx, cy, r0,
+            sx: stretch,
+            sy: 1 / stretch,
+            angle,
+            a1: 0.12 + 0.18 * (n(6) * 0.5 + 0.5),
+            a2: 0.08 + 0.16 * (n(7) * 0.5 + 0.5),
+            a3: 0.04 + 0.10 * (n(8) * 0.5 + 0.5),
+            p1: n(9) * Math.PI,
+            p2: n(10) * Math.PI,
+            p3: n(11) * Math.PI,
+            noiseAmp: 0.08 + 0.10 * (n(12) * 0.5 + 0.5),
+            shore: islandWobble * (0.7 + 0.5 * (n(13) * 0.5 + 0.5)),
+            seed: s + 77,
+        });
+
+        // Chance of 0–2 smaller valence / satellite islets around the main mass.
+        const satRoll = n(20) * 0.5 + 0.5;
+        const satCount = satRoll < 0.35 ? 0 : satRoll < 0.72 ? 1 : 2;
+        for (let k = 0; k < satCount; k++) {
+            const sk = s + 500 + k * 97;
+            const sn = (t: number) => fbm(cx * 0.1 + t, cy * 0.1, sk + t);
+            const bearing = (sn(1) * 0.5 + 0.5) * Math.PI * 2 + k * 2.1;
+            // Sit clear of the main shore so they read as separate islets.
+            const dist = r0 * (1.4 + 0.55 * (sn(2) * 0.5 + 0.5));
+            const scx = cx + Math.cos(bearing) * dist;
+            const scy = cy + Math.sin(bearing) * dist;
+            const sr0 = r0 * (0.28 + 0.22 * (sn(3) * 0.5 + 0.5));
+            const sStretch = 0.75 + 0.4 * (sn(4) * 0.5 + 0.5);
+            islandBlobs.push({
+                cx: scx,
+                cy: scy,
+                r0: sr0,
+                sx: sStretch,
+                sy: 1 / sStretch,
+                angle: (sn(5) * 0.5 + 0.5) * Math.PI,
+                a1: 0.10 + 0.14 * (sn(6) * 0.5 + 0.5),
+                a2: 0.06 + 0.12 * (sn(7) * 0.5 + 0.5),
+                a3: 0.03 + 0.08 * (sn(8) * 0.5 + 0.5),
+                p1: sn(9) * Math.PI,
+                p2: sn(10) * Math.PI,
+                p3: sn(11) * Math.PI,
+                noiseAmp: 0.06 + 0.08 * (sn(12) * 0.5 + 0.5),
+                shore: islandWobble * 0.55,
+                seed: sk + 33,
+            });
+        }
+    }
+
+    /** Positive inside the land blob (used to punch holes in water). */
+    const blobEdge = (x: number, y: number, b: IslandBlob) => {
+        const dx = x - b.cx;
+        const dy = y - b.cy;
+        const c = Math.cos(b.angle);
+        const s = Math.sin(b.angle);
+        // Mild domain warp so the silhouette isn't a clean ellipse.
+        const wx = fbm(x / 18, y / 18, b.seed + 3) * (b.r0 * 0.22);
+        const wy = fbm(x / 18, y / 18, b.seed + 5) * (b.r0 * 0.22);
+        const lx = (dx + wx) * c + (dy + wy) * s;
+        const ly = -(dx + wx) * s + (dy + wy) * c;
+        const ang = Math.atan2(ly * b.sy, lx * b.sx);
+        const radial =
+            1 +
+            b.a1 * Math.cos(ang + b.p1) +
+            b.a2 * Math.cos(2 * ang + b.p2) +
+            b.a3 * Math.cos(3 * ang + b.p3) +
+            fbm(Math.cos(ang) * 1.7, Math.sin(ang) * 1.7, b.seed + 9) * b.noiseAmp;
+        const dist = Math.hypot(lx * b.sx, ly * b.sy);
+        return (
+            b.r0 * radial -
+            dist +
+            fbm(x / 11, y / 11, b.seed + 15) * b.shore
+        );
+    };
+
+    const carveIslands = (x: number, y: number, field: number) => {
+        if (islandBlobs.length === 0) return field;
+        let out = field;
+        for (const blob of islandBlobs) {
+            // Positive edge => land: fold into the water field as a hole.
+            out = Math.min(out, -blobEdge(x, y, blob));
+        }
+        return out;
+    };
 
     const raw = (x: number, y: number) => {
         let d = Infinity;
@@ -290,7 +419,7 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         }
 
         const fade = Math.min(1, d / inset);   // noise fades out near land
-        const base = d - inset + fbm(x * scale, y * scale, seed) * wobble * fade;
+        let base = d - inset + fbm(x * scale, y * scale, seed) * wobble * fade;
         if (lake.spines.length === 0) return base;
 
         let s = Infinity;
@@ -318,9 +447,10 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         }
     }
 
+    // Carve islands after shoreline smoothing so the blur doesn't swallow them.
     return (x: number, y: number) => {
         if (!lake.polys.some(p => inPoly(x, y, p))) return -Infinity;
-        return sampleGrid(blurred, gw, gh, x, y);
+        return carveIslands(x, y, sampleGrid(blurred, gw, gh, x, y));
     };
 }
 

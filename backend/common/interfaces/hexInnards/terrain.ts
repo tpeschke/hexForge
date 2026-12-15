@@ -1,8 +1,8 @@
 import { LandmarkBackgrounds } from "./landmarks";
 
 export type Terrain = NonVariantTerrain | VariantTerrain;
-export type NonVariantTerrain = Water | Swamp | Plains | Hills | Mountains;
-export type VariantTerrain = Forest;
+export type NonVariantTerrain = Swamp | Plains | Hills | Mountains;
+export type VariantTerrain = Water | Forest;
 
 export interface TerrainWithSubtype {
   background: Terrain;
@@ -24,7 +24,7 @@ export const HILLS: Hills = "hills";
 export const FOREST: Forest = "forest";
 export const MOUNTAINS: Mountains = "mountains";
 
-export type SubtypeTypes = ForestVariations | undefined;
+export type SubtypeTypes = ForestVariations | WaterVariations | undefined;
 export type SubtypesTypesWithoutUndefined = Exclude<SubtypeTypes, undefined>;
 
 export type ForestVariations = Heavy | Light;
@@ -34,3 +34,8 @@ export const HEAVY: Heavy = "heavy";
 
 export type Light = "light";
 export const LIGHT: Light = "light";
+
+export type WaterVariations = Island;
+
+export type Island = "island";
+export const ISLAND: Island = "island";
