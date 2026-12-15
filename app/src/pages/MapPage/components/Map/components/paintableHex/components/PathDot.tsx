@@ -1,9 +1,9 @@
-import { PathFacingOptions, PathTypes } from "@hexforge/common/interfaces/hex";
+import { PathFacingOptions, PaintPathTypes } from "@hexforge/common/interfaces/hex";
 import { Fragment } from "react";
 
 interface Props {
   paths: PathFacingOptions[] | undefined;
-  pathType: PathTypes,
+  pathType: PaintPathTypes,
   hexIndex?: string;
   offset?: number
 }
@@ -17,9 +17,9 @@ export default function PathDot({ paths, pathType, hexIndex, offset = 0 }: Props
   const topDictionary = [-40, -23, -7, 0, -7, -23];
   const leftDictionary = [0, 14, 14, 0, -14, -14];
 
-  const colors: Record<PathTypes, string> = {
+  const colors: Record<PaintPathTypes, string> = {
     rivers: "#425f73",
-    roads: "#C2B280"
+    roads: "#C2B280",
   };
 
   return (

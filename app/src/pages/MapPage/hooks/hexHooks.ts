@@ -5,7 +5,7 @@ import updateHexStyles, {
 } from "../utilities/updateHexStyles";
 import addPaths from "../utilities/updatePaths/addPaths";
 import deletePaths from "../utilities/updatePaths/deletePaths";
-import HexInfo, { PathTypes } from "@hexforge/common/interfaces/hex";
+import HexInfo, { PaintPathTypes } from "@hexforge/common/interfaces/hex";
 import { LandmarkBackgrounds } from "@hexforge/common/interfaces/hexInnards/landmarks";
 import { TerrainWithSubtype, WATER } from "@hexforge/common/interfaces/hexInnards/terrain";
 
@@ -26,7 +26,7 @@ export type PathPaintOptions = "add" | "delete";
 
 export type PathObject = {
   action: PathPaintOptions;
-  type: PathTypes;
+  type: PaintPathTypes;
 };
 
 export default function hexHooks(

@@ -1,11 +1,11 @@
-import HexInfo, { PathTypes, PathFacingOptions } from "@hexforge/common/interfaces/hex";
+import HexInfo, { PaintPathTypes, PathFacingOptions } from "@hexforge/common/interfaces/hex";
 
 export default function addPaths(
   id: string,
   previousHexIndex: number | null,
   setPreviousHexIndex: Function,
   hexesPerRow: number,
-  pathType: PathTypes
+  pathType: PaintPathTypes
 ) {
   return (hex: HexInfo, _: number, hexes: HexInfo[]): HexInfo => {
     if (!hex.groundCover.paths) {

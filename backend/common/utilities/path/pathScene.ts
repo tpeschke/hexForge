@@ -2,11 +2,12 @@ import { PathTypes } from "../../interfaces/hex";
 import { Piece, SceneItem, Layer, SceneKind, PathLayers, PlanOptions, PathScene, SceneType, SceneBridge, HEX_APOTHEM } from "../../interfaces/render/pathTypes";
 
 export const PATH_COLORS: Record<PathTypes, string> = {
+  mountains: "#708090",
   rivers: "#425f73",
   roads: "#C2B280",
 };
 
-export const DEFAULT_PATH_ORDER: PathTypes[] = ["rivers", "roads"];
+export const DEFAULT_PATH_ORDER: PathTypes[] = ["mountains", "rivers", "roads"];
 export const DEFAULT_STROKE_WIDTH = 6;
 const BORDER_OVERLAP = 3;
 const EXTENT_PADDING = 10;
@@ -26,10 +27,16 @@ function planPiece(piece: Piece, key: string, color: string, width: number, atBo
 }
 
 function planKind(layer: Layer, color: string, width: number): SceneKind {
-  const { kind, edges, routes, hub, hubIsJunction } = layer;
+  const { kind, edges, routes, spurs = [], hub, hubIsJunction } = layer;
 
   const items: SceneItem[] = routes.flatMap((route, r) =>
     route.map((piece, i) => planPiece(piece, `${edges[r]}-${i}`, color, width, i === 0))
+  );
+
+  items.push(
+    ...spurs.flatMap((route, r) =>
+      route.map((piece, i) => planPiece(piece, `spur-${r}-${i}`, color, width, false))
+    )
   );
 
   items.push({
