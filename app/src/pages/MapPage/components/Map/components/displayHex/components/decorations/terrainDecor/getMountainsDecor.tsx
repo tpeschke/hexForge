@@ -12,9 +12,9 @@ interface Props extends Mountain {
     neighbors: number[];
 }
 
-export function MountainComponent({ hexIndex, neighbors, imageIndex, size, top, left, color, isFlipped }: Props): React.JSX.Element {
+export function MountainComponent({ hexIndex, neighbors, imageIndex, size, top, left, color, isFlipped, isRemovable }: Props): React.JSX.Element {
     const { ref, left: x, top: y, visible } = useHexPlacement<HTMLDivElement>(
-        hexIndex, neighbors, { left, top, maxDistance: size * 2 }
+        hexIndex, neighbors, { left, top }
     )
 
     const mountain = mountains[imageIndex]
@@ -23,7 +23,7 @@ export function MountainComponent({ hexIndex, neighbors, imageIndex, size, top, 
     return (
         <div
             style={{
-                display: visible ? "block" : "none",
+                visibility: (!visible && isRemovable) ? "hidden" : "visible",
                 top: `${y ?? top}px`,
                 left: `${x ?? left}px`,
                 position: "absolute",

@@ -44,8 +44,8 @@ function getTreeObject(rng: Rng, hexIndex: number): Tree {
 
 function getLongGrassObject(rng: Rng, hexIndex: number, parentTreeTop: number, parentTreeLeft: number): LongGrass {
     const size = getRandom(rng, 15, 20);
-    const top = getRandom(rng, parentTreeTop - 7, parentTreeLeft + 7);
-    const left = getRandom(rng, parentTreeTop - 7, parentTreeLeft + 7);
+    const top = getRandom(rng, parentTreeTop - 7, parentTreeTop + 7);
+    const left = getRandom(rng, parentTreeLeft - 7, parentTreeLeft + 7);
 
     const color = colorDictionary.plants[getRandom(rng, 0, colorDictionary.plants.length - 1)];
     const imageIndex = getRandom(rng, 0, 9);

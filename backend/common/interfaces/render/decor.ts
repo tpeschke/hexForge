@@ -64,7 +64,8 @@ export interface Mountain extends DecorItem {
     size: number,
     top: number,
     left: number,
-    color: string
+    color: string,
+    isRemovable: boolean
 }
 
 export interface LongGrass extends DecorItem {

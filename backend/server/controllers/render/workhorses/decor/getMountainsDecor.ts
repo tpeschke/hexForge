@@ -4,14 +4,19 @@ import getRandom, { Rng } from "../../utils/getRandom";
 
 export default (rng: Rng, hexIndex: number, mountainColor: string) => {
     return (mountains: DecorItem[], _: any): DecorItem[] => {
-        return [...mountains, getMountainObject(rng, hexIndex, mountainColor)]
+        const mainMountain = getMountainObject(rng, hexIndex, mountainColor)
+
+        const lessMountains = Array.from({ length: getRandom(rng, 5, 8) }).map((_, index) => {
+            return getMountainObject(rng, hexIndex, mountainColor, true)
+        })
+        return [...mountains, mainMountain, ...lessMountains]
     }
 }
 
-export function getMountainObject(rng: Rng, hexIndex: number, mountainColor: string): Mountain {
-    const size = getRandom(rng, 100, 120);
-    const top = getRandom(rng, 0, 24);
-    const left = getRandom(rng, 15, 90 - size)
+export function getMountainObject(rng: Rng, hexIndex: number, mountainColor: string, lesserMountan: boolean = false): Mountain {
+    const size = lesserMountan ? getRandom(rng, 50, 75) : getRandom(rng, 80, 100);
+    const top = lesserMountan ? getRandom(rng, 0, 74) : 0
+    const left = lesserMountan ? getRandom(rng, 5, 74 - (size / 3)) : (size / 3) + getRandom(rng, -5, 15)
 
     const isFlipped = getRandom(rng, 0, 1) === 1;
     
@@ -26,6 +31,7 @@ export function getMountainObject(rng: Rng, hexIndex: number, mountainColor: str
         top,
         left,
         color,
-        isFlipped
+        isFlipped,
+        isRemovable: lesserMountan
     }
 }

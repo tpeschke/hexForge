@@ -23,7 +23,7 @@ export function BushComponent({ neighbors, hexIndex, size, top, left, color, ima
     return (
         <div
             style={{
-                display: visible ? "block" : "none",
+                visibility: visible ? "visible" : "hidden",
                 top: `${y ?? top}px`,
                 left: `${x ?? left}px`,
                 position: "absolute",
