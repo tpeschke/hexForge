@@ -106,7 +106,7 @@
   pointer-events: none;
 }
 
-/* Multi-hex island chains: larger, less regular mass; links match via PathDot. */
+/* Multi-hex island: larger, less regular mass; links match via PathDot. */
 .container .hex.painting .island-marker.island-chain-marker {
   width: 44px;
   height: 36px;

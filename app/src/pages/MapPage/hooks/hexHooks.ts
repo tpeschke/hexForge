@@ -66,7 +66,7 @@ export default function hexHooks(
 
   const updateHex = (id: string, index: number, clickOverride?: boolean) => {
     if ((isPainting || clickOverride) && terrainToPaint) {
-      // Island chains are terrain, but link across hexes like paths so two
+      // Large island are terrain, but link across hexes like paths so two
       // neighbouring chains stay separate unless you drag-connect them.
       if (isIslandChainTerrain(terrainToPaint)) {
         const withTerrain = rawHexes.map(updateHexStyles(id, terrainToPaint));

@@ -174,12 +174,6 @@ export default function Account() {
           )} */}
         </div>
       </div>
-      <div className="danger-zone">
-        <h2 className="warning">Danger Zone</h2>
-        <button className="warn" onClick={(_) => setShowModal(!showModal)}>
-          Delete Account
-        </button>
-      </div>
 
       <Modal showModal={showModal}>
         <div className="warning-modal">

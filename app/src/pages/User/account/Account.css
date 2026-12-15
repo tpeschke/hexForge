@@ -3,6 +3,10 @@
   padding: 15px;
 }
 
+.account.page {
+  min-height: unset;
+}
+
 .account > span {
   display: flex;
   align-items: center;

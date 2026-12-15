@@ -29,7 +29,7 @@ export default function TerrainTab({
       {
         terrain: WATER,
         subtype: ISLANDS,
-        label: "Island Chain",
+        label: "Large Island",
       },
     ],
     [

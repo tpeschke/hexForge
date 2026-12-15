@@ -8,7 +8,7 @@ export const PATH_COLORS: Record<PathTypes, string> = {
   roads: "#C2B280",
 };
 
-/** Paint-view stroke colors for user-editable path overlays (includes island chains). */
+/** Paint-view stroke colors for user-editable path overlays (includes large island). */
 export const PAINT_PATH_COLORS: Record<"rivers" | "roads" | "islands", string> = {
   rivers: PATH_COLORS.rivers,
   roads: PATH_COLORS.roads,

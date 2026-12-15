@@ -42,7 +42,7 @@ export type Island = "island";
 export const ISLAND: Island = "island";
 
 /**
- * Multi-hex island chain. Painted like terrain, but linked with path-style
+ * Multi-hex islands. Painted like terrain, but linked with path-style
  * edge facings so two chains can sit next to each other without merging.
  */
 export type Islands = "islands";
