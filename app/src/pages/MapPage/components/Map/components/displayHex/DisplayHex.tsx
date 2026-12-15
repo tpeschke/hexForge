@@ -36,7 +36,6 @@ export default ({
     const childComponents = useMemo(() => {
         const { seed, hexes, swampColors, mountainColor } = renderedMap
         const mountainPlan = planMountainRidges(hexes, hexesPerRow, seed)
-        const tint = mountainColor ?? "#808080"
 
         const displayHexes = hexes.map((hex) => {
             if (hex.groundCover.background !== MOUNTAINS) {
@@ -53,7 +52,7 @@ export default ({
                 paths?.mountains,
                 hex.index,
                 createRng(seed * 10007 + hex.index),
-                tint
+                mountainColor
             )
             return {
                 ...hex,

@@ -19,7 +19,7 @@ export default function PathDot({ paths, pathType, hexIndex, offset = 0 }: Props
 
   const colors: Record<PaintPathTypes, string> = {
     rivers: "#425f73",
-    roads: "#C2B280",
+    roads: "#C2B280"
   };
 
   return (
