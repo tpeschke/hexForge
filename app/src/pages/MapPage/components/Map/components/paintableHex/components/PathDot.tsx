@@ -5,8 +5,8 @@ interface Props {
   paths: PathFacingOptions[] | undefined;
   pathType: keyof PathTypeObject;
   hexIndex?: string;
-  /** Override stroke width (e.g. wider river under a narrower road on the same hex). */
-  strokeWidth?: number;
+  /** Fixed world-space shift so this path type always sits in the same lane. */
+  offset?: number;
 }
 
 /** Degrees clockwise from up — same facing order as path connection data. */
@@ -14,8 +14,8 @@ const FACING_ANGLES = [0, 60, 120, 180, 240, 300] as const;
 
 /** Reach just past the hex edge so neighbouring segments meet cleanly. */
 const EDGE_LENGTH = 42;
-const DEFAULT_STROKE_WIDTH = 5;
-const EXTENT = EDGE_LENGTH + 12;
+const STROKE_WIDTH = 5;
+const EXTENT = EDGE_LENGTH + STROKE_WIDTH + 4;
 
 function edgePoint(angleDeg: number, length: number) {
   const rad = (angleDeg * Math.PI) / 180;
@@ -25,12 +25,7 @@ function edgePoint(angleDeg: number, length: number) {
   };
 }
 
-export default function PathDot({
-  paths,
-  pathType,
-  hexIndex,
-  strokeWidth = DEFAULT_STROKE_WIDTH,
-}: Props) {
+export default function PathDot({ paths, pathType, hexIndex, offset = 0 }: Props) {
   if (!paths) {
     return null;
   }
@@ -45,7 +40,10 @@ export default function PathDot({
   const ends = active.map((index) => edgePoint(FACING_ANGLES[index], EDGE_LENGTH));
 
   return (
-    <div className="path-dot">
+    <div
+      className="path-dot"
+      style={offset ? { transform: `translate(${offset}px, ${offset * 0.35}px)` } : undefined}
+    >
       <svg
         className="path-svg path-svg-paint"
         width={EXTENT * 2}
@@ -71,7 +69,7 @@ export default function PathDot({
                   x2={end.x}
                   y2={end.y}
                   stroke={color}
-                  strokeWidth={strokeWidth}
+                  strokeWidth={STROKE_WIDTH}
                   strokeLinecap="butt"
                 />
               ))}
@@ -79,7 +77,7 @@ export default function PathDot({
                 className={"path-junction" + pieceClass}
                 cx={0}
                 cy={0}
-                r={strokeWidth * 0.9}
+                r={STROKE_WIDTH * 0.9}
                 fill={color}
               />
             </>
@@ -93,7 +91,7 @@ export default function PathDot({
               }
               fill="none"
               stroke={color}
-              strokeWidth={strokeWidth}
+              strokeWidth={STROKE_WIDTH}
               strokeLinecap="butt"
               strokeLinejoin="round"
             />
