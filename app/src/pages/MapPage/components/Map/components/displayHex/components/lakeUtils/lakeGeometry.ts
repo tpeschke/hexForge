@@ -704,7 +704,8 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             (0.15 + 1.55 * (0.5 + 0.5 * fbm(Math.cos(ang) * 2.8, Math.sin(ang) * 2.8, massSeed + 8))) /
             Math.max(0.32, radial);
 
-        // Coastal bites punch irregular bays into the mass.
+        // Coastal bites punch irregular bays — strongest near the shore so
+        // they don't sever a thin stroke into disconnected pieces.
         let biteCut = 0;
         for (const bite of lobes.bites) {
             const bd = Math.hypot(x - bite.cx, y - bite.cy);
@@ -712,8 +713,16 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                 bite.r *
                 (0.85 + 0.35 * fbm(x / 14, y / 14, bite.seed + 2));
             if (bd < br * 1.6) {
-                biteCut = Math.max(biteCut, (br - bd) * 1.15);
+                const shoreFade = Math.min(1, Math.max(0, d / (HEX_H * 0.55)));
+                biteCut = Math.max(biteCut, (br - bd) * 1.05 * shoreFade);
             }
+        }
+
+        // Soft core along hex centers keeps one stroke path-connected even
+        // when fjords/bites dig deep into the silhouette.
+        let core = -Infinity;
+        for (const [cx, cy] of mass.centers) {
+            core = Math.max(core, HEX_H * 0.32 - Math.hypot(x - cx, y - cy));
         }
 
         // Near a neighbour mass, keep the corridor even after warp.
@@ -722,7 +731,7 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             : 0;
 
         const fade = Math.min(1, Math.max(0, d / (localInset + 8)));
-        return (
+        const coast =
             d -
             localInset -
             biteCut -
@@ -730,8 +739,8 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             fbm(x * scale * 1.05, y * scale * 1.05, massSeed) * islandWobble * 3.4 * fade +
             fbm(x / 10, y / 10, massSeed + 19) * 7.5 +
             fbm(x / 5, y / 5, massSeed + 23) * 3.6 +
-            fbm(x / 3.5, y / 3.5, massSeed + 29) * 1.8
-        );
+            fbm(x / 3.5, y / 3.5, massSeed + 29) * 1.8;
+        return Math.max(coast, core);
     };
 
     const rawIslandLand = (x: number, y: number) => {
