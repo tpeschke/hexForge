@@ -417,14 +417,14 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     const smoothChance = opts.smoothChance ?? 0.45;
     const islandRadius = opts.islandRadius ?? 10.5;
     const islandWobble = opts.islandWobble ?? 3.2;
-    // Water margin from the (warped) exterior; stay under ~half apothem so
-    // unlinked neighbouring masses don't fuse across a shared hex edge.
-    const islandMassInset = opts.islandMassInset ?? 7.5;
-    const islandMassWarp = opts.islandMassWarp ?? 16;
-    const islandMassBlur = Math.round(opts.islandMassBlur ?? 4);
+    // Water margin from the (warped) exterior. Soft overhang + deep fjords
+    // break the hex silhouette; the gap corridor still keeps strokes apart.
+    const islandMassInset = opts.islandMassInset ?? 6.5;
+    const islandMassWarp = opts.islandMassWarp ?? 26;
+    const islandMassBlur = Math.round(opts.islandMassBlur ?? 5);
     // Hard corridor on edges facing another unlinked island-chain stroke.
     // Must survive blur so adjacent masses don't fuse into an isthmus.
-    const islandMassGap = opts.islandMassGap ?? 7.5;
+    const islandMassGap = opts.islandMassGap ?? 8;
     const seed = (opts.seed ?? 0) * 7919 + lake.id + 1;
 
     const pushIslandBlob = (
@@ -510,23 +510,27 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         mx /= Math.max(1, mass.centers.length);
         my /= Math.max(1, mass.centers.length);
 
-        // Strong radial lobes + stretch so the silhouette isn't a hex union.
-        const stretch = 0.55 + 0.7 * (n(16) * 0.5 + 0.5);
+        // Extreme stretch + multi-harmonic lobes so the silhouette isn't a hex union.
+        const stretch = 0.38 + 1.05 * (n(16) * 0.5 + 0.5);
         const lobes = {
-            a1: 0.28 + 0.38 * (n(6) * 0.5 + 0.5),
-            a2: 0.18 + 0.32 * (n(7) * 0.5 + 0.5),
-            a3: 0.12 + 0.24 * (n(8) * 0.5 + 0.5),
-            a4: 0.08 + 0.18 * (n(14) * 0.5 + 0.5),
+            a1: 0.38 + 0.48 * (n(6) * 0.5 + 0.5),
+            a2: 0.26 + 0.42 * (n(7) * 0.5 + 0.5),
+            a3: 0.18 + 0.34 * (n(8) * 0.5 + 0.5),
+            a4: 0.12 + 0.26 * (n(14) * 0.5 + 0.5),
+            a5: 0.08 + 0.18 * (n(21) * 0.5 + 0.5),
             p1: n(9) * Math.PI,
             p2: n(10) * Math.PI,
             p3: n(11) * Math.PI,
             p4: n(15) * Math.PI,
+            p5: n(22) * Math.PI,
             sx: stretch,
             sy: 1 / stretch,
             angle: (n(17) * 0.5 + 0.5) * Math.PI,
-            cx: mx + n(18) * 6,
-            cy: my + n(19) * 6,
+            cx: mx + n(18) * 10,
+            cy: my + n(19) * 10,
             seed: s,
+            // Soft spill past the hex edge on fat lobes (px).
+            overhang: 10 + 14 * (n(23) * 0.5 + 0.5),
         };
 
         // Interior bulges — keep radius under ~apothem so unlinked neighbours
@@ -535,28 +539,46 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             const [hx, hy] = mass.centers[i];
             const hs = s + 111 * (i + 1);
             const hn = (k: number) => fbm(hx * 0.08 + k, hy * 0.08, hs + k);
-            const stretch = 0.58 + 0.6 * (hn(4) * 0.5 + 0.5);
+            const bStretch = 0.42 + 0.9 * (hn(4) * 0.5 + 0.5);
             islandBlobs.push({
-                cx: hx + hn(1) * 4.2,
-                cy: hy + hn(2) * 4.2,
-                r0: (HEX_H * 0.62) * (0.8 + 0.35 * (hn(3) * 0.5 + 0.5)),
-                sx: stretch,
-                sy: 1 / stretch,
+                cx: hx + hn(1) * 5.5,
+                cy: hy + hn(2) * 5.5,
+                r0: (HEX_H * 0.58) * (0.75 + 0.45 * (hn(3) * 0.5 + 0.5)),
+                sx: bStretch,
+                sy: 1 / bStretch,
                 angle: (hn(5) * 0.5 + 0.5) * Math.PI,
-                a1: 0.16 + 0.24 * (hn(6) * 0.5 + 0.5),
-                a2: 0.10 + 0.20 * (hn(7) * 0.5 + 0.5),
-                a3: 0.06 + 0.14 * (hn(8) * 0.5 + 0.5),
+                a1: 0.22 + 0.32 * (hn(6) * 0.5 + 0.5),
+                a2: 0.14 + 0.26 * (hn(7) * 0.5 + 0.5),
+                a3: 0.08 + 0.18 * (hn(8) * 0.5 + 0.5),
                 p1: hn(9) * Math.PI,
                 p2: hn(10) * Math.PI,
                 p3: hn(11) * Math.PI,
-                noiseAmp: 0.12 + 0.14 * (hn(12) * 0.5 + 0.5),
-                shore: islandWobble * (0.9 + 0.6 * (hn(13) * 0.5 + 0.5)),
+                noiseAmp: 0.16 + 0.18 * (hn(12) * 0.5 + 0.5),
+                shore: islandWobble * (1.1 + 0.8 * (hn(13) * 0.5 + 0.5)),
                 seed: hs + 77,
             });
         }
 
+        // Coastal bites: negative blobs that carve deep irregular bays.
+        const biteCount = 2 + Math.floor((n(24) * 0.5 + 0.5) * 3);
+        const bites: { cx: number; cy: number; r: number; seed: number }[] = [];
+        for (let k = 0; k < biteCount; k++) {
+            const bk = s + 900 + k * 131;
+            const bn = (t: number) => fbm(mx * 0.09 + t, my * 0.09, bk + t);
+            const hub = mass.centers[Math.floor((bn(0) * 0.5 + 0.5) * mass.centers.length) % mass.centers.length]
+                ?? [mx, my];
+            const bearing = (bn(1) * 0.5 + 0.5) * Math.PI * 2 + k * 1.7;
+            const dist = HEX_W * (0.55 + 0.55 * (bn(2) * 0.5 + 0.5));
+            bites.push({
+                cx: hub[0] + Math.cos(bearing) * dist,
+                cy: hub[1] + Math.sin(bearing) * dist,
+                r: HEX_H * (0.28 + 0.38 * (bn(3) * 0.5 + 0.5)),
+                seed: bk,
+            });
+        }
+
         const satRoll = n(20) * 0.5 + 0.5;
-        const satCount = satRoll < 0.18 ? 0 : satRoll < 0.55 ? 1 : 2;
+        const satCount = satRoll < 0.12 ? 0 : satRoll < 0.45 ? 1 : satRoll < 0.78 ? 2 : 3;
         for (let k = 0; k < satCount; k++) {
             const sk = s + 500 + k * 97;
             const sn = (t: number) => fbm(cx0 * 0.1 + t, cy0 * 0.1, sk + t);
@@ -564,11 +586,11 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                 ?? [cx0, cy0];
             const bearing = (sn(1) * 0.5 + 0.5) * Math.PI * 2 + k * 2.1;
             // Sit near the coast, not out toward a neighbouring unlinked mass.
-            const dist = HEX_W * (0.45 + 0.35 * (sn(2) * 0.5 + 0.5));
+            const dist = HEX_W * (0.4 + 0.4 * (sn(2) * 0.5 + 0.5));
             const scx = hub[0] + Math.cos(bearing) * dist;
             const scy = hub[1] + Math.sin(bearing) * dist;
-            const sr0 = islandRadius * (0.4 + 0.3 * (sn(3) * 0.5 + 0.5));
-            const sStretch = 0.65 + 0.55 * (sn(4) * 0.5 + 0.5);
+            const sr0 = islandRadius * (0.35 + 0.4 * (sn(3) * 0.5 + 0.5));
+            const sStretch = 0.5 + 0.85 * (sn(4) * 0.5 + 0.5);
             islandBlobs.push({
                 cx: scx,
                 cy: scy,
@@ -576,19 +598,19 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                 sx: sStretch,
                 sy: 1 / sStretch,
                 angle: (sn(5) * 0.5 + 0.5) * Math.PI,
-                a1: 0.12 + 0.18 * (sn(6) * 0.5 + 0.5),
-                a2: 0.08 + 0.16 * (sn(7) * 0.5 + 0.5),
-                a3: 0.04 + 0.12 * (sn(8) * 0.5 + 0.5),
+                a1: 0.16 + 0.24 * (sn(6) * 0.5 + 0.5),
+                a2: 0.10 + 0.20 * (sn(7) * 0.5 + 0.5),
+                a3: 0.06 + 0.16 * (sn(8) * 0.5 + 0.5),
                 p1: sn(9) * Math.PI,
                 p2: sn(10) * Math.PI,
                 p3: sn(11) * Math.PI,
-                noiseAmp: 0.10 + 0.12 * (sn(12) * 0.5 + 0.5),
-                shore: islandWobble * 0.75,
+                noiseAmp: 0.12 + 0.16 * (sn(12) * 0.5 + 0.5),
+                shore: islandWobble * 0.9,
                 seed: sk + 33,
             });
         }
 
-        return lobes;
+        return { ...lobes, bites };
     });
 
     /** Positive inside the land blob (used to punch holes in water). */
@@ -618,9 +640,9 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     };
 
     /**
-     * Solid fill for a path-linked island mass. Domain-warp + radial lobes +
-     * variable inset turn the hex union into a weird coastline; the hard hex
-     * clip is only a soft containment after warp. Gap edges stay water.
+     * Solid fill for a path-linked island mass. Heavy domain-warp, multi-lobe
+     * stretch, soft overhang past hex edges, deep fjords, and coastal bites
+     * break the hex silhouette. Gap edges stay water.
      */
     const massLand = (
         x: number,
@@ -636,19 +658,23 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             return -islandMassGap + gapDist - 1.5;
         }
 
-        const warp =
+        // Two-scale domain warp so the coast wanders at bay and headland scales.
+        const warpLo =
             islandMassWarp *
-            (0.85 + 0.4 * (fbm(x / 36, y / 36, massSeed + 2) * 0.5 + 0.5));
-        const qx = x + fbm(x / 18, y / 18, massSeed + 1) * warp;
-        const qy = y + fbm(x / 18, y / 18, massSeed + 3) * warp;
+            (0.9 + 0.45 * (fbm(x / 48, y / 48, massSeed + 2) * 0.5 + 0.5));
+        const warpHi = islandMassWarp * 0.35;
+        const qx =
+            x +
+            fbm(x / 22, y / 22, massSeed + 1) * warpLo +
+            fbm(x / 9, y / 9, massSeed + 41) * warpHi;
+        const qy =
+            y +
+            fbm(x / 22, y / 22, massSeed + 3) * warpLo +
+            fbm(x / 9, y / 9, massSeed + 43) * warpHi;
 
         let d = Infinity;
         for (const e of mass.shoreEdges) d = Math.min(d, distToSeg(qx, qy, e));
         const inside = mass.polys.some(p => inPoly(qx, qy, p));
-        if (!inside) {
-            // Outside the warped hex union: stay water (negative land).
-            return -islandMassInset - d;
-        }
 
         // Stretch the lobe frame so bays/headlands aren't hex-aligned.
         const c = Math.cos(lobes.angle);
@@ -662,26 +688,49 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             lobes.a2 * Math.cos(2 * ang + lobes.p2) +
             lobes.a3 * Math.cos(3 * ang + lobes.p3) +
             lobes.a4 * Math.cos(4 * ang + lobes.p4) +
-            fbm(Math.cos(ang) * 1.4, Math.sin(ang) * 1.4, massSeed + 31) * 0.12;
-        // Deep bays / fat headlands — inset swings hard with the lobes.
+            lobes.a5 * Math.cos(5 * ang + lobes.p5) +
+            fbm(Math.cos(ang) * 1.6, Math.sin(ang) * 1.6, massSeed + 31) * 0.22;
+
+        if (!inside) {
+            // Soft overhang: fat lobes can spill past the hex edge.
+            const spill = lobes.overhang * Math.max(0, radial - 0.85);
+            if (d > spill) return -islandMassInset - d;
+            d = spill - d; // treat as inside by the overhang amount
+        }
+
+        // Deep fjords / fat headlands — inset swings hard with the lobes.
         const localInset =
             islandMassInset *
-            (0.25 + 1.15 * (0.5 + 0.5 * fbm(Math.cos(ang) * 2.4, Math.sin(ang) * 2.4, massSeed + 8))) /
-            Math.max(0.45, radial);
+            (0.15 + 1.55 * (0.5 + 0.5 * fbm(Math.cos(ang) * 2.8, Math.sin(ang) * 2.8, massSeed + 8))) /
+            Math.max(0.32, radial);
+
+        // Coastal bites punch irregular bays into the mass.
+        let biteCut = 0;
+        for (const bite of lobes.bites) {
+            const bd = Math.hypot(x - bite.cx, y - bite.cy);
+            const br =
+                bite.r *
+                (0.85 + 0.35 * fbm(x / 14, y / 14, bite.seed + 2));
+            if (bd < br * 1.6) {
+                biteCut = Math.max(biteCut, (br - bd) * 1.15);
+            }
+        }
 
         // Near a neighbour mass, keep the corridor even after warp.
-        const gapBoost = gapDist < islandMassGap * 2.2
-            ? (islandMassGap * 2.2 - gapDist) * 0.85
+        const gapBoost = gapDist < islandMassGap * 2.4
+            ? (islandMassGap * 2.4 - gapDist) * 0.95
             : 0;
 
-        const fade = Math.min(1, Math.max(0, d / (localInset + 6)));
+        const fade = Math.min(1, Math.max(0, d / (localInset + 8)));
         return (
             d -
             localInset -
+            biteCut -
             gapBoost +
-            fbm(x * scale * 1.05, y * scale * 1.05, massSeed) * islandWobble * 2.8 * fade +
-            fbm(x / 11, y / 11, massSeed + 19) * 5.5 +
-            fbm(x / 6, y / 6, massSeed + 23) * 2.8
+            fbm(x * scale * 1.05, y * scale * 1.05, massSeed) * islandWobble * 3.4 * fade +
+            fbm(x / 10, y / 10, massSeed + 19) * 7.5 +
+            fbm(x / 5, y / 5, massSeed + 23) * 3.6 +
+            fbm(x / 3.5, y / 3.5, massSeed + 29) * 1.8
         );
     };
 
