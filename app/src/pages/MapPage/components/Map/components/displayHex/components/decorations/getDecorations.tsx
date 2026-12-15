@@ -12,6 +12,7 @@ import getBoulder from "./terrainDecor/getBoulder";
 export default (hex: RenderedHex, hexIndex: number) => {
     const { decorations, neighbors } = hex
 
+    // Mountain ridges are drawn by DisplayPath, not decorations.
     return decorations.map((decor, index) => {
         if (decor.type === 'landmark') {
             const landmark = decor as Landmark
@@ -34,13 +35,7 @@ export default (hex: RenderedHex, hexIndex: number) => {
         } else if (decor.type === 'hill') {
             const hill = decor as Hill
             return getHillsDecor(hill, hexIndex, index, neighbors)
-        }
-        // Mountain ridges are drawn by DisplayPath, not decorations.
-        // else if (decor.type === 'mountain') {
-        //     const mountain = decor as Mountain
-        //     return getMountainsDecor(mountain, hexIndex, index, neighbors)
-        // }
-        else if (decor.type === 'longGrass') {
+        } else if (decor.type === 'longGrass') {
             const longGrass = decor as LongGrass
             return getLongGrassDecor(longGrass, hexIndex, index, neighbors)
         }

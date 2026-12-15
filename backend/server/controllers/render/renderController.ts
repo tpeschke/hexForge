@@ -6,8 +6,10 @@ import getRandom, { createRng } from "./utils/getRandom";
 import colorDictionary from "./colors/colorDictionary";
 import getBlur from "./workhorses/getBlur";
 import { getPaths, planMountainRidges } from "./workhorses/getPaths";
+import { mountainsFromPathLayers } from "./workhorses/paths/mountainPathDecor";
 import { makeHexNeighbors } from "./utils/makeHexNeighbors";
 import getDecorations from "./workhorses/getDecorations";
+import { MOUNTAINS } from "@hexforge/common/interfaces/hexInnards/terrain";
 
 interface RequestWithBody extends Request {
     body: RawMap
@@ -40,14 +42,24 @@ export async function renderMap(request: RequestWithBody, response: Response) {
         mountainColor: colorPalette.mountainColor,
         hexes: hexes.map((hex, hexIndex) => {
             const paths = getPaths(hex, dimensions.hexesPerRow, seedToUse, hexes, mountainPlan[hexIndex]);
+            const baseDecor = getDecorations(rng, hex.groundCover, hexIndex, colorPalette);
+            const mountainDecor =
+                hex.groundCover.background === MOUNTAINS
+                    ? mountainsFromPathLayers(
+                        paths?.mountains,
+                        hexIndex,
+                        createRng(seedToUse * 10007 + hexIndex),
+                        colorPalette.mountainColor
+                    )
+                    : [];
 
             return {
                 ...hex,
                 neighbors: neighborIndices(hexIndex),
                 blurs: getBlur(hex.groundCover.background, colorPalette, rng),
                 paths,
-                // Mountain sprites are rendered from path layers in DisplayPath.
-                decorations: getDecorations(rng, hex.groundCover, hexIndex, colorPalette),
+                // Mountain sprites are path-derived and rendered by DisplayPath (not getDecorations).
+                decorations: [...baseDecor, ...mountainDecor],
             }
         })
     }
