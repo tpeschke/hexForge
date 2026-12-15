@@ -17,6 +17,8 @@ export interface RenderedMap extends ApiMap {
     hexes: RenderedHex[],
     seed: number,
     swampColors: [string, string],
+    /** Used to tint mountain decorations along ridge paths. */
+    mountainColor: string,
 }
 
 export type NeighorIndices = (index: number) => number[]

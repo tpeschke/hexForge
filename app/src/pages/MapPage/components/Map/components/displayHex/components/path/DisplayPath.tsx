@@ -3,6 +3,7 @@ import "../../../Hex.css";
 import type { RenderedHex } from "@hexforge/common/interfaces/hex";
 import { MOUNTAINS } from "@hexforge/common/interfaces/hexInnards/terrain";
 import { getPathPlacement } from "@hexforge/common/utilities/path/pathPlacement";
+import type { PathLayers } from "@hexforge/common/interfaces/render/pathTypes";
 import {
   getPaths,
   planMountainRidges,
@@ -18,26 +19,44 @@ interface Props {
   mountainPlan?: number[][];
 }
 
+/** Mountains are drawn as decorations along the ridge, not as SVG strokes. */
+function strokeLayers(paths: PathLayers): PathLayers {
+  const { mountains: _omit, ...rest } = paths;
+  return rest;
+}
+
+export function resolveMountainPaths(
+  hex: RenderedHex,
+  hexes: RenderedHex[],
+  hexesPerRow: number,
+  seed: number,
+  mountainPlan?: number[][]
+): PathLayers | undefined {
+  if (hex.groundCover.background !== MOUNTAINS) {
+    return hex.paths;
+  }
+
+  const facings =
+    mountainPlan?.[hex.index] ?? planMountainRidges(hexes, hexesPerRow, seed)[hex.index];
+  const generated = getPaths(hex, hexesPerRow, seed, hexes, facings);
+  if (!generated) {
+    return hex.paths;
+  }
+
+  return { ...hex.paths, ...generated };
+}
+
 export default function DisplayPath({ hex, hexes, hexesPerRow, seed, mountainPlan }: Props) {
   const { index } = hex;
 
-  const paths = useMemo(() => {
-    if (hex.groundCover.background !== MOUNTAINS) {
-      return hex.paths;
-    }
+  const paths = useMemo(
+    () => resolveMountainPaths(hex, hexes, hexesPerRow, seed, mountainPlan),
+    [hex, hexes, hexesPerRow, seed, mountainPlan]
+  );
 
-    const facings =
-      mountainPlan?.[index] ?? planMountainRidges(hexes, hexesPerRow, seed)[index];
-    const generated = getPaths(hex, hexesPerRow, seed, hexes, facings);
-    if (!generated) {
-      return hex.paths;
-    }
+  const drawable = useMemo(() => (paths ? strokeLayers(paths) : undefined), [paths]);
 
-    // Always prefer the sparse ridge plan for mountains (keeps rivers/roads).
-    return { ...hex.paths, ...generated };
-  }, [hex, hexes, hexesPerRow, seed, mountainPlan, index]);
-
-  if (!paths) {
+  if (!drawable || Object.values(drawable).every((layers) => !layers?.length)) {
     return null;
   }
 
@@ -48,7 +67,7 @@ export default function DisplayPath({ hex, hexes, hexesPerRow, seed, mountainPla
       className="square path"
       style={{ left: `${left}px`, top: `${top}px`, zIndex: 2, overflow: "visible" }}
     >
-      <RenderPath layers={paths} hexIndex={`${index}`} />
+      <RenderPath layers={drawable} hexIndex={`${index}`} />
     </div>
   );
 }

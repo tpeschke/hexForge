@@ -2,15 +2,15 @@ import { PathTypes } from "../../interfaces/hex";
 import { Piece, SceneItem, Layer, SceneKind, PathLayers, PlanOptions, PathScene, SceneType, SceneBridge, HEX_APOTHEM } from "../../interfaces/render/pathTypes";
 
 export const PATH_COLORS: Record<PathTypes, string> = {
-  // Dark charcoal so ridges read on top of the soft mountain blur.
+  // Mountains are drawn as decorations, not strokes — color kept for completeness.
   mountains: "#2a2a2a",
   rivers: "#425f73",
   roads: "#C2B280",
 };
 
-export const DEFAULT_PATH_ORDER: PathTypes[] = ["mountains", "rivers", "roads"];
+/** Stroke path types only; mountain ridges render as decorations along the path. */
+export const DEFAULT_PATH_ORDER: PathTypes[] = ["rivers", "roads"];
 export const DEFAULT_STROKE_WIDTH = 6;
-/** Mountains need a heavier stroke to read as ridges rather than hairlines. */
 export const PATH_STROKE_WIDTH: Record<PathTypes, number> = {
   mountains: 9,
   rivers: DEFAULT_STROKE_WIDTH,

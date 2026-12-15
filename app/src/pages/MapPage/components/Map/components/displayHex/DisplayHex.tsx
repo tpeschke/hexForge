@@ -4,12 +4,15 @@ import DisplayLabel from "../DisplayLabel";
 import DisplayBaseHex from "./components/DisplayBaseHex";
 import DisplayHexBlur from "./components/blurs/DisplayHexBlur";
 import DisplayHexDecoration from "./components/decorations/DisplayHexDecoration";
-import DisplayPath from "./components/path/DisplayPath";
+import DisplayPath, { resolveMountainPaths } from "./components/path/DisplayPath";
 import DisplayWater from "./components/DisplayWater";
 import { getMapSize } from "../utils/multiplicationAmounts";
 import DisplayHexBorders from "./components/DisplayHexBorders";
 import { RenderedMap } from "@hexforge/common/interfaces/map";
+import { MOUNTAINS } from "@hexforge/common/interfaces/hexInnards/terrain";
 import { planMountainRidges } from "../../../../../../../../backend/server/controllers/render/workhorses/getPaths";
+import { mountainsFromPathLayers } from "../../../../../../../../backend/server/controllers/render/workhorses/paths/mountainPathDecor";
+import { createRng } from "../../../../../../../../backend/server/controllers/render/utils/getRandom";
 
 interface Props {
     renderedMap: RenderedMap | null;
@@ -31,13 +34,41 @@ export default ({
     }
 
     const childComponents = useMemo(() => {
-        const { seed, hexes, swampColors } = renderedMap
+        const { seed, hexes, swampColors, mountainColor } = renderedMap
         const mountainPlan = planMountainRidges(hexes, hexesPerRow, seed)
+        const tint = mountainColor ?? "#808080"
+
+        const displayHexes = hexes.map((hex) => {
+            if (hex.groundCover.background !== MOUNTAINS) {
+                return hex
+            }
+
+            const paths = resolveMountainPaths(hex, hexes, hexesPerRow, seed, mountainPlan)
+            const hasMountainDecor = hex.decorations.some((d) => d.type === "mountain")
+            if (hasMountainDecor) {
+                return { ...hex, paths }
+            }
+
+            const mountainDecor = mountainsFromPathLayers(
+                paths?.mountains,
+                hex.index,
+                createRng(seed * 10007 + hex.index),
+                tint
+            )
+            return {
+                ...hex,
+                paths,
+                decorations: [
+                    ...hex.decorations.filter((d) => d.type !== "mountain"),
+                    ...mountainDecor,
+                ],
+            }
+        })
 
         return (
             <>
                 {
-                    hexes.map((hex) => (
+                    displayHexes.map((hex) => (
                         <DisplayBaseHex
                             key={`${hex.id}-base`}
                             hex={hex}
@@ -51,7 +82,7 @@ export default ({
                     ))
                 }
                 {
-                    hexes.map((hex) => (
+                    displayHexes.map((hex) => (
                         <DisplayHexBlur
                             key={`${hex.id}-blur`}
                             hex={hex}
@@ -60,11 +91,11 @@ export default ({
                     ))
                 }
                 {
-                    hexes.map((hex) => (
+                    displayHexes.map((hex) => (
                         <DisplayPath
                             key={`${hex.id}-path`}
                             hex={hex}
-                            hexes={hexes}
+                            hexes={displayHexes}
                             hexesPerRow={hexesPerRow}
                             seed={seed}
                             mountainPlan={mountainPlan}
@@ -73,14 +104,14 @@ export default ({
                 }
 
                 <DisplayWater
-                    hexes={hexes}
+                    hexes={displayHexes}
                     hexesPerRow={hexesPerRow}
                     renderSeed={seed}
                     swampColors={swampColors}
                 />
 
                 {
-                    hexes.map((hex) => (
+                    displayHexes.map((hex) => (
                         <DisplayHexDecoration
                             key={`${hex.id}-decor`}
                             hex={hex}
