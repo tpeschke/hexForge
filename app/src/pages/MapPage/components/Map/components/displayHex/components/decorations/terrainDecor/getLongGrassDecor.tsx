@@ -24,7 +24,7 @@ export function LongGrassComponent({ neighbors, hexIndex, size, top, left, color
     return (
         <div
             style={{
-                display: visible ? "block" : "none",
+                visibility: visible ? "visible" : "hidden",
                 top: `${y ?? top}px`,
                 left: `${x ?? left}px`,
                 position: "absolute",

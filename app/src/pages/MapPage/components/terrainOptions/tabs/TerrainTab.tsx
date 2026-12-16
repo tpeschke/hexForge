@@ -18,6 +18,12 @@ export default function TerrainTab({
   const terrainOptions: TerrainOption[][] = [
     [
       {
+        terrain: SWAMP,
+        label: "Swamp",
+      },
+    ],
+    [
+      {
         terrain: PLAINS,
         label: "Plains",
       },
@@ -44,12 +50,6 @@ export default function TerrainTab({
       {
         terrain: MOUNTAINS,
         label: "Mountains",
-      },
-    ],
-    [
-      {
-        terrain: SWAMP,
-        label: "Swamp",
       },
     ],
   ];
