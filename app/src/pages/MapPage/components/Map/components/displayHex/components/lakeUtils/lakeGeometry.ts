@@ -1,5 +1,6 @@
 import HexInfo from "@hexforge/common/interfaces/hex";
 import { hexEdgeNeighborIndices } from "@hexforge/common/utilities/hexGrid";
+import { getMapClipRect } from "../../../utils/multiplicationAmounts";
 
 // Flat-top hex: corners at (±HEX_W, 0) and (±HEX_W/2, ±HEX_H)
 export const HEX_W = 36;
@@ -147,6 +148,19 @@ export function buildLakes(
         return false;
     };
 
+    // Hexes cut by the map clip still exist in the array, but edges facing them
+    // read as the map border. Treat those like void so shore beach/foam don't
+    // show on fully visible border water that isn't merged into a larger lake.
+    const rows = Math.max(1, Math.ceil(allHexes.length / hexesPerRow));
+    const clip = getMapClipRect(rows, hexesPerRow);
+    const hexFullyVisibleAt = (x: number, y: number) =>
+        x - HEX_W >= clip.left &&
+        x + HEX_W <= clip.right &&
+        y - HEX_H >= clip.top &&
+        y + HEX_H <= clip.bottom;
+    const isOpenEdgeNeighbor = (x: number, y: number) =>
+        !hexExistsAt(x, y) || !hexFullyVisibleAt(x, y);
+
     // 1. Union-find: hexes that share an edge belong to the same lake
     const parent = new Map<number, number>();
     const find = (i: number): number => {
@@ -209,7 +223,7 @@ export function buildLakes(
                     // The neighbor across this edge is centered at the mirror of our center
                     const nx = pa[0] + pb[0] - c[0];
                     const ny = pa[1] + pb[1] - c[1];
-                    edgeCount.set(key, { e: { a, b }, n: 1, open: !hexExistsAt(nx, ny) });
+                    edgeCount.set(key, { e: { a, b }, n: 1, open: isOpenEdgeNeighbor(nx, ny) });
                 }
             }
         }
