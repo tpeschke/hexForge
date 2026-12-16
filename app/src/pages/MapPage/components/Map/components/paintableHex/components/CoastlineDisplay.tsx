@@ -95,7 +95,7 @@ export default function CoastlineDisplay({
                 className="coastline-facing-mark"
                 d={edgePath(angle, level)}
                 fill="none"
-                strokeWidth={1.6 + coastlineAmount(level) * 1.4}
+                strokeWidth={1 + coastlineAmount(level) * 0.9}
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
