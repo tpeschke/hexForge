@@ -50,7 +50,7 @@ export interface Lake {
     islandMasses: IslandMass[];
     /**
      * Path-linked archipelago strokes: same linking as Large Island, but
-     * carved as random multi-islands per hex (islands may cross hex borders).
+     * carved as 3 or 5 distinct islets per hex (may cross linked hex borders).
      */
     archipelagos: IslandMass[];
     shoreEdges: Edge[];    // edges that touch land
@@ -543,10 +543,12 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     }
 
     /**
-     * Archipelago: 2–4 random islands per hex. When arch hexes border each
-     * other, some islands sit on the shared edge and spill across — without
-     * punching out to plains (that would sever the water into separate lakes).
+     * Archipelago: 3 or 5 distinct islets per hex (never 4). Kept in a separate
+     * blob list so they get a light blur — the shared islandMassBlur (r≈5×2)
+     * was fusing near-Island-sized blobs packed at the hex centre into one mass.
+     * A 3-islet hex may roll one larger island; a 5-islet hex stays even.
      */
+    const archipelagoBlobs: IslandBlob[] = [];
     const archipelagos = lake.archipelagos ?? [];
     for (let a = 0; a < archipelagos.length; a++) {
         const mass = archipelagos[a];
@@ -556,7 +558,7 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         const s = seed + 5501 * (a + 1);
         const multiHex = pts.length >= 2;
         const landLocked = (mass.landEdges?.length ?? 0) > 0;
-        const sizeScale = landLocked ? 0.85 : 1;
+        const sizeScale = landLocked ? 0.92 : 1;
 
         const pushIsland = (
             cx: number,
@@ -565,22 +567,22 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             blobSeed: number
         ) => {
             const n = (k: number) => fbm(cx * 0.1 + k, cy * 0.1, blobSeed + k);
-            const stretch = 0.7 + 0.5 * (n(1) * 0.5 + 0.5);
-            islandBlobs.push({
+            const stretch = 0.72 + 0.42 * (n(1) * 0.5 + 0.5);
+            archipelagoBlobs.push({
                 cx,
                 cy,
                 r0: r0 * sizeScale,
                 sx: stretch,
                 sy: 1 / stretch,
                 angle: (n(2) * 0.5 + 0.5) * Math.PI,
-                a1: 0.12 + 0.2 * (n(3) * 0.5 + 0.5),
-                a2: 0.08 + 0.16 * (n(4) * 0.5 + 0.5),
-                a3: 0.04 + 0.1 * (n(5) * 0.5 + 0.5),
+                a1: 0.10 + 0.16 * (n(3) * 0.5 + 0.5),
+                a2: 0.07 + 0.12 * (n(4) * 0.5 + 0.5),
+                a3: 0.03 + 0.08 * (n(5) * 0.5 + 0.5),
                 p1: n(6) * Math.PI,
                 p2: n(7) * Math.PI,
                 p3: n(8) * Math.PI,
-                noiseAmp: 0.08 + 0.1 * (n(9) * 0.5 + 0.5),
-                shore: islandWobble * (0.7 + 0.5 * (n(10) * 0.5 + 0.5)),
+                noiseAmp: 0.07 + 0.09 * (n(9) * 0.5 + 0.5),
+                shore: islandWobble * (0.55 + 0.4 * (n(10) * 0.5 + 0.5)),
                 seed: blobSeed + 77,
             });
         };
@@ -590,31 +592,92 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             const hs = s + 211 * (h + 1);
             const hn = (k: number) => fbm(hx * 0.08 + k, hy * 0.08, hs + k);
 
-            // 2–4 islands scattered inside this hex.
-            const perHexRoll = hn(0) * 0.5 + 0.5;
-            const perHex = perHexRoll < 0.28 ? 2 : perHexRoll < 0.72 ? 3 : 4;
+            // Only 3 or 5 — roughly even odds.
+            const perHex = (hn(0) * 0.5 + 0.5) < 0.5 ? 3 : 5;
+            const trio = perHex === 3;
+
+            // Even ring for both counts — chord gaps stay open after light blur.
+            // Trio may roll one larger island (~half the time); five stays even.
+            const ringBase = HEX_W * (landLocked
+                ? (trio ? 0.36 : 0.34)
+                : (trio ? 0.40 : 0.38));
+            const ringJitter = HEX_W * 0.035;
+            const baseAngle = (hn(1) * 0.5 + 0.5) * Math.PI * 2;
+            const boostLarge = trio && (hn(4) * 0.5 + 0.5) < 0.5;
+            const largeSlot = boostLarge
+                ? Math.floor(perHex * (0.3 + 0.4 * (hn(2) * 0.5 + 0.5))) % perHex
+                : -1;
+
+            const placed: { cx: number; cy: number; r: number }[] = [];
+            const minWater = 5.5;
 
             for (let i = 0; i < perHex; i++) {
                 const is = hs + 47 * (i + 1);
                 const n = (k: number) => fbm(hx * 0.11 + i * 1.7 + k, hy * 0.11, is + k);
                 const roll = n(3) * 0.5 + 0.5;
-                const sizeMul =
-                    roll < 0.4 ? 0.55 + 0.2 * (n(5) * 0.5 + 0.5)
-                    : roll < 0.75 ? 0.85 + 0.25 * (n(5) * 0.5 + 0.5)
-                    : 1.15 + 0.25 * (n(5) * 0.5 + 0.5);
+                const isLarge = i === largeSlot;
 
-                // Keep scatter inside the hex so islands don't fuse into plains.
-                const scatter = HEX_W * (0.12 + 0.28 * (n(1) * 0.5 + 0.5));
-                const bearing = (n(2) * 0.5 + 0.5) * Math.PI * 2 + i * 2.15;
-                pushIsland(
-                    hx + Math.cos(bearing) * scatter,
-                    hy + Math.sin(bearing) * scatter,
-                    islandRadius * sizeMul,
-                    is
-                );
+                // Trio (optional boost): one larger island (~8–10px) + companions.
+                // Otherwise / five: even compact islets.
+                let sizeMul: number;
+                if (isLarge) {
+                    sizeMul = 0.78 + 0.14 * (n(5) * 0.5 + 0.5);
+                } else if (trio) {
+                    sizeMul = roll < 0.5
+                        ? 0.44 + 0.08 * (n(5) * 0.5 + 0.5)
+                        : 0.52 + 0.08 * (n(5) * 0.5 + 0.5);
+                } else if (roll < 0.35) {
+                    sizeMul = 0.38 + 0.08 * (n(5) * 0.5 + 0.5);
+                } else if (roll < 0.75) {
+                    sizeMul = 0.44 + 0.08 * (n(5) * 0.5 + 0.5);
+                } else {
+                    sizeMul = 0.50 + 0.06 * (n(5) * 0.5 + 0.5);
+                }
+
+                let r0 = islandRadius * sizeMul;
+                const bearing =
+                    baseAngle + (i / perHex) * Math.PI * 2 + n(2) * 0.05;
+                const scatter = ringBase + ringJitter * (n(1) * 0.5);
+                let cx = hx + Math.cos(bearing) * scatter;
+                let cy = hy + Math.sin(bearing) * scatter;
+
+                // Enforce a water corridor between neighbouring islets.
+                for (const prev of placed) {
+                    const dx = cx - prev.cx;
+                    const dy = cy - prev.cy;
+                    const dist = Math.hypot(dx, dy);
+                    const need = prev.r + r0 + minWater;
+                    if (dist > 1e-3 && dist < need) {
+                        const push = (need - dist) / dist;
+                        cx += dx * push;
+                        cy += dy * push;
+                    }
+                }
+
+                // Clamp toward centre so separation doesn't shove into plains.
+                const maxFromCenter = HEX_H * (landLocked ? 0.52 : 0.60);
+                const fromC = Math.hypot(cx - hx, cy - hy);
+                if (fromC > maxFromCenter) {
+                    const t = maxFromCenter / fromC;
+                    cx = hx + (cx - hx) * t;
+                    cy = hy + (cy - hy) * t;
+                }
+
+                // If clamp undid the gap, shrink this islet rather than fuse —
+                // but never drop it (keeps the 3-or-5 count honest).
+                for (const prev of placed) {
+                    const dist = Math.hypot(cx - prev.cx, cy - prev.cy);
+                    const room = dist - prev.r - minWater;
+                    if (room < r0) {
+                        r0 = Math.max(islandRadius * 0.36, room * 0.95);
+                    }
+                }
+
+                pushIsland(cx, cy, r0, is);
+                placed.push({ cx, cy, r: r0 * sizeScale });
             }
 
-            // Border-crossing island toward the nearest neighbouring arch hex.
+            // Border-crossing islet toward the nearest neighbouring arch hex.
             if (multiHex && hn(20) > -0.05) {
                 let best: Pt | null = null;
                 let bestDist = Infinity;
@@ -626,18 +689,17 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                         best = pts[o];
                     }
                 }
-                // Only cross when the neighbour is an adjacent hex (~1 step away).
                 const otherIdx = best ? pts.findIndex((p) => p === best) : -1;
                 if (best && otherIdx >= 0 && bestDist < HEX_W * 2.2 && h < otherIdx) {
                     const bs = hs + 901;
                     const bn = (k: number) => fbm(hx * 0.09 + k, hy * 0.09, bs + k);
                     const mid = 0.42 + 0.16 * (bn(1) * 0.5 + 0.5);
-                    const jx = (bn(2) * 0.5) * HEX_W * 0.12;
-                    const jy = (bn(3) * 0.5) * HEX_H * 0.12;
+                    const jx = (bn(2) * 0.5) * HEX_W * 0.10;
+                    const jy = (bn(3) * 0.5) * HEX_H * 0.10;
                     pushIsland(
                         hx + (best[0] - hx) * mid + jx,
                         hy + (best[1] - hy) * mid + jy,
-                        islandRadius * (1.2 + 0.4 * (bn(4) * 0.5 + 0.5)),
+                        islandRadius * (0.50 + 0.18 * (bn(4) * 0.5 + 0.5)),
                         bs
                     );
                 }
@@ -935,6 +997,7 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         return Math.max(coast, core, sealed);
     };
 
+    /** Large Island / single-Island land (heavy blur). Archipelago is separate. */
     const rawIslandLand = (x: number, y: number) => {
         let land = -Infinity;
         for (const blob of islandBlobs) {
@@ -946,15 +1009,8 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                 massLand(x, y, islandMasses[m], massMeta[m], seed + 4400 * (m + 1))
             );
         }
-        // Keep Large Island strokes from fusing into neighbours / true land.
-        // Archipelago uses a thinner margin so mid-stroke islands aren't eaten
-        // down to pinholes inside a one-hex-wide water chain.
-        // Keep a water ring against plains so archipelago islands don't fuse
-        // into the mainland and chop the stroke into separate lakes.
-        const archipelagoLandMargin = 9;
         let gapDist = Infinity;
         let landDist = Infinity;
-        let archLandDist = Infinity;
         for (const mass of islandMasses) {
             for (const e of mass.gapEdges) {
                 gapDist = Math.min(gapDist, distToSeg(x, y, e));
@@ -963,6 +1019,32 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                 landDist = Math.min(landDist, distToSeg(x, y, e));
             }
         }
+        // Archipelago gap edges also keep Large Island from fusing across.
+        for (const mass of archipelagos) {
+            for (const e of mass.gapEdges) {
+                gapDist = Math.min(gapDist, distToSeg(x, y, e));
+            }
+        }
+        if (gapDist < islandMassGap) {
+            land = Math.min(land, -islandMassGap + gapDist - 1.5);
+        }
+        if (landDist < islandMassLandMargin) {
+            land = Math.min(land, -islandMassLandMargin + landDist - 1.5);
+        }
+        return land;
+    };
+
+    /** Archipelago islets only — thinner land margin, light blur later. */
+    const archipelagoLandMargin = 6.5;
+    const rawArchipelagoLand = (x: number, y: number) => {
+        let land = -Infinity;
+        for (const blob of archipelagoBlobs) {
+            land = Math.max(land, blobEdge(x, y, blob));
+        }
+        if (!Number.isFinite(land)) return land;
+
+        let gapDist = Infinity;
+        let archLandDist = Infinity;
         for (const mass of archipelagos) {
             for (const e of mass.gapEdges) {
                 gapDist = Math.min(gapDist, distToSeg(x, y, e));
@@ -971,11 +1053,13 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                 archLandDist = Math.min(archLandDist, distToSeg(x, y, e));
             }
         }
+        for (const mass of islandMasses) {
+            for (const e of mass.gapEdges) {
+                gapDist = Math.min(gapDist, distToSeg(x, y, e));
+            }
+        }
         if (gapDist < islandMassGap) {
             land = Math.min(land, -islandMassGap + gapDist - 1.5);
-        }
-        if (landDist < islandMassLandMargin) {
-            land = Math.min(land, -islandMassLandMargin + landDist - 1.5);
         }
         if (archLandDist < archipelagoLandMargin) {
             land = Math.min(land, -archipelagoLandMargin + archLandDist - 1);
@@ -1026,27 +1110,54 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     }
 
     // Island land field on its own grid, then blurred so coasts aren't hex-edged.
-    const hasIslands =
-        islandBlobs.length > 0 || islandMasses.length > 0 || archipelagos.length > 0;
+    // Archipelago uses a very light blur so 3/5 islets stay separate
+    // (especially trio hexes with one larger island).
+    const archipelagoBlur = Math.min(1, islandMassBlur);
+    const hasMainIslands = islandBlobs.length > 0 || islandMasses.length > 0;
+    const hasArchipelago = archipelagoBlobs.length > 0;
     let islandLandGrid: Float32Array | null = null;
-    if (hasIslands) {
-        const rawLand = new Float32Array(gw * gh);
-        for (let j = 0; j < gh; j++) {
-            for (let i = 0; i < gw; i++) {
-                rawLand[j * gw + i] = rawIslandLand(i, j);
+    if (hasMainIslands || hasArchipelago) {
+        islandLandGrid = new Float32Array(gw * gh);
+        islandLandGrid.fill(-Infinity);
+
+        if (hasMainIslands) {
+            const rawLand = new Float32Array(gw * gh);
+            for (let j = 0; j < gh; j++) {
+                for (let i = 0; i < gw; i++) {
+                    rawLand[j * gw + i] = rawIslandLand(i, j);
+                }
+            }
+            const blurredMain =
+                islandMassBlur > 0
+                    ? boxBlur(boxBlur(rawLand, gw, gh, islandMassBlur), gw, gh, islandMassBlur)
+                    : rawLand;
+            for (let k = 0; k < islandLandGrid.length; k++) {
+                islandLandGrid[k] = blurredMain[k];
             }
         }
-        islandLandGrid =
-            islandMassBlur > 0
-                ? boxBlur(boxBlur(rawLand, gw, gh, islandMassBlur), gw, gh, islandMassBlur)
-                : rawLand;
+
+        if (hasArchipelago) {
+            const rawArch = new Float32Array(gw * gh);
+            for (let j = 0; j < gh; j++) {
+                for (let i = 0; i < gw; i++) {
+                    rawArch[j * gw + i] = rawArchipelagoLand(i, j);
+                }
+            }
+            const blurredArch =
+                archipelagoBlur > 0
+                    ? boxBlur(boxBlur(rawArch, gw, gh, archipelagoBlur), gw, gh, archipelagoBlur)
+                    : rawArch;
+            for (let k = 0; k < islandLandGrid.length; k++) {
+                const v = blurredArch[k];
+                if (v > islandLandGrid[k]) islandLandGrid[k] = v;
+            }
+        }
 
         // Re-carve neighbour / land corridors after blur so soft edges can't fuse.
         const needsCorridor =
             islandMasses.some(m => m.gapEdges.length > 0 || (m.landEdges?.length ?? 0) > 0) ||
             archipelagos.some(m => m.gapEdges.length > 0 || (m.landEdges?.length ?? 0) > 0);
         if (needsCorridor) {
-            const archipelagoLandMargin = 9;
             for (let j = 0; j < gh; j++) {
                 for (let i = 0; i < gw; i++) {
                     let gapDist = Infinity;
