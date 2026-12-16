@@ -188,8 +188,11 @@ try {
   unlinkSync(outfile);
   unlinkSync(stubPath);
 } catch {}
-if (min < 3 || max > 5) {
-  console.error("FAIL: expected 3–5 distinct islets per open-water hex");
+const bad = openResults.filter((c) => c !== 3 && c !== 5);
+if (bad.length) {
+  console.error(
+    `FAIL: expected only 3 or 5 distinct islets per open-water hex; got [${openResults.join(", ")}]`
+  );
   process.exit(1);
 }
 console.log("OK");

@@ -50,7 +50,7 @@ export const ISLANDS: Islands = "islands";
 
 /**
  * Multi-hex archipelago: path-linked like Large Island, but carved as
- * 3–5 separate islets per hex (may cross linked hex borders).
+ * 3 or 5 separate islets per hex (may cross linked hex borders).
  */
 export type Archipelago = "archipelago";
 export const ARCHIPELAGO: Archipelago = "archipelago";
