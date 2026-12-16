@@ -126,12 +126,13 @@
   pointer-events: none;
 }
 
+/* Square SVGs centred in the hex — do not stretch to the hex box. */
 .container .hex.painting .coastline-facing-svg,
 .container .hex.painting .coastline-island-mark {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
   overflow: visible;
   pointer-events: none;
 }

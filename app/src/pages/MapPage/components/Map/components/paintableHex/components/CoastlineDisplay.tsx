@@ -19,101 +19,72 @@ interface Props {
 }
 
 /**
- * Paint-hex geometry matches lakeGeometry flat-top sizes: width 72 (=2·36),
- * height ≈62 (=2·31). Marks are authored in this space so they aren't squashed
- * by the hex's non-square aspect ratio.
+ * Same facing angles as PathDot / facingFromPointer (0 = up, clockwise).
+ * Authored in a square pixel space and centred in the hex — never stretched
+ * to the hex's non-square box, or the strokes squash.
  */
-const HEX_W = 36;
-const HEX_H = 31;
+const FACING_ANGLES = [0, 60, 120, 180, 240, 300] as const;
+/** Distance from centre to the edge mid — sits just inside the paint hex rim. */
+const EDGE_LENGTH = 28;
 
-/** Flat-top corners clockwise from east (right). */
-const CORNERS: [number, number][] = [
-  [HEX_W, 0],
-  [HEX_W / 2, HEX_H],
-  [-HEX_W / 2, HEX_H],
-  [-HEX_W, 0],
-  [-HEX_W / 2, -HEX_H],
-  [HEX_W / 2, -HEX_H],
-];
-
-/**
- * Facing 0 = up, then clockwise — same as facingFromPointer / neighbour order.
- * Poly edge `k` faces neighbour `(k + 2) % 6`, so facing `f` uses edge `(f + 4) % 6`.
- */
-function facingEdge(facing: number): {
-  mid: [number, number];
-  tx: number;
-  ty: number;
-  nx: number;
-  ny: number;
-} {
-  const k = (facing + 4) % 6;
-  const a = CORNERS[k];
-  const b = CORNERS[(k + 1) % 6];
-  const mid: [number, number] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
-  const len = Math.hypot(dx, dy) || 1;
-  const tx = dx / len;
-  const ty = dy / len;
-  // Inward normal (toward hex centre): mid points outward, so -mid direction.
-  const ml = Math.hypot(mid[0], mid[1]) || 1;
-  const nx = -mid[0] / ml;
-  const ny = -mid[1] / ml;
-  return { mid, tx, ty, nx, ny };
+function edgePoint(angleDeg: number, length: number) {
+  const rad = (angleDeg * Math.PI) / 180;
+  return {
+    x: Math.sin(rad) * length,
+    y: -Math.cos(rad) * length,
+  };
 }
 
-/** Jagged/smooth coastline sigil along a facing edge (or island centre). */
-function markPath(
-  level: number,
-  origin: [number, number],
-  tx: number,
-  ty: number,
-  nx: number,
-  ny: number,
-  halfSpan: number
-): string {
+/**
+ * Jagged / smooth coastline sigil along a local tangent.
+ * `angleDeg` aims outward (facing direction); the chord runs perpendicular.
+ */
+function edgePath(angleDeg: number, level: number, length = EDGE_LENGTH): string {
+  const mid = edgePoint(angleDeg, length);
+  const left = edgePoint(angleDeg - 18, length - 2);
+  const right = edgePoint(angleDeg + 18, length - 2);
   const t = coastlineAmount(level);
-  const pt = (along: number, out: number): [number, number] => [
-    origin[0] + tx * along + nx * out,
-    origin[1] + ty * along + ny * out,
-  ];
-
-  const left = pt(-halfSpan, 0);
-  const right = pt(halfSpan, 0);
 
   if (t < 0.12) {
-    return `M ${left[0]} ${left[1]} L ${right[0]} ${right[1]}`;
+    return `M ${left.x} ${left.y} L ${right.x} ${right.y}`;
   }
 
   const amp = 2 + 7 * t;
-  const mid = pt(0, 0);
-  const inward = pt(0, -amp);
-  const outward = pt(0, amp * 0.55);
-  const q1 = pt(-halfSpan * 0.45, -amp * 0.35);
-  const q2 = pt(halfSpan * 0.45, amp * 0.25);
+  const inward = edgePoint(angleDeg, length - amp);
+  const outward = edgePoint(angleDeg, length + amp * 0.55);
+  const q1 = edgePoint(angleDeg - 9, length - amp * 0.35);
+  const q2 = edgePoint(angleDeg + 9, length + amp * 0.25);
 
   if (t < 0.45) {
-    return `M ${left[0]} ${left[1]} Q ${mid[0]} ${mid[1]} ${right[0]} ${right[1]}`;
+    return `M ${left.x} ${left.y} Q ${mid.x} ${mid.y} ${right.x} ${right.y}`;
   }
 
-  return `M ${left[0]} ${left[1]} L ${q1[0]} ${q1[1]} L ${inward[0]} ${inward[1]} L ${q2[0]} ${q2[1]} L ${outward[0]} ${outward[1]} L ${right[0]} ${right[1]}`;
+  return `M ${left.x} ${left.y} L ${q1.x} ${q1.y} L ${inward.x} ${inward.y} L ${q2.x} ${q2.y} L ${outward.x} ${outward.y} L ${right.x} ${right.y}`;
 }
 
-function facingMarkPath(facing: number, level: number): string {
-  const { mid, tx, ty, nx, ny } = facingEdge(facing);
-  // Pull slightly inward so the stroke sits inside the hex border.
-  const origin: [number, number] = [mid[0] + nx * 4, mid[1] + ny * 4];
-  return markPath(level, origin, tx, ty, nx, ny, 11);
-}
-
+/** Same mark language as a facing edge, as a short horizontal chord through centre. */
 function islandMarkPath(level: number): string {
-  // Horizontal chord through the island centre (same language as facing marks).
-  return markPath(level, [0, 0], 1, 0, 0, -1, 10);
-}
+  const t = coastlineAmount(level);
+  const half = 10;
 
-const VIEW_W = HEX_W * 2;
-const VIEW_H = HEX_H * 2;
+  if (t < 0.12) {
+    return `M ${-half} 0 L ${half} 0`;
+  }
+
+  const amp = 2 + 7 * t;
+  if (t < 0.45) {
+    return `M ${-half} 0 Q 0 0 ${half} 0`;
+  }
+
+  return (
+    `M ${-half} 0` +
+    ` L ${-half * 0.45} ${-amp * 0.35}` +
+    ` L 0 ${-amp}` +
+    ` L ${half * 0.45} ${amp * 0.25}` +
+    ` L ${half * 0.55} ${amp * 0.55}` +
+    ` L ${half} 0`
+  );
+}
 
 export default function CoastlineDisplay({
   facings,
@@ -126,28 +97,32 @@ export default function CoastlineDisplay({
 
   if (!hasFacings && !hasIsland) return null;
 
+  // Square SVG sized in CSS pixels (PathDot pattern) so aspect stays 1:1.
+  const extent = EDGE_LENGTH + 12;
+  const size = extent * 2;
+
   return (
     <div className="coastline-display" aria-hidden="true">
       {hasFacings && (
         <svg
           className="coastline-facing-svg"
-          viewBox={`${-HEX_W} ${-HEX_H} ${VIEW_W} ${VIEW_H}`}
-          preserveAspectRatio="none"
+          width={size}
+          height={size}
+          viewBox={`${-extent} ${-extent} ${size} ${size}`}
         >
-          {([0, 1, 2, 3, 4, 5] as const).map((facing) => {
-            const level = facings![facing];
+          {FACING_ANGLES.map((angle, i) => {
+            const level = facings![i];
             if (level == null || level === 0) return null;
-            if (coastalMask && !coastalMask[facing]) return null;
+            if (coastalMask && !coastalMask[i]) return null;
             return (
               <path
-                key={facing}
+                key={i}
                 className="coastline-facing-mark"
-                d={facingMarkPath(facing, level)}
+                d={edgePath(angle, level)}
                 fill="none"
                 strokeWidth={1.6 + coastlineAmount(level) * 1.4}
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                vectorEffect="non-scaling-stroke"
               />
             );
           })}
@@ -156,8 +131,9 @@ export default function CoastlineDisplay({
       {hasIsland && (
         <svg
           className="coastline-island-mark"
-          viewBox={`${-HEX_W} ${-HEX_H} ${VIEW_W} ${VIEW_H}`}
-          preserveAspectRatio="none"
+          width={size}
+          height={size}
+          viewBox={`${-extent} ${-extent} ${size} ${size}`}
         >
           <title>{`Island coastline ${island}`}</title>
           <path
@@ -167,7 +143,6 @@ export default function CoastlineDisplay({
             strokeWidth={1.6 + coastlineAmount(island!) * 1.4}
             strokeLinecap="round"
             strokeLinejoin="round"
-            vectorEffect="non-scaling-stroke"
           />
         </svg>
       )}
