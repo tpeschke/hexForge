@@ -15,19 +15,3 @@ export const getMapSize = (rows: number, hexesPerRow: number) => {
     },
   };
 };
-
-/**
- * Visible map rect in container coordinates (the border-clip window is
- * centered on the hex container, so equal insets fall off each side).
- */
-export const getMapClipRect = (rows: number, hexesPerRow: number) => {
-  const { container, clip } = getMapSize(rows, hexesPerRow);
-  const left = (container.width - clip.width) / 2;
-  const top = (container.height - clip.height) / 2;
-  return {
-    left,
-    top,
-    right: container.width - left,
-    bottom: container.height - top,
-  };
-};
