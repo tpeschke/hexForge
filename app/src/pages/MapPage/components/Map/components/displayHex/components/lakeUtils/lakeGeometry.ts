@@ -1089,14 +1089,16 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         // Coastal bites punch irregular bays — strongest near the shore so
         // they don't sever a thin stroke into disconnected pieces.
         let biteCut = 0;
+        const biteMul = 1.05 * Math.max(0.35, localCoast.biteScale);
         for (const bite of lobes.bites) {
             const bd = Math.hypot(x - bite.cx, y - bite.cy);
             const br =
                 bite.r *
-                (0.85 + 0.35 * fbm(x / 14, y / 14, bite.seed + 2));
+                (0.85 + 0.35 * fbm(x / 14, y / 14, bite.seed + 2)) *
+                Math.max(0.55, localCoast.biteScale);
             if (bd < br * 1.6) {
                 const shoreFade = Math.min(1, Math.max(0, d / (HEX_H * 0.55)));
-                biteCut = Math.max(biteCut, (br - bd) * 1.05 * shoreFade);
+                biteCut = Math.max(biteCut, (br - bd) * biteMul * shoreFade);
             }
         }
 
@@ -1238,14 +1240,108 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             return o < d ? d - inset : -inset - d;
         }
 
-        const fade = Math.min(1, d / inset);   // noise fades out near land
-        let base = d - inset + fbm(x * scale, y * scale, seed) * wobble * fade;
-        if (lake.spines.length === 0) return base;
+        // Low roughness protects the land edge (old look). High roughness lets
+        // noise hit the boundary so the shore itself goes jagged / fjorded.
+        const fade = Math.min(
+            1,
+            (d + 1.5) / Math.max(1.2, inset * local.edgeProtect)
+        );
+        // Confine broad noise to a coastal band; deep water stays stable.
+        // Fjord ridges use a wider band so cuts can dig further inland/out.
+        const bandWidth = inset + local.fjordDepth * 0.85 + 8;
+        const coastBand = Math.min(1, Math.max(0, 1 - d / bandWidth));
+        const shoreWeight = fade * (0.2 + 0.8 * coastBand);
 
-        let s = Infinity;
-        for (const e of lake.spines) s = Math.min(s, distToSeg(x, y, e));
-        const radius = channel + fbm(x * scale * 1.5, y * scale * 1.5, seed + 4242) * channelWobble;
-        return smax(base, radius - s, blend);
+        // Domain-warp so bays wander along the edge (stronger near shore).
+        const wx = fbm(x * scale * 0.8, y * scale * 0.8, seed + 11) * local.warp * coastBand;
+        const wy = fbm(x * scale * 0.8, y * scale * 0.8, seed + 13) * local.warp * coastBand;
+        const nx = x + wx;
+        const ny = y + wy;
+
+        // Also warp the distance-to-shore so the whole coast shifts.
+        const dWarp =
+            fbm(nx * scale * 1.1, ny * scale * 1.1, seed + 17) * local.warp * 0.55 * shoreWeight;
+        const dCoast = d + dWarp;
+
+        const shoreAmp = Math.min(wobble, inset * 2.1 + 8);
+        const jaggedAmp = Math.min(local.jagged, inset * 1.15 + 4);
+        let base =
+            dCoast -
+            inset +
+            fbm(nx * scale, ny * scale, seed) * shoreAmp * shoreWeight +
+            fbm(nx * scale * 3.1, ny * scale * 3.1, seed + 3) * jaggedAmp * shoreWeight;
+
+        // Merge hex channels first — fjord cuts must come AFTER this soft-max
+        // or the spines fill every coastal notch back in.
+        if (lake.spines.length > 0) {
+            let s = Infinity;
+            for (const e of lake.spines) s = Math.min(s, distToSeg(x, y, e));
+            const radius =
+                channel +
+                fbm(x * scale * 1.5, y * scale * 1.5, seed + 4242) * channelWobble;
+            base = smax(base, radius - s, blend);
+        }
+
+        // Ridged fjords: sharp peaks → narrow deep cuts (land fingers + water channels).
+        if (local.fjordDepth > 0.5) {
+            const ridge =
+                1 -
+                Math.abs(fbm(nx * local.fjordFreq, ny * local.fjordFreq, seed + 77));
+            // High exponent keeps fjords narrow so a water core survives.
+            const fjord =
+                Math.pow(Math.max(0, ridge), 3.4) *
+                local.fjordDepth *
+                fade *
+                (0.4 + 0.6 * coastBand);
+            base -= fjord;
+
+            // Sparse opposite channels: water spikes reaching toward land.
+            const channelRidge =
+                1 -
+                Math.abs(
+                    fbm(nx * local.fjordFreq * 0.65, ny * local.fjordFreq * 0.65, seed + 91)
+                );
+            // Milder landward spikes — strong ones made floating water crumbs.
+            const channelCut =
+                Math.pow(Math.max(0, channelRidge - 0.42), 3.2) *
+                local.fjordDepth *
+                0.55 *
+                fade *
+                coastBand;
+            base += channelCut;
+
+            // Light fine jaggedness along the shore only (avoid interior holes).
+            const ridge2 =
+                1 -
+                Math.abs(fbm(nx * local.fjordFreq * 2.1, ny * local.fjordFreq * 2.1, seed + 103));
+            base -=
+                Math.pow(Math.max(0, ridge2), 4.2) *
+                local.fjordDepth *
+                0.28 *
+                shoreWeight *
+                coastBand;
+        }
+
+        // Re-assert a slim spine so multi-hex lakes stay connected under deep fjords.
+        if (lake.spines.length > 0) {
+            let s = Infinity;
+            for (const e of lake.spines) s = Math.min(s, distToSeg(x, y, e));
+            base = Math.max(base, channel * 0.58 - s);
+        }
+
+        // Water core so extreme jaggedness can't erase the pond.
+        // Sized to leave a coastal band wide enough for fjord cuts.
+        const coreR = Math.max(HEX_H * 0.38, inset * 1.1);
+        let core = -Infinity;
+        for (const poly of lake.polys) {
+            let cx = 0, cy = 0;
+            for (const [px, py] of poly) { cx += px; cy += py; }
+            cx /= poly.length; cy /= poly.length;
+            core = Math.max(core, coreR - Math.hypot(x - cx, y - cy));
+        }
+        if (core > 0) base = Math.max(base, core);
+
+        return base;
     };
 
     // Evaluate once on a 1px grid, blur a copy, then mix the two with a noise
