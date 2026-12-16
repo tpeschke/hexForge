@@ -159,6 +159,15 @@
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
+/* Landmark lake: water-coloured pond marker in the paint view. */
+.container .hex.painting .landmark-lake-marker {
+  border-color: #2a4050;
+}
+
+.container .hex.painting .landmark-lakes-marker .archipelago-islet {
+  border-color: #2a4050;
+}
+
 /* Archipelago: three equal islets (∴), equidistant, centered in the hex. */
 .container .hex.painting .archipelago-marker {
   --arch-islet: 10px;

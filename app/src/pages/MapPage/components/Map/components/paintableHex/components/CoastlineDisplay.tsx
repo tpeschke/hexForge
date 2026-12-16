@@ -12,10 +12,12 @@ interface Props {
    * Water–water edges stay unmarked even if a stale value is stored.
    */
   coastalMask?: boolean[];
-  /** Whole-island roughness. */
+  /** Whole-body roughness (island or landmark lake). */
   island?: CoastlineRoughness;
-  /** Show the island badge (island / large island / archipelago). */
+  /** Show the body badge (island / large island / archipelago / landmark lake). */
   showIsland?: boolean;
+  /** Tooltip noun for the body badge. */
+  bodyLabel?: string;
 }
 
 /** Degrees clockwise from up — same facing order as path connections. */
@@ -60,6 +62,7 @@ export default function CoastlineDisplay({
   coastalMask,
   island,
   showIsland = false,
+  bodyLabel = "Island",
 }: Props) {
   const hasFacings = facings != null;
   const hasIsland = showIsland && island != null;
@@ -101,7 +104,7 @@ export default function CoastlineDisplay({
       {hasIsland && (
         <span
           className="coastline-island-badge"
-          title={`Island coastline ${island}`}
+          title={`${bodyLabel} coastline ${island}`}
         >
           {island}
         </span>

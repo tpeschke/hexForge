@@ -1,5 +1,8 @@
 import HexInfo from "@hexforge/common/interfaces/hex";
-import { LandmarkBackgrounds } from "@hexforge/common/interfaces/hexInnards/landmarks";
+import {
+  LandmarkBackgrounds,
+  isLakeLandmark,
+} from "@hexforge/common/interfaces/hexInnards/landmarks";
 import {
   IslandLandCover,
   PLAINS,
@@ -77,21 +80,31 @@ export default function updateHexStyles(
     const nextIsWaterOrSwamp =
       background.background === WATER || background.background === SWAMP;
 
+    // Water / swamp replaces landmark lakes; other landmarks may stay.
+    const keptLandmark = nextIsWaterOrSwamp
+      ? isLakeLandmark(hex.groundCover.landmark)
+        ? null
+        : background.landmark ?? hex.groundCover.landmark
+      : background.landmark ?? hex.groundCover.landmark;
+
+    const keepBodyCoastline =
+      nextIsIsland || isLakeLandmark(keptLandmark ?? null);
+
     return {
       ...hex,
       groundCover: {
         ...hex.groundCover,
         background: background.background,
-        landmark: background.landmark ?? hex.groundCover.landmark,
+        landmark: keptLandmark,
         // Always replace subtype — painting plain Water / Plains must clear
         // Island / Large Island / Archipelago, not leave the old one behind.
         subtype: background.subtype,
         islandTerrain: undefined,
-        // Coastline only applies to water bodies / islands.
+        // Coastline only applies to water bodies / islands / landmark lakes.
         coastlineFacings: nextIsWaterOrSwamp && !nextIsIsland
           ? hex.groundCover.coastlineFacings
           : undefined,
-        islandCoastline: nextIsIsland
+        islandCoastline: keepBodyCoastline
           ? hex.groundCover.islandCoastline
           : undefined,
       },
@@ -104,24 +117,49 @@ export function updateLandmarkHexStyle(
   landmark: LandmarkBackgrounds | null | "remove"
 ) {
   return (hex: HexInfo): HexInfo => {
-    if (hex.id === id && landmark !== "remove") {
-      return {
-        ...hex,
-        groundCover: {
-          ...hex.groundCover,
-          landmark,
-        },
-      };
-    } else if (hex.id === id) {
+    if (hex.id !== id) return hex;
+
+    if (landmark === "remove") {
       return {
         ...hex,
         groundCover: {
           ...hex.groundCover,
           landmark: null,
+          // Drop lake coastline with the landmark; island coastline stays on
+          // water-island hexes that never used this field for ponds.
+          islandCoastline: isLakeLandmark(hex.groundCover.landmark)
+            ? undefined
+            : hex.groundCover.islandCoastline,
         },
       };
     }
 
-    return hex;
+    // Landmark lakes only sit on land — ignore water / swamp hexes.
+    if (
+      isLakeLandmark(landmark) &&
+      (hex.groundCover.background === WATER ||
+        hex.groundCover.background === SWAMP)
+    ) {
+      return hex;
+    }
+
+    const wasLake = isLakeLandmark(hex.groundCover.landmark);
+    const nextIsLake = isLakeLandmark(landmark);
+
+    return {
+      ...hex,
+      groundCover: {
+        ...hex.groundCover,
+        landmark,
+        // Switching away from a lake landmark clears its coastline value.
+        // Lake → Lakes (or vice versa) keeps the painted roughness.
+        islandCoastline:
+          nextIsLake
+            ? hex.groundCover.islandCoastline
+            : wasLake
+              ? undefined
+              : hex.groundCover.islandCoastline,
+      },
+    };
   };
 }
