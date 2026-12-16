@@ -9,6 +9,7 @@ import {
 import { paintLake } from "./lakeUtils/lakeRender";
 import { invalidateCanvasMask } from "./GeoUtils/checkingCollision";
 import HexInfo from "@hexforge/common/interfaces/hex";
+import { useMapLoadOptional, useMapLoadUnit } from "../mapLoad";
 
 interface Props {
     hexes: HexInfo[];       // ALL hexes, not only the visible ones
@@ -49,6 +50,8 @@ function useCenterOffset(sampleIndex: number | undefined, hexesPerRow: number) {
 }
 
 export default ({ hexes, hexesPerRow, renderSeed = 0, swampColors }: Props) => {
+    const load = useMapLoadOptional();
+    const sealStep = load?.sealStep;
     const waterHexes = useMemo(() => hexes.filter(isLakeHex), [hexes]);
     const sampleIndex = waterHexes[0]?.index ?? hexes[0]?.index;
     const offset = useCenterOffset(sampleIndex, hexesPerRow);
@@ -62,6 +65,13 @@ export default ({ hexes, hexesPerRow, renderSeed = 0, swampColors }: Props) => {
         () => (offset ? buildLandmarkLakes(hexes, hexesPerRow, offset) : []),
         [hexes, hexesPerRow, offset]
     );
+
+    // Water depends on hex layout offset; seal only after lakes are known so we
+    // don't mark the step done before canvases register.
+    useEffect(() => {
+        if (!sealStep || !offset) return;
+        sealStep("water");
+    }, [sealStep, offset, lakes.length, landmarkLakes.length]);
 
     return (
         <>
@@ -96,6 +106,10 @@ function LakeCanvas({
 }) {
     const ref = useRef<HTMLCanvasElement>(null);
     const colorKey = swampColors.join("|");
+    const [painted, setPainted] = useState(false);
+    const unitKey = `lake-${lake.id}`;
+
+    useMapLoadUnit("water", unitKey, painted);
 
     useEffect(() => {
         const canvas = ref.current;
@@ -109,6 +123,7 @@ function LakeCanvas({
         paintLake(ctx, lake, field, mask, seed, RES, swampColors);
         // Decor uses hex-water pixel masks; refresh after every lake paint.
         invalidateCanvasMask(canvas);
+        setPainted(true);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [lake, renderSeed, colorKey]);
 
@@ -142,6 +157,10 @@ function LandmarkLakeCanvas({
     const ref = useRef<HTMLCanvasElement>(null);
     const colorKey = swampColors.join("|");
     const lake = useMemo(() => landmarkLakeAsLake(pond), [pond]);
+    const [painted, setPainted] = useState(false);
+    const unitKey = `pond-${pond.id}`;
+
+    useMapLoadUnit("water", unitKey, painted);
 
     useEffect(() => {
         const canvas = ref.current;
@@ -153,6 +172,7 @@ function LandmarkLakeCanvas({
         const seed = renderSeed * 7919 + pond.id + 1;
         paintLake(ctx, lake, field, () => 0, seed, RES, swampColors);
         invalidateCanvasMask(canvas);
+        setPainted(true);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [pond, lake, renderSeed, colorKey]);
 

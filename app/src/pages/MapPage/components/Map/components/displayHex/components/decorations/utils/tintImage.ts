@@ -36,7 +36,13 @@ export function useTintedImage(src: string, color: string) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    tintImage(src, color).then((u) => live && setUrl(u)).catch(console.error);
+    tintImage(src, color)
+      .then((u) => live && setUrl(u))
+      .catch((err) => {
+        console.error(err);
+        // Fall back to the untinted source so map load readiness can finish.
+        if (live) setUrl(src);
+      });
     return () => { live = false; };
   }, [src, color]);
   return url;

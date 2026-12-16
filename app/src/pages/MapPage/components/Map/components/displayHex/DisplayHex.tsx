@@ -9,6 +9,12 @@ import DisplayWater from "./components/DisplayWater";
 import { getMapSize } from "../utils/multiplicationAmounts";
 import DisplayHexBorders from "./components/DisplayHexBorders";
 import { RenderedMap } from "@hexforge/common/interfaces/map";
+import {
+  SealClientSteps,
+  TerrainTextureLoader,
+  useMapLoad,
+} from "./mapLoad";
+import "./DisplayHex.css";
 
 interface Props {
     renderedMap: RenderedMap | null;
@@ -25,15 +31,16 @@ export default ({
     hexesPerRow,
     showHexOnDisplay
 }: Props) => {
-    if (!renderedMap) {
-        return <></>
-    }
+    const { isMapReady } = useMapLoad();
 
     const childComponents = useMemo(() => {
+        if (!renderedMap) return null;
+
         const { seed, hexes, swampColors } = renderedMap
 
         return (
             <>
+                <TerrainTextureLoader />
                 {
                     hexes.map((hex) => (
                         <DisplayBaseHex
@@ -83,11 +90,13 @@ export default ({
                         />
                     ))
                 }
+                <SealClientSteps renderKey={seed} />
             </>
         )
-    }, [renderedMap])
+    }, [renderedMap, labels, hexesPerRow])
 
     const hexBorders = useMemo(() => {
+        if (!renderedMap) return null;
         return (
             showHexOnDisplay && renderedMap.hexes.map((hex) => (
                 <DisplayHexBorders
@@ -97,14 +106,19 @@ export default ({
                 />
             ))
         )
-    }, [showHexOnDisplay])
+    }, [showHexOnDisplay, renderedMap, hexesPerRow])
 
     const { container } = getMapSize(rows, hexesPerRow)
+
+    if (!renderedMap) {
+        return null;
+    }
 
     return (
         <div
             id="map"
-            className="map"
+            className={"map" + (isMapReady ? " map--revealed" : " map--loading")}
+            aria-hidden={!isMapReady}
         >
             <div className="container" style={container}>
                 {childComponents}

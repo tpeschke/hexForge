@@ -1,5 +1,6 @@
 import HexInfo from "@hexforge/common/interfaces/hex";
 import "../../Hex.css";
+import { HEX_TERRAIN_TEXTURE_URL } from "../mapLoad";
 
 interface Props {
   hex: HexInfo;
@@ -21,10 +22,10 @@ export default function DisplayBaseHex({ hex, hexesPerRow }: Props) {
       style={{
         left: `${left}px`,
         top: `${top}px`,
-        background: `#7f896a url(https://i.imgur.com/6E9kSy0.png) center / 100% auto no-repeat`,
+        background: `#7f896a url(${HEX_TERRAIN_TEXTURE_URL}) center / 100% auto no-repeat`,
         backgroundBlendMode: `multiply`,
-        WebkitMask: `url(https://i.imgur.com/6E9kSy0.png) center / 100% auto no-repeat`,
-        mask: `url(https://i.imgur.com/6E9kSy0.png) center / 100% auto no-repeat`,
+        WebkitMask: `url(${HEX_TERRAIN_TEXTURE_URL}) center / 100% auto no-repeat`,
+        mask: `url(${HEX_TERRAIN_TEXTURE_URL}) center / 100% auto no-repeat`,
       }}
     >
       {/* <p className="index">{index}</p> */}

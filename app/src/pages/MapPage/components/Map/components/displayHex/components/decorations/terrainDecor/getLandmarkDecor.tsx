@@ -3,6 +3,7 @@ import { LandmarkColor } from '@hexforge/common/interfaces/hexInnards/landmarks'
 import { useTintedImage } from "../utils/tintImage";
 import { Landmark as LandmarkInfo } from '@hexforge/common/interfaces/render/decor';
 import { cities, ruins } from '../images/landmarks';
+import { useMapLoadUnit } from '../../../mapLoad';
 
 export default (landmark: LandmarkInfo, hexIndex: number): React.JSX.Element[] => {
     return [<Landmark key={`hex-${hexIndex}-landmark`} landmark={landmark} />]
@@ -31,7 +32,7 @@ export function Landmark({ landmark }: Props): React.JSX.Element {
                 transform: isFlipped ? "scaleX(-1)" : "none",
             }}>
             {
-                imageInfo.map((colorInfo, index) => <LandmarkImg key={index} hexIndex={hexIndex} colorInfo={colorInfo} isBase={index === 0} image={imageArray[index]} />)
+                imageInfo.map((colorInfo, index) => <LandmarkImg key={index} hexIndex={hexIndex} colorInfo={colorInfo} isBase={index === 0} image={imageArray[index]} imgIndex={index} />)
             }
         </div>
     )
@@ -41,13 +42,15 @@ interface ImgProps {
     hexIndex: number,
     image: string,
     colorInfo: LandmarkColor,
-    isBase: boolean
+    isBase: boolean,
+    imgIndex: number
 }
 
-function LandmarkImg({ hexIndex, image, colorInfo, isBase }: ImgProps) {
+function LandmarkImg({ hexIndex, image, colorInfo, isBase, imgIndex }: ImgProps) {
     const { color } = colorInfo
 
     const tinted = useTintedImage(image, color);
+    useMapLoadUnit("decorations", `landmark-${hexIndex}-${imgIndex}`, !!tinted);
 
     const baseStyles: any = isBase ? {} : {
         position: 'absolute',
