@@ -21,4 +21,7 @@ export const MAP_LOAD_STEP_LABELS: Record<MapLoadStepId, string> = {
   decorations: "Placing decorations",
 };
 
+/** How long a completed step keeps its checkmark before the UI advances. */
+export const MAP_LOAD_CHECKMARK_HOLD_MS = 650;
+
 export const HEX_TERRAIN_TEXTURE_URL = "https://i.imgur.com/6E9kSy0.png";

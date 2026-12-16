@@ -2,12 +2,14 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 import {
+  MAP_LOAD_CHECKMARK_HOLD_MS,
   MAP_LOAD_STEPS,
   type MapLoadClientStepId,
   type MapLoadStepId,
@@ -63,20 +65,24 @@ function isStepDone(snap: LoadSnapshot, step: MapLoadStepId): boolean {
   return isClientStepDone(snap, step);
 }
 
+/**
+ * Pace the checklist so each step can show a checkmark before the UI moves on.
+ * `acknowledgedCount` is how many steps have already finished their checkmark hold.
+ * The frontier step is "done" (checkmark) once the work is finished, then after a
+ * short hold we advance — even if later steps already finished in parallel.
+ */
 function deriveStatuses(
-  snap: LoadSnapshot
+  snap: LoadSnapshot,
+  acknowledgedCount: number
 ): Record<MapLoadStepId, MapLoadStepStatus> {
   const statuses = {} as Record<MapLoadStepId, MapLoadStepStatus>;
-  // Checklist is sequential in the UI: later steps stay pending until earlier
-  // ones are done, even if their units finished early in parallel.
-  let reachedIncomplete = false;
 
-  for (const step of MAP_LOAD_STEPS) {
-    if (!reachedIncomplete && isStepDone(snap, step)) {
+  for (let i = 0; i < MAP_LOAD_STEPS.length; i++) {
+    const step = MAP_LOAD_STEPS[i];
+    if (i < acknowledgedCount) {
       statuses[step] = "done";
-    } else if (!reachedIncomplete) {
-      statuses[step] = "active";
-      reachedIncomplete = true;
+    } else if (i === acknowledgedCount) {
+      statuses[step] = isStepDone(snap, step) ? "done" : "active";
     } else {
       statuses[step] = "pending";
     }
@@ -103,6 +109,8 @@ const MapLoadContext = createContext<MapLoadContextValue | null>(null);
 export function MapLoadProvider({ children }: { children: ReactNode }) {
   const snapRef = useRef<LoadSnapshot>(createSnapshot());
   const [version, setVersion] = useState(0);
+  // Steps that have finished their checkmark hold and can leave the frontier.
+  const [acknowledgedCount, setAcknowledgedCount] = useState(0);
 
   const bump = useCallback(() => setVersion((v) => v + 1), []);
 
@@ -158,17 +166,35 @@ export function MapLoadProvider({ children }: { children: ReactNode }) {
 
   const reset = useCallback(() => {
     snapRef.current = createSnapshot();
+    setAcknowledgedCount(0);
     bump();
   }, [bump]);
 
   const snap = snapRef.current;
   void version;
 
-  const statuses = useMemo(() => deriveStatuses(snap), [version]);
-  const isMapReady = useMemo(
-    () => MAP_LOAD_STEPS.every((step) => isStepDone(snap, step)),
-    [version]
+  const frontierReady =
+    !snap.error &&
+    acknowledgedCount < MAP_LOAD_STEPS.length &&
+    isStepDone(snap, MAP_LOAD_STEPS[acknowledgedCount]);
+
+  // Hold each checkmark on screen before advancing, so fast steps don't skip.
+  // Depend on frontierReady (not version) so parallel unit bumps don't reset the hold.
+  useEffect(() => {
+    if (!frontierReady) return;
+
+    const timer = window.setTimeout(() => {
+      setAcknowledgedCount((count) => count + 1);
+    }, MAP_LOAD_CHECKMARK_HOLD_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [frontierReady, acknowledgedCount]);
+
+  const statuses = useMemo(
+    () => deriveStatuses(snap, acknowledgedCount),
+    [version, acknowledgedCount]
   );
+  const isMapReady = acknowledgedCount >= MAP_LOAD_STEPS.length;
 
   const value = useMemo<MapLoadContextValue>(
     () => ({
