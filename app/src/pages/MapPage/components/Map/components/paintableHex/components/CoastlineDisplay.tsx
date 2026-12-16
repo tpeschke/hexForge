@@ -19,71 +19,80 @@ interface Props {
 }
 
 /**
- * Same facing angles as PathDot / facingFromPointer (0 = up, clockwise).
- * Authored in a square pixel space and centred in the hex — never stretched
- * to the hex's non-square box, or the strokes squash.
+ * Facing 0 = up, then clockwise — same as PathDot / facingFromPointer.
+ * Marks are authored in square CSS pixels and centred (never stretched into
+ * the hex box), with chords built along the true edge tangent.
  */
 const FACING_ANGLES = [0, 60, 120, 180, 240, 300] as const;
-/** Distance from centre to the edge mid — sits just inside the paint hex rim. */
-const EDGE_LENGTH = 28;
+/** Centre → edge mid; sits just inside the paint-hex rim (~apothem 31). */
+const EDGE_LENGTH = 26;
+/** Half-length of the sigil along the edge. */
+const EDGE_HALF = 12;
+/** Compact island sigil (top-right badge slot). */
+const ISLAND_HALF = 7;
+const ISLAND_VIEW = 20;
 
-function edgePoint(angleDeg: number, length: number) {
-  const rad = (angleDeg * Math.PI) / 180;
-  return {
-    x: Math.sin(rad) * length,
-    y: -Math.cos(rad) * length,
-  };
-}
-
-/**
- * Jagged / smooth coastline sigil along a local tangent.
- * `angleDeg` aims outward (facing direction); the chord runs perpendicular.
- */
-function edgePath(angleDeg: number, level: number, length = EDGE_LENGTH): string {
-  const mid = edgePoint(angleDeg, length);
-  const left = edgePoint(angleDeg - 18, length - 2);
-  const right = edgePoint(angleDeg + 18, length - 2);
+function markPath(
+  level: number,
+  ox: number,
+  oy: number,
+  tx: number,
+  ty: number,
+  nx: number,
+  ny: number,
+  half: number
+): string {
   const t = coastlineAmount(level);
+  const pt = (along: number, out: number) => ({
+    x: ox + tx * along + nx * out,
+    y: oy + ty * along + ny * out,
+  });
+
+  const left = pt(-half, 0);
+  const right = pt(half, 0);
 
   if (t < 0.12) {
     return `M ${left.x} ${left.y} L ${right.x} ${right.y}`;
   }
 
-  const amp = 2 + 7 * t;
-  const inward = edgePoint(angleDeg, length - amp);
-  const outward = edgePoint(angleDeg, length + amp * 0.55);
-  const q1 = edgePoint(angleDeg - 9, length - amp * 0.35);
-  const q2 = edgePoint(angleDeg + 9, length + amp * 0.25);
+  const amp = 1.5 + 5.5 * t;
+  const mid = pt(0, 0);
+  const inward = pt(0, -amp);
+  const outward = pt(0, amp * 0.5);
+  const q1 = pt(-half * 0.4, -amp * 0.35);
+  const q2 = pt(half * 0.4, amp * 0.25);
 
   if (t < 0.45) {
     return `M ${left.x} ${left.y} Q ${mid.x} ${mid.y} ${right.x} ${right.y}`;
   }
 
-  return `M ${left.x} ${left.y} L ${q1.x} ${q1.y} L ${inward.x} ${inward.y} L ${q2.x} ${q2.y} L ${outward.x} ${outward.y} L ${right.x} ${right.y}`;
+  return (
+    `M ${left.x} ${left.y}` +
+    ` L ${q1.x} ${q1.y}` +
+    ` L ${inward.x} ${inward.y}` +
+    ` L ${q2.x} ${q2.y}` +
+    ` L ${outward.x} ${outward.y}` +
+    ` L ${right.x} ${right.y}`
+  );
 }
 
-/** Same mark language as a facing edge, as a short horizontal chord through centre. */
+/** Sigil along a facing edge: tangent ⊥ outward normal. */
+function facingMarkPath(angleDeg: number, level: number): string {
+  const rad = (angleDeg * Math.PI) / 180;
+  const nx = Math.sin(rad);
+  const ny = -Math.cos(rad);
+  // Edge tangent (perpendicular to outward).
+  const tx = Math.cos(rad);
+  const ty = Math.sin(rad);
+  // Pull slightly inward so the stroke stays inside the border.
+  const ox = nx * (EDGE_LENGTH - 1);
+  const oy = ny * (EDGE_LENGTH - 1);
+  return markPath(level, ox, oy, tx, ty, nx, ny, EDGE_HALF);
+}
+
+/** Same sigil language, horizontal, for the island badge slot. */
 function islandMarkPath(level: number): string {
-  const t = coastlineAmount(level);
-  const half = 10;
-
-  if (t < 0.12) {
-    return `M ${-half} 0 L ${half} 0`;
-  }
-
-  const amp = 2 + 7 * t;
-  if (t < 0.45) {
-    return `M ${-half} 0 Q 0 0 ${half} 0`;
-  }
-
-  return (
-    `M ${-half} 0` +
-    ` L ${-half * 0.45} ${-amp * 0.35}` +
-    ` L 0 ${-amp}` +
-    ` L ${half * 0.45} ${amp * 0.25}` +
-    ` L ${half * 0.55} ${amp * 0.55}` +
-    ` L ${half} 0`
-  );
+  return markPath(level, 0, 0, 1, 0, 0, -1, ISLAND_HALF);
 }
 
 export default function CoastlineDisplay({
@@ -97,8 +106,7 @@ export default function CoastlineDisplay({
 
   if (!hasFacings && !hasIsland) return null;
 
-  // Square SVG sized in CSS pixels (PathDot pattern) so aspect stays 1:1.
-  const extent = EDGE_LENGTH + 12;
+  const extent = EDGE_LENGTH + EDGE_HALF + 4;
   const size = extent * 2;
 
   return (
@@ -118,9 +126,9 @@ export default function CoastlineDisplay({
               <path
                 key={i}
                 className="coastline-facing-mark"
-                d={edgePath(angle, level)}
+                d={facingMarkPath(angle, level)}
                 fill="none"
-                strokeWidth={1.6 + coastlineAmount(level) * 1.4}
+                strokeWidth={1.5 + coastlineAmount(level) * 1.2}
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
@@ -131,16 +139,16 @@ export default function CoastlineDisplay({
       {hasIsland && (
         <svg
           className="coastline-island-mark"
-          width={size}
-          height={size}
-          viewBox={`${-extent} ${-extent} ${size} ${size}`}
+          width={ISLAND_VIEW}
+          height={ISLAND_VIEW}
+          viewBox={`${-ISLAND_VIEW / 2} ${-ISLAND_VIEW / 2} ${ISLAND_VIEW} ${ISLAND_VIEW}`}
         >
           <title>{`Island coastline ${island}`}</title>
           <path
             className="coastline-facing-mark"
             d={islandMarkPath(island!)}
             fill="none"
-            strokeWidth={1.6 + coastlineAmount(island!) * 1.4}
+            strokeWidth={1.5 + coastlineAmount(island!) * 1.2}
             strokeLinecap="round"
             strokeLinejoin="round"
           />

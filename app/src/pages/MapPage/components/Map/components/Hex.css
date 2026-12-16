@@ -126,9 +126,8 @@
   pointer-events: none;
 }
 
-/* Square SVGs centred in the hex — do not stretch to the hex box. */
-.container .hex.painting .coastline-facing-svg,
-.container .hex.painting .coastline-island-mark {
+/* Square SVG centred in the hex — do not stretch to the hex box. */
+.container .hex.painting .coastline-facing-svg {
   position: absolute;
   left: 50%;
   top: 50%;
@@ -141,8 +140,14 @@
   stroke: var(--basic);
 }
 
+/* Island coastline mark sits top-right (same slot as the old number badge). */
 .container .hex.painting .coastline-island-mark {
+  position: absolute;
+  right: 8px;
+  top: 6px;
   z-index: 5;
+  overflow: visible;
+  pointer-events: none;
 }
 
 /* Archipelago: three equal islets (∴), equidistant, centered in the hex. */
