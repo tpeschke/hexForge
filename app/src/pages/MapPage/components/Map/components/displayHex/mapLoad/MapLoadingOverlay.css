@@ -10,18 +10,17 @@
 }
 
 .map-loading-panel {
-  background: var(--secondary);
   color: var(--basic);
-  padding: 28px 32px;
-  min-width: 260px;
-  max-width: 90%;
-  border-radius: 3px;
-  box-shadow: 0 0 6px rgba(0, 0, 0, 0.74);
+}
+
+.map-loading-panel .fa-solid.fa-check {
+  color: rgb(89, 97, 70)
 }
 
 .map-loading-title {
   font-family: var(--main-font);
   font-size: 1.6rem;
+  text-align: left;
   margin-bottom: 18px;
   color: var(--highlight);
 }

@@ -92,10 +92,10 @@ export default function WaterTab({
         </div>
         <p>
           1 is smooth and straight; 10 is heavily fjorded. Paint land-facing
-          water edges (drag near the shore). Islands and landmark lakes (Lake /
-          Lakes) get one value for the whole feature. Use Remove to clear a
-          modifier.
+          water edges (drag near the shore).
         </p>
+        <p>Islands and landmark lakes (Lake /
+          Lakes) get one value for the whole feature.</p>
       </div>
     </div>
   );
