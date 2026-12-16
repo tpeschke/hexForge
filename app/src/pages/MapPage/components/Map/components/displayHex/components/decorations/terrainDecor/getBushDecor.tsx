@@ -3,6 +3,7 @@ import { useTintedImage } from "../utils/tintImage";
 import { useHexPlacement } from '../../GeoUtils/checkingCollision';
 import { Bush } from "@hexforge/common/interfaces/render/decor";
 import bushes from '../images/bushes';
+import { useMapLoadUnit } from '../../../mapLoad';
 
 export default (bush: Bush, hexIndex: number, index: number, neighbors: number[]) => {
     return <BushComponent key={`hex-${hexIndex}-bush-${index}`} neighbors={neighbors} {...bush} />
@@ -13,12 +14,13 @@ interface Props extends Bush {
 }
 
 export function BushComponent({ neighbors, hexIndex, size, top, left, color, imageIndex, isFlipped }: Props): React.JSX.Element {
-    const { ref, left: x, top: y, visible } = useHexPlacement<HTMLDivElement>(
+    const { ref, left: x, top: y, visible, ready } = useHexPlacement<HTMLDivElement>(
         hexIndex, neighbors, { left, top, maxDistance: size * 2 }
     )
 
     const bush = bushes[imageIndex]
     const tinted = useTintedImage(`${bush}`, color);
+    useMapLoadUnit("decorations", `bush-${hexIndex}-${imageIndex}-${left}-${top}`, !!tinted && ready);
 
     return (
         <div

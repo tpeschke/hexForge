@@ -7,10 +7,17 @@ import DisplayHex from "./components/displayHex/DisplayHex";
 import { getMapSize } from "./components/utils/multiplicationAmounts";
 import HexInfo from '@hexforge/common/interfaces/hex'
 import { RenderedMap } from "@hexforge/common/interfaces/map";
+import {
+  MapLoadProvider,
+  MapLoadSync,
+  MapLoadingOverlay,
+} from "./components/displayHex/mapLoad";
 
 interface Props {
   rawHexes: HexInfo[];
   renderedMap: RenderedMap | null;
+  loadId: number;
+  renderError: string | null;
   labels: Label[];
   displayMap: boolean;
   rows: number;
@@ -25,6 +32,8 @@ interface Props {
 export default function Map({
   rawHexes,
   renderedMap,
+  loadId,
+  renderError,
   labels,
   displayMap,
   rows,
@@ -108,13 +117,19 @@ export default function Map({
 
   if (displayMap) {
     return (
-      <DisplayHex
-        renderedMap={renderedMap}
-        labels={labels}
-        rows={rows}
-        hexesPerRow={hexesPerRow}
-        showHexOnDisplay={showHexOnDisplay}
-      />
+      <MapLoadProvider key={loadId}>
+        <div className="map-view-root">
+          <MapLoadSync renderedMap={renderedMap} renderError={renderError} />
+          <MapLoadingOverlay />
+          <DisplayHex
+            renderedMap={renderedMap}
+            labels={labels}
+            rows={rows}
+            hexesPerRow={hexesPerRow}
+            showHexOnDisplay={showHexOnDisplay}
+          />
+        </div>
+      </MapLoadProvider>
     )
   }
 

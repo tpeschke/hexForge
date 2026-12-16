@@ -3,6 +3,7 @@ import { useTintedImage } from "../utils/tintImage";
 import { useHexPlacement } from '../../GeoUtils/checkingCollision';
 import { Boulder } from "@hexforge/common/interfaces/render/decor";
 import boulders from '../images/boulders';
+import { useMapLoadUnit } from '../../../mapLoad';
 
 export default (bigBush: Boulder, hexIndex: number, index: number, neighbors: number[]) => {
     return <BoulderComponent key={`hex-${hexIndex}-boulder-${index}`} neighbors={neighbors} {...bigBush} />
@@ -13,12 +14,13 @@ interface Props extends Boulder {
 }
 
 export function BoulderComponent({ neighbors, hexIndex, size, top, left, color, imageIndex, isFlipped }: Props): React.JSX.Element {
-    const { ref, left: x, top: y, visible } = useHexPlacement<HTMLDivElement>(
+    const { ref, left: x, top: y, visible, ready } = useHexPlacement<HTMLDivElement>(
         hexIndex, neighbors, { left, top, maxDistance: size * 2 }
     )
 
     const bush = boulders[imageIndex]
     const tinted = useTintedImage(`${bush}`, color);
+    useMapLoadUnit("decorations", `boulder-${hexIndex}-${imageIndex}-${left}-${top}`, !!tinted && ready);
 
     return (
         <div

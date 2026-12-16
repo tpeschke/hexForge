@@ -3,6 +3,7 @@ import '../Decor.css'
 import mountains from '../images/mountains';
 import { useHexPlacement } from '../../GeoUtils/checkingCollision';
 import { useTintedImage } from '../utils/tintImage';
+import { useMapLoadUnit } from '../../../mapLoad';
 
 export default (hill: Mountain, hexIndex: number, index: number, neighbors: number[]) => {
     return <MountainComponent key={`hex-${hexIndex}-mountain-${index}`} neighbors={neighbors} {...hill} />
@@ -13,12 +14,13 @@ interface Props extends Mountain {
 }
 
 export function MountainComponent({ hexIndex, neighbors, imageIndex, size, top, left, color, isFlipped, isRemovable }: Props): React.JSX.Element {
-    const { ref, left: x, top: y, visible } = useHexPlacement<HTMLDivElement>(
+    const { ref, left: x, top: y, visible, ready } = useHexPlacement<HTMLDivElement>(
         hexIndex, neighbors, { left, top }
     )
 
     const mountain = mountains[imageIndex]
     const tinted = useTintedImage(`${mountain}`, color);
+    useMapLoadUnit("paths", `mountain-${hexIndex}-${imageIndex}-${left}-${top}`, !!tinted && ready);
 
     return (
         <div

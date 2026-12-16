@@ -6,6 +6,7 @@ import { getPathPlacement } from "@hexforge/common/utilities/path/pathPlacement"
 import type { PathLayers } from "@hexforge/common/interfaces/render/pathTypes";
 import { MountainComponent } from "../decorations/terrainDecor/getMountainsDecor";
 import RenderPath from "./RenderPath";
+import { useMapLoadUnit } from "../../mapLoad";
 
 interface Props {
   hex: RenderedHex;
@@ -34,6 +35,8 @@ export default function DisplayPath({ hex, hexesPerRow }: Props) {
   const hasStrokes =
     !!drawable && Object.values(drawable).some((layers) => layers?.length);
   const hasMountains = mountainSprites.length > 0;
+
+  useMapLoadUnit("paths", `path-strokes-${index}`, true, hasStrokes);
 
   if (!hasStrokes && !hasMountains) {
     return null;

@@ -30,7 +30,7 @@ export default function MapPage({ }: Props) {
   ] = hexHooks(rows, hexesPerRow);
 
   const [
-    [renderedMap, renderMap],
+    [renderedMap, renderMap, loadId, renderError],
     [userSeed, randomSeed, setUserSeed],
     [displayMap, toggleDisplayMap],
     [showHexOnDisplay, setShowHexOnDisplay]
@@ -107,6 +107,8 @@ export default function MapPage({ }: Props) {
           displayMap={displayMap}
           rawHexes={rawHexes}
           renderedMap={renderedMap}
+          loadId={loadId}
+          renderError={renderError}
           labels={labels}
           rows={rows}
           hexesPerRow={hexesPerRow}

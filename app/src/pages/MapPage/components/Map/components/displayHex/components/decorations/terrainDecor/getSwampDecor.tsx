@@ -3,6 +3,7 @@ import { useHexPlacement } from '../../GeoUtils/checkingCollision';
 import { Swamp } from "@hexforge/common/interfaces/render/decor";
 import { useTintedImage } from '../utils/tintImage';
 import { swampGrasses } from '../images/swamp/swampPieces';
+import { useMapLoadUnit } from '../../../mapLoad';
 
 export default (swamp: Swamp, hexIndex: number, index: number, neighbors: number[]) => {
     return <SwampComponent key={`hex-${hexIndex}-swamp-${index}`} neighbors={neighbors} {...swamp} />
@@ -13,12 +14,13 @@ interface Props extends Swamp {
 }
 
 function SwampComponent({ neighbors, hexIndex, imageIndex, size, top, left, isFlipped, color }: Props): React.JSX.Element {
-    const { ref, left: x, top: y, visible } = useHexPlacement<HTMLDivElement>(
+    const { ref, left: x, top: y, visible, ready } = useHexPlacement<HTMLDivElement>(
         hexIndex, neighbors, { left, top, maxDistance: size * 2 }
     )
 
     const image = swampGrasses[imageIndex]
     const tinted = useTintedImage(`${image}`, color);
+    useMapLoadUnit("decorations", `swamp-${hexIndex}-${imageIndex}-${left}-${top}`, !!tinted && ready);
 
     return (
         <div
