@@ -17,17 +17,21 @@ export default (rng: Rng, groundCover: GroundCover, hexIndex: number, colorPalet
     const startingDecor = landmark ? getLandmarkDecor(rng, landmark, hexIndex) : [] as DecorItem[];
 
     if (background === WATER && subtype === ISLAND) {
-        return Array.from({ length: getRandom(rng, [1, 1, 2, 2, 3]) }).reduce(getIslandDecor(rng, hexIndex), startingDecor);
+        // Often bare: single-hex land is small, and oversized rolls are dropped.
+        return Array.from({ length: getRandom(rng, [0, 0, 1, 1, 1, 2]) }).reduce(
+            getIslandDecor(rng, hexIndex, { shape: 'island' }),
+            startingDecor
+        );
     } else if (background === WATER && subtype === ISLANDS) {
         // Larger landmass → a few more bushes, kept near the chain spine.
-        return Array.from({ length: getRandom(rng, [2, 3, 3, 4, 5]) }).reduce(
-            getIslandDecor(rng, hexIndex, { chain: true }),
+        return Array.from({ length: getRandom(rng, [1, 2, 2, 3, 3, 4]) }).reduce(
+            getIslandDecor(rng, hexIndex, { shape: 'chain' }),
             startingDecor
         );
     } else if (background === WATER && subtype === ARCHIPELAGO) {
-        // Sparse bushes — many hexes are mostly water between islets.
-        return Array.from({ length: getRandom(rng, [0, 1, 1, 2, 2, 3]) }).reduce(
-            getIslandDecor(rng, hexIndex, { chain: true }),
+        // Sparse / often empty — islets are tiny and unfit rolls are skipped.
+        return Array.from({ length: getRandom(rng, [0, 0, 0, 1, 1, 2]) }).reduce(
+            getIslandDecor(rng, hexIndex, { shape: 'archipelago' }),
             startingDecor
         );
     } else if (background === PLAINS) {
