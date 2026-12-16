@@ -21,7 +21,7 @@ export default ({ hex, hexesPerRow}: Props) => {
     return (
         <div
             className="square decor"
-            style={{ left: `${left}px`, top: `${top}px` }}
+            style={{ left: `${left}px`, top: `${top}px`, zIndex: 3 }}
         >
             {...decorations}
         </div>

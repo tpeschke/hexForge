@@ -9,6 +9,8 @@ interface Props {
   offset?: number;
   /** Override stroke width (island-chain links match the paint-view marker). */
   strokeWidth?: number;
+  /** Override paint colour (e.g. island-chain tinted by nested land cover). */
+  color?: string;
 }
 
 /** Degrees clockwise from up — same facing order as path connection data. */
@@ -68,6 +70,7 @@ export default function PathDot({
   hexIndex,
   offset = 0,
   strokeWidth,
+  color: colorOverride,
 }: Props) {
   if (!paths) {
     return null;
@@ -82,7 +85,7 @@ export default function PathDot({
     strokeWidth ??
     (pathType === "islands" ? ISLAND_CHAIN_STROKE : STROKE_WIDTH);
   const extent = Math.max(EDGE_LENGTH + width / 2 + 4, VERTEX_LENGTH + 2);
-  const color = PAINT_PATH_COLORS[pathType];
+  const color = colorOverride ?? PAINT_PATH_COLORS[pathType];
   const pieceClass = hexIndex ? ` hex-path-${hexIndex}` : "";
   const ends = active.map((index) => edgePoint(FACING_ANGLES[index], EDGE_LENGTH));
   const vertexFills =

@@ -1,10 +1,16 @@
 import { Boulder, BushBig, DecorItem, LongGrass, Tree } from "@hexforge/common/interfaces/render/decor";
 import colorDictionary from "../../colors/colorDictionary";
 import getRandom, { Rng } from "../../utils/getRandom";
+import { CenteredPlacementOptions, placeDecor } from "./decorPlacement";
 
-export default (rng: Rng, hexIndex: number, supportDecor: number[]) => {
+export default (
+  rng: Rng,
+  hexIndex: number,
+  supportDecor: number[],
+  placement?: CenteredPlacementOptions
+) => {
     return (bushes: DecorItem[], _: any): DecorItem[] => {
-        const mainTree = getTreeObject(rng, hexIndex)
+        const mainTree = getTreeObject(rng, hexIndex, placement)
 
         const otherStuff = Array.from({ length: getRandom(rng, supportDecor) }).map((_, index) => {
             const chance = getRandom(rng, 1, 7)
@@ -20,10 +26,15 @@ export default (rng: Rng, hexIndex: number, supportDecor: number[]) => {
     }
 }
 
-function getTreeObject(rng: Rng, hexIndex: number): Tree {
-    const size = getRandom(rng, 20, 30);
-    const top = getRandom(rng, 37 - (size), 115 - (size));
-    const left = getRandom(rng, 37 - (size / 2), 115 - (size / 2));
+function getTreeObject(rng: Rng, hexIndex: number, placement?: CenteredPlacementOptions): Tree {
+    const [sizeMin, sizeMax] = placement?.sizeRange ?? [20, 30];
+    const size = getRandom(rng, sizeMin, sizeMax);
+    const { top, left } = placeDecor(rng, size, placement, {
+        topMin: 37 - size,
+        topMax: 115 - size,
+        leftMin: 37 - size / 2,
+        leftMax: 115 - size / 2,
+    });
 
     const color = colorDictionary.plants[getRandom(rng, 0, colorDictionary.plants.length - 1)];
     const imageIndex = getRandom(rng, 0, 13);

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type CenterOffset, hexOrigin, buildLakes, type Lake, makeLakeField, makeSwampMask } from "./lakeUtils/lakeGeometry";
 import { paintLake } from "./lakeUtils/lakeRender";
+import { invalidateCanvasMask } from "./GeoUtils/checkingCollision";
 import HexInfo from "@hexforge/common/interfaces/hex";
 
 interface Props {
@@ -86,12 +87,15 @@ function LakeCanvas({
         const mask = makeSwampMask(lake);
         const seed = renderSeed * 7919 + lake.id + 1;
         paintLake(ctx, lake, field, mask, seed, RES, swampColors);
+        // Decor uses hex-water pixel masks; refresh after every lake paint.
+        invalidateCanvasMask(canvas);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [lake, renderSeed, colorKey]);
 
     return (
         <canvas
             ref={ref}
+            className="hex-water"
             width={lake.w * RES}
             height={lake.h * RES}
             style={{

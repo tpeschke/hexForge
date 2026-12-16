@@ -41,7 +41,7 @@ function TreeComponent({ neighbors, hexIndex, imageIndex, size, top, left, color
                     }}
                 />
             )}
-            <div ref={ref} className={"overlap-area" + ` z-index-check-${hexIndex}`}></div>
+            <div ref={ref} className={"overlap-area tree" + ` z-index-check-${hexIndex}`}></div>
         </div>
     )
 }

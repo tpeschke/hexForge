@@ -7,6 +7,15 @@
     left: calc(50% - 5px);
 }
 
+/* Wider foot so water-collision can catch trees planted in the lake. */
+.overlap-area.tree {
+    width: 70%;
+    height: 10px;
+    bottom: 2px;
+    left: 15%;
+    border-radius: 50%;
+}
+
 .overlap-area.bush {
     width: 100%;
     border-radius: 100%;
