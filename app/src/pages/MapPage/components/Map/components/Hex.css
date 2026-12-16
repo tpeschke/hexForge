@@ -138,12 +138,13 @@
   stroke: var(--basic);
 }
 
-/* Sit on the island blob (centre), not the rim — rim badges get buried by neighbours. */
+/* Bottom of the hex so it doesn't cover the island / lake marker. */
 .container .hex.painting .coastline-island-badge {
   position: absolute;
   left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
+  top: auto;
+  bottom: 4px;
+  transform: translateX(-50%);
   z-index: 5;
   min-width: 16px;
   height: 16px;
