@@ -48,11 +48,18 @@ export function terrainBaseColor(terrain: Terrain | undefined): string {
   return TERRAIN_BASE_COLORS[terrain] ?? TERRAIN_BASE_COLORS.plains;
 }
 
-/** Color for carved island land; omitted cover reads as plains green. */
+/**
+ * Canvas fill for carved island land.
+ * Forest uses plains green so dark tree sprites still contrast; paint-view
+ * markers keep the darker forest swatch via `terrainBaseColor`.
+ */
 export function islandLandBaseColor(
   islandTerrain: IslandLandCover | undefined
 ): string {
-  return terrainBaseColor(islandTerrain?.background);
+  if (!islandTerrain || islandTerrain.background === FOREST) {
+    return TERRAIN_BASE_COLORS.plains;
+  }
+  return terrainBaseColor(islandTerrain.background);
 }
 
 export function islandLandBaseRgb(

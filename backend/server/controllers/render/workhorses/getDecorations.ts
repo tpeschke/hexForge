@@ -28,7 +28,8 @@ type IslandShape = WaterVariations;
 
 function islandPlacement(shape: IslandShape): CenteredPlacementOptions {
   if (shape === ISLANDS) {
-    return { maxRadius: 14, sizeRange: [18, 28] };
+    // Stay inside MAP_BOUNDS (~27–98 x, 12–74 y) while covering more of the mass.
+    return { maxRadius: 18, sizeRange: [18, 28] };
   }
   if (shape === ARCHIPELAGO) {
     return { maxRadius: 10, sizeRange: [14, 22] };
@@ -52,7 +53,7 @@ function decorateIslandLand(
     const forestLight = cover?.subtype === LIGHT;
     const length =
       shape === ISLANDS
-        ? getRandom(rng, forestLight ? [3, 4, 4, 5] : [5, 6, 7, 8])
+        ? getRandom(rng, forestLight ? [6, 7, 8, 9] : [10, 11, 12, 14])
         : shape === ARCHIPELAGO
           ? getRandom(rng, forestLight ? [1, 1, 2, 2] : [1, 2, 2, 3])
           : getRandom(rng, forestLight ? [2, 2, 3] : [3, 3, 4, 5]);
@@ -66,7 +67,7 @@ function decorateIslandLand(
   if (background === HILLS) {
     const length =
       shape === ISLANDS
-        ? getRandom(rng, [3, 4, 4, 5])
+        ? getRandom(rng, [5, 6, 7, 8])
         : shape === ARCHIPELAGO
           ? getRandom(rng, [1, 1, 2, 2])
           : getRandom(rng, [2, 2, 3, 3]);

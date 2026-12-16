@@ -9,7 +9,7 @@ import { getPaths, planMountainRidges } from "./workhorses/getPaths";
 import { mountainsFromPathLayers } from "./workhorses/paths/mountainPathDecor";
 import { makeHexNeighbors } from "./utils/makeHexNeighbors";
 import getDecorations from "./workhorses/getDecorations";
-import { MOUNTAINS } from "@hexforge/common/interfaces/hexInnards/terrain";
+import { MOUNTAINS, WATER } from "@hexforge/common/interfaces/hexInnards/terrain";
 
 interface RequestWithBody extends Request {
     body: RawMap
@@ -56,9 +56,12 @@ export async function renderMap(request: RequestWithBody, response: Response) {
             return {
                 ...hex,
                 neighbors: neighborIndices(hexIndex),
-                // Keep water-style sparse blur on islands — land blurs are hex-clipped
-                // and print hard grid seams through the carved land holes.
-                blurs: getBlur(hex.groundCover.background, colorPalette, rng),
+                // No blur on water/island hexes — soft shore alpha lets under-water
+                // blur show through as a muddy halo around lakes and islands.
+                blurs:
+                    hex.groundCover.background === WATER
+                        ? []
+                        : getBlur(hex.groundCover.background, colorPalette, rng),
                 paths,
                 // Mountain sprites are path-derived and rendered by DisplayPath (not getDecorations).
                 decorations: [...baseDecor, ...mountainDecor],

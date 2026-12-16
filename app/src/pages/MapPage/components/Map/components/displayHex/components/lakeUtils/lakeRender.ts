@@ -111,7 +111,9 @@ export function paintLake(
             // ----- island land fill (opaque canvas land, hides hex-tile seams) -----
             if (land > 0) {
                 const landCol = islandLandColor(x, y);
-                over(landCol, clamp01(land * RES));
+                // Fully opaque once land is established so under-canvas blur
+                // can't show through soft island edges.
+                over(landCol, land > 0.5 ? 1 : clamp01(land * RES));
             }
 
             // ----- body: water and swamp layers, cross-faded by `s` -----
@@ -122,7 +124,9 @@ export function paintLake(
                 const depth = f + fbm(x / 30, y / 30, seed + 333) * S.deepNoise;
                 const t = smooth(S.deepStart, S.deepStart + S.deepRange, depth);
                 waterCol = mix(S.shallow, S.deep, t);
-                waterAlpha = clamp01(f * RES + 0.5);
+                // Keep a thin AA fringe, but stay nearly opaque so under-layer
+                // land blurs don't read as a muddy halo under the shore.
+                waterAlpha = Math.max(clamp01(f * RES + 0.5), 0.9);
             }
 
             // Swamp layer: no hard edge, it fades out with raggedness
