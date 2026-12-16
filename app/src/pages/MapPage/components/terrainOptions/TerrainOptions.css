@@ -10,18 +10,18 @@
   display: none;
 }
 
-.terrain-palette > div {
+.terrain-palette>div {
   display: flex;
 }
 
-.terrain-palette > div > div {
+.terrain-palette>div>div {
   display: flex;
   flex-direction: column;
   justify-content: baseline;
   margin-right: 0;
 }
 
-.terrain-palette > div button:first-of-type ~ button {
+.terrain-palette>div button:first-of-type~button {
   margin-top: 8px;
 }
 
@@ -79,10 +79,10 @@
 }
 
 .terrain-palette .tab-to-display .coastline-heading {
-  margin: 0;
-  color: var(--basic);
   font-size: 14px;
-  font-weight: 600;
+  font-family: var(--secondary-font);
+  letter-spacing: 1px;
+  font-weight: 100;
   text-align: left;
 }
 
@@ -121,11 +121,11 @@
   border-bottom-right-radius: 5px;
 }
 
-.terrain-palette .tab-to-display > div {
+.terrain-palette .tab-to-display>div {
   display: flex;
 }
 
-.terrain-palette .tab-to-display > div > div {
+.terrain-palette .tab-to-display>div>div {
   display: flex;
   flex-direction: column;
 }
@@ -142,17 +142,18 @@
   color: var(--basic);
 }
 
-.terrain-palette .tab-to-display > div button {
+.terrain-palette .tab-to-display>div button {
   margin-right: 10px;
   width: 100px;
   color: black;
 }
 
-.terrain-palette .tab-to-display > div button:hover {
+.terrain-palette .tab-to-display>div button:hover {
   color: lightgray
 }
 
-.terrain-palette .tab-to-display > div button:disabled, .terrain-palette .tab-to-display > div button:hover:disabled {
+.terrain-palette .tab-to-display>div button:disabled,
+.terrain-palette .tab-to-display>div button:hover:disabled {
   background: lightgray;
   color: black;
 }
