@@ -195,6 +195,11 @@ export function buildLakes(
         const h = Math.ceil(Math.max(...allPts.map(p => p[1]))) - y;
         const rel = (p: Pt): Pt => [p[0] - x, p[1] - y];
 
+        // Isolated ponds (no neighbouring water) should stay a centred inset blob.
+        // Open edges drag water to the map void — correct for multi-hex lakes that
+        // meet the border, but it stretches a lone border hex into a long smear.
+        const isolated = ids.length === 1;
+
         const edgeCount = new Map<string, { e: Edge; n: number; open: boolean }>();
         for (const i of ids) {
             const poly = polys.get(i)!;
@@ -209,7 +214,8 @@ export function buildLakes(
                     // The neighbor across this edge is centered at the mirror of our center
                     const nx = pa[0] + pb[0] - c[0];
                     const ny = pa[1] + pb[1] - c[1];
-                    edgeCount.set(key, { e: { a, b }, n: 1, open: !hexExistsAt(nx, ny) });
+                    const open = !isolated && !hexExistsAt(nx, ny);
+                    edgeCount.set(key, { e: { a, b }, n: 1, open });
                 }
             }
         }
