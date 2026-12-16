@@ -269,8 +269,9 @@ function placeHierarchicalFjords(
 ): FjordCut[] {
     if (segs.length === 0 || totalLen < 8 || strength < 0.08) return [];
 
-    // Max depth = one full hex at strength 1; nearby water can stretch slightly.
-    const maxDepth = HEX_DEPTH * (0.85 + 0.15 * meanWaterReach) * Math.max(0.2, strength);
+    // Max depth = one full hex at strength 1. Nearby water only affects
+    // whether a shore has room — it does not shrink the tier ceiling.
+    const maxDepth = HEX_DEPTH * Math.max(0.2, strength);
     const tiers = fjordDepthTiers();
     const cuts: FjordCut[] = [];
     let failStreak = 0;
@@ -320,6 +321,7 @@ function placeHierarchicalFjords(
 
         attempt++;
         if (hits) {
+            // Intersects an existing cut — drop this tier and try the next smaller.
             failStreak++;
             continue;
         }
@@ -332,10 +334,11 @@ function placeHierarchicalFjords(
             continue;
         }
 
-        const reachBoost = 0.85 + 0.3 * edge.waterReach;
+        // Nearby water can stretch a cut a bit, but never past one hex.
+        const reachBoost = 0.9 + 0.2 * Math.max(meanWaterReach, edge.waterReach);
         cuts.push({
             s: bestS,
-            depth: depth * reachBoost,
+            depth: Math.min(HEX_DEPTH, depth * reachBoost),
             halfWidth,
         });
         failStreak = 0;
