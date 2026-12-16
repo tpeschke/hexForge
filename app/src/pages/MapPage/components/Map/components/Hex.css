@@ -126,25 +126,24 @@
   pointer-events: none;
 }
 
-/* Square SVG centred in the hex — do not stretch to the hex box. */
 .container .hex.painting .coastline-facing-svg {
   position: absolute;
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%);
   overflow: visible;
-  pointer-events: none;
 }
 
 .container .hex.painting .coastline-facing-mark {
   stroke: var(--basic);
 }
 
-/* Island coastline mark sits top-right (same slot as the old number badge). */
+/* Sit on the island blob so neighbouring hexes don't bury the tag. */
 .container .hex.painting .coastline-island-mark {
   position: absolute;
-  right: 8px;
-  top: 6px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
   z-index: 5;
   overflow: visible;
   pointer-events: none;
