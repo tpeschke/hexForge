@@ -76,52 +76,52 @@ export default function TerrainOptions({
             disabled={tab === 0}
             onClick={(_) => setTab(0)}
           >
-            Terrain
+            Water
           </button>
           <button
             disabled={tab === 1}
             onClick={(_) => setTab(1)}
           >
-            Landmarks
+            Terrain
           </button>
           <button
             disabled={tab === 2}
             onClick={(_) => setTab(2)}
           >
-            Paths
+            Landmarks
           </button>
           <button
             disabled={tab === 3}
             onClick={(_) => setTab(3)}
           >
-            Water
+            Paths
           </button>
         </div>
         <div className="tab-to-display">
           {tab === 0 && (
-            <TerrainTab
-              terrainToPaint={terrainToPaint}
-              toggleTerrain={toggleTerrain}
-            />
-          )}
-          {tab === 1 && (
-            <LandmarkTab
-              isPaintingLandmark={isPaintingLandmark}
-              toggleLandmark={toggleLandmark}
-            />
-          )}
-          {tab === 2 && (
-            <PathTab
-              isPaintingPath={isPaintingPath}
-              togglePath={togglePath}
-            />
-          )}
-          {tab === 3 && (
             <WaterTab
               terrainToPaint={terrainToPaint}
               toggleTerrain={toggleTerrain}
               coastlineToPaint={coastlineToPaint}
               toggleCoastline={toggleCoastline}
+            />
+          )}
+          {tab === 1 && (
+            <TerrainTab
+              terrainToPaint={terrainToPaint}
+              toggleTerrain={toggleTerrain}
+            />
+          )}
+          {tab === 2 && (
+            <LandmarkTab
+              isPaintingLandmark={isPaintingLandmark}
+              toggleLandmark={toggleLandmark}
+            />
+          )}
+          {tab === 3 && (
+            <PathTab
+              isPaintingPath={isPaintingPath}
+              togglePath={togglePath}
             />
           )}
         </div>
