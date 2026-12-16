@@ -1,5 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type CenterOffset, hexOrigin, buildLakes, type Lake, makeLakeField, makeSwampMask } from "./lakeUtils/lakeGeometry";
+import {
+    buildLandmarkLakes,
+    landmarkLakeAsLake,
+    makeLandmarkLakeField,
+    type LandmarkLake,
+} from "./lakeUtils/landmarkLake";
 import { paintLake } from "./lakeUtils/lakeRender";
 import { invalidateCanvasMask } from "./GeoUtils/checkingCollision";
 import HexInfo from "@hexforge/common/interfaces/hex";
@@ -44,19 +50,33 @@ function useCenterOffset(sampleIndex: number | undefined, hexesPerRow: number) {
 
 export default ({ hexes, hexesPerRow, renderSeed = 0, swampColors }: Props) => {
     const waterHexes = useMemo(() => hexes.filter(isLakeHex), [hexes]);
-    const offset = useCenterOffset(waterHexes[0]?.index, hexesPerRow);
+    const sampleIndex = waterHexes[0]?.index ?? hexes[0]?.index;
+    const offset = useCenterOffset(sampleIndex, hexesPerRow);
 
     const lakes = useMemo(
         () => (offset ? buildLakes(waterHexes, hexesPerRow, offset, hexes) : []),
         [waterHexes, hexesPerRow, offset, hexes]
     );
 
+    const landmarkLakes = useMemo(
+        () => (offset ? buildLandmarkLakes(hexes, hexesPerRow, offset) : []),
+        [hexes, hexesPerRow, offset]
+    );
+
     return (
         <>
             {lakes.map(lake => (
                 <LakeCanvas
-                    key={lake.id}
+                    key={`water-${lake.id}`}
                     lake={lake}
+                    renderSeed={renderSeed}
+                    swampColors={swampColors}
+                />
+            ))}
+            {landmarkLakes.map(pond => (
+                <LandmarkLakeCanvas
+                    key={`pond-${pond.id}`}
+                    pond={pond}
                     renderSeed={renderSeed}
                     swampColors={swampColors}
                 />
@@ -104,6 +124,50 @@ function LakeCanvas({
                 top: lake.y,
                 width: lake.w,
                 height: lake.h,
+                pointerEvents: "none",
+            }}
+        />
+    );
+}
+
+function LandmarkLakeCanvas({
+    pond,
+    renderSeed,
+    swampColors,
+}: {
+    pond: LandmarkLake;
+    renderSeed: number;
+    swampColors: [string, string];
+}) {
+    const ref = useRef<HTMLCanvasElement>(null);
+    const colorKey = swampColors.join("|");
+    const lake = useMemo(() => landmarkLakeAsLake(pond), [pond]);
+
+    useEffect(() => {
+        const canvas = ref.current;
+        if (!canvas) return;
+        const ctx = canvas.getContext("2d")!;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const field = makeLandmarkLakeField(pond, { seed: renderSeed });
+        const seed = renderSeed * 7919 + pond.id + 1;
+        paintLake(ctx, lake, field, () => 0, seed, RES, swampColors);
+        invalidateCanvasMask(canvas);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [pond, lake, renderSeed, colorKey]);
+
+    return (
+        <canvas
+            ref={ref}
+            className="hex-water"
+            width={pond.w * RES}
+            height={pond.h * RES}
+            style={{
+                position: "absolute",
+                left: pond.x,
+                top: pond.y,
+                width: pond.w,
+                height: pond.h,
                 pointerEvents: "none",
             }}
         />

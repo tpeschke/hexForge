@@ -3,6 +3,7 @@ import getRandom, { Rng } from "../utils/getRandom";
 import { ColorObject } from "@hexforge/common/interfaces/color";
 import getLandmarkDecor from "./decor/getLandmarkDecor";
 import { DecorItem } from "@hexforge/common/interfaces/render/decor";
+import { isLakeLandmark } from "@hexforge/common/interfaces/hexInnards/landmarks";
 import {
   ARCHIPELAGO,
   FOREST,
@@ -123,7 +124,11 @@ export default (rng: Rng, groundCover: GroundCover, hexIndex: number, colorPalet
     const { landmark, background, subtype, islandTerrain } = groundCover;
     const { hillColor } = colorPalette
 
-    const startingDecor = landmark ? getLandmarkDecor(rng, landmark, hexIndex) : [] as DecorItem[];
+    // Lake / Lakes are carved as water, not sprite landmarks.
+    const startingDecor =
+      landmark && !isLakeLandmark(landmark)
+        ? getLandmarkDecor(rng, landmark, hexIndex)
+        : ([] as DecorItem[]);
 
     if (background === WATER && isWaterIslandSubtype(subtype)) {
         return decorateIslandLand(

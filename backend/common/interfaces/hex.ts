@@ -58,7 +58,8 @@ export type GroundCover = {
    */
   coastlineFacings?: CoastlineFacings;
   /**
-   * Whole-island shoreline roughness for `island` / `islands` / `archipelago`.
+   * Whole-body shoreline roughness for water islands
+   * (`island` / `islands` / `archipelago`) and landmark lakes (`lake` / `lakes`).
    * Omitted → default look (~5).
    */
   islandCoastline?: CoastlineRoughness;

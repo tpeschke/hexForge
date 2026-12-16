@@ -8,10 +8,8 @@
   corner-shape: bevel;
   --_n: round(down, (100cqw + var(--g))/ (var(--s) + var(--g)));
   --_m: round(down, (100cqw - (var(--s) - var(--g))/2)/ (var(--s) + var(--g)));
-  --_c: round(
-    down,
-    1 - mod((sibling-index() - 1 + var(--_m))/ (var(--_n) + var(--_m)), 1)
-  );
+  --_c: round(down,
+      1 - mod((sibling-index() - 1 + var(--_m))/ (var(--_n) + var(--_m)), 1));
   position: absolute;
 }
 
@@ -21,8 +19,8 @@
   position: absolute;
 }
 
-.container > .hex,
-.container > .square {
+.container>.hex,
+.container>.square {
   counter-increment: num;
   display: grid;
   place-content: center;
@@ -31,23 +29,23 @@
   position: absolute;
 }
 
-.container > .hex.painting {
+.container>.hex.painting {
   border: 1px solid #222;
   border-radius: 25% / 50%;
   overflow: hidden;
 }
 
 /* Keep coastline badges above neighbouring land hexes that would cover the rim. */
-.container > .hex.painting:has(.coastline-display) {
+.container>.hex.painting:has(.coastline-display) {
   z-index: 6;
 }
 
-.container > .hex.painting:hover {
+.container>.hex.painting:hover {
   /* border: 3px solid var(--highlight); */
   z-index: 9;
 }
 
-.container > .hex p.hex-number {
+.container>.hex p.hex-number {
   position: absolute;
   color: lightgray;
   font-size: 10px;
@@ -138,25 +136,13 @@
   stroke: var(--basic);
 }
 
-/* Sit on the island blob (centre), not the rim — rim badges get buried by neighbours. */
-.container .hex.painting .coastline-island-badge {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 5;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: 3px;
-  border: 1px solid rgba(40, 50, 45, 0.65);
-  background: var(--basic);
-  color: var(--basic-dark);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 16px;
-  text-align: center;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 0 1px 2px rgba(0, 0, 0, 0.35);
+/* Landmark lake: water-coloured pond marker in the paint view. */
+.container .hex.painting .landmark-lake-marker {
+  border-color: #2a4050;
+}
+
+.container .hex.painting .landmark-lakes-marker .archipelago-islet {
+  border-color: #2a4050;
 }
 
 /* Archipelago: three equal islets (∴), equidistant, centered in the hex. */

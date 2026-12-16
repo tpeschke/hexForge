@@ -1,4 +1,9 @@
-import { LandmarkBackgrounds, CITY, RUINS } from '@hexforge/common/interfaces/hexInnards/landmarks';
+import {
+  LandmarkBackgrounds,
+  CITY,
+  RUINS,
+  isLakeLandmark,
+} from '@hexforge/common/interfaces/hexInnards/landmarks';
 import { SubtypeTypes } from '@hexforge/common/interfaces/hexInnards/terrain';
 import './LandmarkDisplay.css'
 import cityDefault from "./landmarkImages/city.png";
@@ -24,9 +29,11 @@ export default function LandmarkDisplay({ landmark, terrain, subtype }: Props) {
   };
 
   const landmarkImage = getLandmarkImage(landmark);
+  // Lake / Lakes use paint-view water markers, not the sprite icon slot.
+  const showLandmarkIcon = !!landmark && !isLakeLandmark(landmark);
 
   let landmarkComponent = <></>
-  if (landmark) {
+  if (showLandmarkIcon) {
     landmarkComponent = (
       <div
         className="icon landmark-image"
@@ -64,7 +71,7 @@ export default function LandmarkDisplay({ landmark, terrain, subtype }: Props) {
   } else if (terrain) {
     terrainComponent = (
       <div
-        className={"icon terrain-image" + (landmark ? ' left' : '')}
+        className={"icon terrain-image" + (showLandmarkIcon ? ' left' : '')}
         style={{
           background: `no-repeat center/100% url("${terrain}")`,
         }}

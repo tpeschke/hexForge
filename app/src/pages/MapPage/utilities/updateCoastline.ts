@@ -5,6 +5,7 @@ import {
   type CoastlineFacings,
   type CoastlineRoughness,
 } from "@hexforge/common/interfaces/hexInnards/coastline";
+import { isLakeLandmark } from "@hexforge/common/interfaces/hexInnards/landmarks";
 import {
   SWAMP,
   WATER,
@@ -28,9 +29,18 @@ function isIslandWater(hex: HexInfo): boolean {
   );
 }
 
+function isLandmarkLake(hex: HexInfo): boolean {
+  return (
+    isLakeLandmark(hex.groundCover.landmark) &&
+    hex.groundCover.background !== WATER &&
+    hex.groundCover.background !== SWAMP
+  );
+}
+
 /**
  * Paint or clear coastline roughness on a hex.
  * - Island / Large Island / Archipelago → whole-island value (or clear)
+ * - Landmark Lake / Lakes → whole-feature value (or clear)
  * - Plain water / swamp → nearest land-facing edge to the pointer
  */
 export default function updateCoastline(
@@ -46,7 +56,7 @@ export default function updateCoastline(
   return (hex: HexInfo): HexInfo => {
     if (hex.id !== id) return hex;
 
-    if (isIslandWater(hex)) {
+    if (isIslandWater(hex) || isLandmarkLake(hex)) {
       return {
         ...hex,
         groundCover: {

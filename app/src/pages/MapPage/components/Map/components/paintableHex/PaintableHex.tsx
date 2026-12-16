@@ -22,6 +22,11 @@ import {
   isWaterIslandSubtype,
 } from "@hexforge/common/interfaces/hexInnards/terrain";
 import {
+  LAKE,
+  LAKES,
+  isLakeLandmark,
+} from "@hexforge/common/interfaces/hexInnards/landmarks";
+import {
   islandLandBaseColor,
   terrainBaseColor,
 } from "@hexforge/common/utilities/terrainBaseColor";
@@ -100,9 +105,15 @@ export default function PaintableHex({
   const isIslandWater =
     groundCover.background === WATER &&
     isWaterIslandSubtype(groundCover.subtype)
+  const isLandmarkLake =
+    isLakeLandmark(groundCover.landmark) &&
+    groundCover.background !== WATER &&
+    groundCover.background !== SWAMP
   const isPlainWaterOrSwamp =
     groundCover.background === SWAMP ||
     (groundCover.background === WATER && !isIslandWater)
+  const waterColor = terrainBaseColor(WATER)
+  const showBodyCoastline = isIslandWater || isLandmarkLake
 
   const lastFacingRef = useRef<number | null>(null);
 
@@ -181,6 +192,29 @@ export default function PaintableHex({
           />
         </div>
       )}
+      {isLandmarkLake && groundCover.landmark === LAKE && (
+        <div
+          className="island-marker landmark-lake-marker"
+          aria-hidden="true"
+          style={{ background: waterColor }}
+        />
+      )}
+      {isLandmarkLake && groundCover.landmark === LAKES && (
+        <div className="archipelago-marker landmark-lakes-marker" aria-hidden="true">
+          <span
+            className="archipelago-islet archipelago-islet-a"
+            style={{ background: waterColor }}
+          />
+          <span
+            className="archipelago-islet archipelago-islet-b"
+            style={{ background: waterColor }}
+          />
+          <span
+            className="archipelago-islet archipelago-islet-c"
+            style={{ background: waterColor }}
+          />
+        </div>
+      )}
       <CoastlineDisplay
         facings={isPlainWaterOrSwamp ? groundCover.coastlineFacings : undefined}
         coastalMask={
@@ -188,8 +222,9 @@ export default function PaintableHex({
             ? coastalFacingMask(index, allHexes, hexesPerRow)
             : undefined
         }
-        island={isIslandWater ? groundCover.islandCoastline : undefined}
-        showIsland={isIslandWater}
+        island={showBodyCoastline ? groundCover.islandCoastline : undefined}
+        showIsland={showBodyCoastline}
+        bodyLabel={isLandmarkLake ? "Lake" : "Island"}
       />
       {/* Fixed lanes: rivers on-centre, roads always shifted the same way so shared
           hexes don't change alignment and both stay visible side-by-side.

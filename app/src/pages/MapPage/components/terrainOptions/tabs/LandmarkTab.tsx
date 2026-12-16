@@ -1,4 +1,10 @@
-import { LandmarkBackgrounds, CITY, RUINS } from "@hexforge/common/interfaces/hexInnards/landmarks";
+import {
+  LandmarkBackgrounds,
+  CITY,
+  RUINS,
+  LAKE,
+  LAKES,
+} from "@hexforge/common/interfaces/hexInnards/landmarks";
 
 interface LandmarkOption {
   landmark: LandmarkBackgrounds;
@@ -27,6 +33,16 @@ export default function LandmarkTab({
         label: "Ruins",
       },
     ],
+    [
+      {
+        landmark: LAKE,
+        label: "Lake",
+      },
+      {
+        landmark: LAKES,
+        label: "Lakes",
+      },
+    ],
     // [
     //   {
     //     landmark: TOWER,
@@ -36,7 +52,7 @@ export default function LandmarkTab({
   ];
 
   return (
-    <div>
+    <div className="landmark-tab">
       {landmarkOptions.map((option, index) => {
         return (
           <div key={index}>
@@ -63,6 +79,10 @@ export default function LandmarkTab({
           Remove
         </button>
       </div>
+      <p className="landmark-lake-tip">
+        Lake / Lakes sit on land hexes. Use the Water tab&apos;s Coastline tool
+        (1 smooth → 10 jagged) to set how ragged their shores are.
+      </p>
     </div>
   );
 }

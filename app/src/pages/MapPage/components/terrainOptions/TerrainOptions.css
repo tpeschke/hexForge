@@ -112,6 +112,17 @@
   text-align: left;
 }
 
+.terrain-palette .tab-to-display .landmark-tab {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.terrain-palette .tab-to-display .landmark-tab .landmark-lake-tip {
+  flex-basis: 100%;
+  text-align: left;
+  margin-top: 10px;
+}
+
 .terrain-palette .tab-window .tab-control button:hover {
   color: var(--basic);
 }
