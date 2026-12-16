@@ -6,7 +6,6 @@ import {
   ARCHIPELAGO,
   ISLAND,
   ISLANDS,
-  SWAMP,
   SubtypeTypes,
   Terrain,
   TerrainWithSubtype,
@@ -32,7 +31,6 @@ const WATER_OPTIONS: WaterOption[] = [
   { terrain: WATER, subtype: ISLAND, label: "Island" },
   { terrain: WATER, subtype: ISLANDS, label: "Large Island" },
   { terrain: WATER, subtype: ARCHIPELAGO, label: "Archipelago" },
-  { terrain: SWAMP, label: "Swamp" },
 ];
 
 export default function WaterTab({
