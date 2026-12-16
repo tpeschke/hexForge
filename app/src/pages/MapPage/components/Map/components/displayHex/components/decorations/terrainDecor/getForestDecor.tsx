@@ -23,8 +23,7 @@ function TreeComponent({ neighbors, hexIndex, imageIndex, size, top, left, color
     return (
         <div
             style={{
-                // Keep layout so water-collision can re-check after the lake paints.
-                visibility: visible ? "visible" : "hidden",
+                display: visible ? "block" : "none",
                 top: `${y ?? top}px`,
                 left: `${x ?? left}px`,
                 position: "absolute",
