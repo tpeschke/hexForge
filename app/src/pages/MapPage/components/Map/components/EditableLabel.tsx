@@ -55,7 +55,7 @@ export default function EditableLabel({
           }
         />
       </div>
-      <div>
+      <div className="label-options">
         <button
           disabled={type === "h1"}
           className="h1 edit-label-button-spacer"
@@ -69,6 +69,13 @@ export default function EditableLabel({
           onClick={(_) => editLabel(id, { type: "h2" })}
         >
           H2
+        </button>
+        <button
+          disabled={type === "h3"}
+          className="h3"
+          onClick={(_) => editLabel(id, { type: "h3" })}
+        >
+          H3
         </button>
 
         <button

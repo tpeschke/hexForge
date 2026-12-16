@@ -1,5 +1,5 @@
-/* @import url("https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=UnifrakturMaguntia&family=UnifrakturCook:wght@700&display=swap"); */
 @import url("https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,200..900;1,200..900");
+@import url("https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=UnifrakturMaguntia&display=swap");
 
 @font-face {
   font-family: 'PrinceValiant';
@@ -93,12 +93,6 @@ input::placeholder {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-}
-
-h1,
-h2 {
-  font-weight: 500;
-  color: var(--text-h);
 }
 
 h1 {

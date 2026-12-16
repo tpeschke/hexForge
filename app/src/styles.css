@@ -1,4 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=UnifrakturMaguntia&display=swap");
 
 body {
   margin: 0;
@@ -61,13 +60,21 @@ h2 {
 h2,
 button.h2,
 .label input.h2 {
-  font-family: "IM Fell English", serif;
+  font-family: var(--secondary-font);
   font-weight: unset;
   margin: 0;
 }
 
 .shortcuts h2 {
   text-align: center;
+}
+
+h3,
+button.h3,
+.label input.h3 {
+  font-family: var(--secondary-font);
+  font-weight: unset;
+  margin: 0;
 }
 
 .shortcuts p {

@@ -9,8 +9,8 @@
   align-items: center;
 }
 
-.label h1 {
-  font-size: 22px;
+.label h1, .label input.h1 {
+  font-size: 22px !important;
 }
 
 .label h1.black {
@@ -21,8 +21,8 @@
   text-shadow: 0px 0px 4px #000, 0px 0px 4px #000;
 }
 
-.label h2 {
-  font-size: 16px;
+.label h2, .label input.h2 {
+  font-size: 18px;
 }
 
 .label h2.black {
@@ -36,6 +36,7 @@
 .label input {
   border: unset;
   background: transparent;
+  border-radius: 0;
 }
 
 .label input.black {
@@ -46,20 +47,16 @@
   text-shadow: 0px 0px 4px #000, 0px 0px 4px #000;
 }
 
-.label input.h1 {
-  font-size: 22px !important;
-}
-
-.label input.h2 {
-  font-size: 16px;
-}
-
 .label input.black {
   color: black;
 }
 
 .label input.white {
   color: white;
+}
+
+.label {
+  z-index: 100;
 }
 
 .label:hover input.black {
@@ -116,6 +113,7 @@
   box-shadow: unset;
   border-top-left-radius: 0px;
   border-top-right-radius: 0px;
+  font-size: 14px !important;
 }
 
 .label:hover button {
@@ -125,7 +123,9 @@
 .label button.h1:disabled,
 .label button.h1:disabled:hover,
 .label button.h2:disabled,
-.label button.h2:disabled:hover {
+.label button.h2:disabled:hover,
+.label button.h3:disabled,
+.label button.h3:disabled:hover {
   color: lightgray;
   background: unset;
 }

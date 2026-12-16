@@ -9,6 +9,6 @@ export default interface Label {
 
 export type LabelKey = keyof Label;
 
-export type LabelTypes = "h1" | "h2";
+export type LabelTypes = "h1" | "h2" | "h3";
 
 export type colorOption = "white" | "black";

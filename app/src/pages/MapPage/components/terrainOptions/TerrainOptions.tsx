@@ -139,6 +139,12 @@ export default function TerrainOptions({
         >
           H2 Label
         </button>
+        <button
+          className="h3"
+          onClick={(_) => addLabel("h3")}
+        >
+          H3 Label
+        </button>
 
         <p>
           While hovering over a label, grab the gold circle to move it around

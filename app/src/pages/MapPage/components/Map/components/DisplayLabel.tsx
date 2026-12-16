@@ -1,5 +1,6 @@
 import "./Label.css";
 import type Label from "../../../interfaces/LabelInfo";
+import { colorOption, LabelTypes } from "../../../interfaces/LabelInfo";
 
 interface Props {
   label: Label;
@@ -18,11 +19,17 @@ export default function DisplayLabel({ label }: Props) {
         color,
       }}
     >
-      {type === "h1" ? (
-        <h1 className={color}>{labelString}</h1>
-      ) : (
-        <h2 className={color}>{labelString}</h2>
-      )}
-    </div>
+      {getHeading(type, color, labelString)}
+    </div >
   );
+}
+
+function getHeading(type: LabelTypes, color: colorOption, label: string) {
+  if (type === 'h1') {
+    return <h1 className={color}>{label}</h1>
+  } else if (type === 'h2') {
+    return <h2 className={color}>{label}</h2>
+  } else if (type === 'h3') {
+    return <h3 className={color}>{label}</h3>
+  }
 }
