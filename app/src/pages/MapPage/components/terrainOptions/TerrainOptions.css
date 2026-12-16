@@ -49,9 +49,41 @@
   background: var(--secondary-hover);
 }
 
-.terrain-palette .tab-to-display .coastline-tab {
+.terrain-palette .tab-to-display .water-tab {
+  display: flex;
   flex-direction: column;
   width: 100%;
+  gap: 12px;
+}
+
+.terrain-palette .tab-to-display .water-tab .water-type-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-start;
+  align-items: center;
+}
+
+.terrain-palette .tab-to-display .water-tab .water-type-row button {
+  margin-top: 0;
+  margin-right: 0;
+  width: auto;
+  min-width: 100px;
+}
+
+.terrain-palette .tab-to-display .coastline-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.terrain-palette .tab-to-display .coastline-heading {
+  margin: 0;
+  color: var(--basic);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
 }
 
 .terrain-palette .tab-to-display .coastline-levels {
@@ -59,7 +91,7 @@
   flex-direction: row;
   flex-wrap: wrap;
   gap: 6px;
-  justify-content: center;
+  justify-content: flex-start;
 }
 
 .terrain-palette .tab-to-display .coastline-level {
@@ -67,6 +99,10 @@
   min-width: 36px;
   margin: 0;
   padding: 6px 0;
+}
+
+.terrain-palette .tab-to-display .coastline-section p {
+  text-align: left;
 }
 
 .terrain-palette .tab-window .tab-control button:hover {

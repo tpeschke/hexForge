@@ -3,7 +3,7 @@ import { useState } from "react";
 import TerrainTab from "./tabs/TerrainTab";
 import LandmarkTab from "./tabs/LandmarkTab";
 import PathTab from "./tabs/PathTab";
-import CoastlineTab from "./tabs/CoastlineTab";
+import WaterTab from "./tabs/WaterTab";
 import type { PathObject } from "../../hooks/hexHooks";
 import { LandmarkBackgrounds } from "@hexforge/common/interfaces/hexInnards/landmarks";
 import { CoastlineRoughness } from "@hexforge/common/interfaces/hexInnards/coastline";
@@ -94,7 +94,7 @@ export default function TerrainOptions({
             disabled={tab === 3}
             onClick={(_) => setTab(3)}
           >
-            Coast
+            Water
           </button>
         </div>
         <div className="tab-to-display">
@@ -117,7 +117,9 @@ export default function TerrainOptions({
             />
           )}
           {tab === 3 && (
-            <CoastlineTab
+            <WaterTab
+              terrainToPaint={terrainToPaint}
+              toggleTerrain={toggleTerrain}
               coastlineToPaint={coastlineToPaint}
               toggleCoastline={toggleCoastline}
             />
