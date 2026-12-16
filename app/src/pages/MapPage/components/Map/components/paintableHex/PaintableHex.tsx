@@ -7,6 +7,7 @@ import hillsDefault from './terrainImages/hills.png'
 import mountainsDefault from './terrainImages/mountains.png'
 import LandmarkDisplay from "./components/LandmarkDisplay";
 import PathDot from "./components/PathDot";
+import CoastlineDisplay from "./components/CoastlineDisplay";
 import HexInfo from "@hexforge/common/interfaces/hex";
 import {
   TerrainWithSubtype,
@@ -24,6 +25,8 @@ import {
   islandLandBaseColor,
   terrainBaseColor,
 } from "@hexforge/common/utilities/terrainBaseColor";
+import facingFromPointer from "../../../../utilities/facingFromPointer";
+import type { MouseEvent as ReactMouseEvent } from "react";
 
 interface Props {
   hex: HexInfo;
@@ -93,6 +96,21 @@ export default function PaintableHex({
   const isIslandWater =
     groundCover.background === WATER &&
     isWaterIslandSubtype(groundCover.subtype)
+  const isPlainWaterOrSwamp =
+    groundCover.background === SWAMP ||
+    (groundCover.background === WATER && !isIslandWater)
+
+  const paintWithFacing = (
+    event: ReactMouseEvent<HTMLDivElement>,
+    clickOverride?: boolean
+  ) => {
+    const facing = facingFromPointer(
+      event.clientX,
+      event.clientY,
+      event.currentTarget
+    );
+    updateHex(id, index, clickOverride, { facing });
+  };
 
   return (
     <div
@@ -105,8 +123,8 @@ export default function PaintableHex({
         left: `${left}px`,
         top: `${top}px`,
       }}
-      onClick={(_) => updateHex(id, index, true)}
-      onMouseOver={(_) => updateHex(id, index)}
+      onClick={(event) => paintWithFacing(event, true)}
+      onMouseOver={(event) => paintWithFacing(event)}
     >
       {/* <p className="index">{index}</p> */}
       {showHexPosition && (
@@ -146,6 +164,11 @@ export default function PaintableHex({
           />
         </div>
       )}
+      <CoastlineDisplay
+        facings={isPlainWaterOrSwamp ? groundCover.coastlineFacings : undefined}
+        island={isIslandWater ? groundCover.islandCoastline : undefined}
+        showIsland={isIslandWater}
+      />
       {/* Fixed lanes: rivers on-centre, roads always shifted the same way so shared
           hexes don't change alignment and both stay visible side-by-side.
           Island-chain links use the land colour so they read as joined landmasses. */}

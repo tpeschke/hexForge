@@ -113,6 +113,39 @@
   border-radius: 48% 52% 45% 55% / 55% 42% 58% 45%;
 }
 
+/* Coastline roughness overlays on the paint view. */
+.container .hex.painting .coastline-display {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.container .hex.painting .coastline-facing-svg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  overflow: visible;
+}
+
+.container .hex.painting .coastline-island-badge {
+  position: absolute;
+  right: 10px;
+  top: 8px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  border-radius: 3px;
+  border: 1px solid rgba(40, 50, 45, 0.55);
+  color: #f4f7f2;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15);
+}
+
 /* Archipelago: three equal islets (∴), equidistant, centered in the hex. */
 .container .hex.painting .archipelago-marker {
   --arch-islet: 10px;

@@ -29,6 +29,7 @@ await esbuild.build({
     "@hexforge/common/interfaces/hex": stubPath,
     "@hexforge/common/utilities/hexGrid": stubPath,
   },
+  // Resolve real coastline helpers from the monorepo common package.
 });
 
 const { makeLakeField, HEX_W, HEX_H } = await import(pathToFileURL(outfile).href);
@@ -60,9 +61,9 @@ function makeSyntheticLake({ landLocked = false, seed = 1 } = {}) {
   const shoreEdges = [];
   const landEdges = [];
   for (let e = 0; e < 6; e++) {
-    const edge = { a: relPoly[e], b: relPoly[(e + 1) % 6] };
+    const edge = { a: relPoly[e], b: relPoly[(e + 1) % 6], roughness: 5 };
     shoreEdges.push(edge);
-    if (landLocked && e % 2 === 0) landEdges.push(edge);
+    if (landLocked && e % 2 === 0) landEdges.push({ a: edge.a, b: edge.b });
   }
   return {
     lake: {
@@ -79,6 +80,7 @@ function makeSyntheticLake({ landLocked = false, seed = 1 } = {}) {
       archipelagos: [
         {
           centers: [rel([cx, cy])],
+          roughness: [5],
           polys: [relPoly],
           shoreEdges: [...shoreEdges],
           gapEdges: [],
@@ -86,8 +88,10 @@ function makeSyntheticLake({ landLocked = false, seed = 1 } = {}) {
         },
       ],
       // Open-water lake: no mainland shore inset so v<=0 is island-only.
-      shoreEdges: landLocked ? landEdges : [],
-      openEdges: landLocked ? shoreEdges.filter((_, i) => i % 2 === 1) : shoreEdges,
+      shoreEdges: landLocked ? landEdges.map((e) => ({ ...e, roughness: 5 })) : [],
+      openEdges: landLocked
+        ? shoreEdges.filter((_, i) => i % 2 === 1).map(({ a, b }) => ({ a, b }))
+        : shoreEdges.map(({ a, b }) => ({ a, b })),
       spines: [],
     },
     seed,

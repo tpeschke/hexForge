@@ -3,8 +3,10 @@ import { useState } from "react";
 import TerrainTab from "./tabs/TerrainTab";
 import LandmarkTab from "./tabs/LandmarkTab";
 import PathTab from "./tabs/PathTab";
+import CoastlineTab from "./tabs/CoastlineTab";
 import type { PathObject } from "../../hooks/hexHooks";
 import { LandmarkBackgrounds } from "@hexforge/common/interfaces/hexInnards/landmarks";
+import { CoastlineRoughness } from "@hexforge/common/interfaces/hexInnards/coastline";
 import { TerrainWithSubtype, Terrain, SubtypeTypes } from "@hexforge/common/interfaces/hexInnards/terrain";
 
 interface Props {
@@ -14,6 +16,8 @@ interface Props {
   setIsPaintingPath: Function;
   isPaintingLandmark: LandmarkBackgrounds | null | "remove";
   setIsPaintingLandmark: Function;
+  coastlineToPaint: CoastlineRoughness | null;
+  setCoastlineToPaint: Function;
   addLabel: Function;
 }
 
@@ -24,13 +28,16 @@ export default function TerrainOptions({
   setIsPaintingPath,
   isPaintingLandmark,
   setIsPaintingLandmark,
+  coastlineToPaint,
+  setCoastlineToPaint,
   addLabel,
 }: Props) {
-  const [tab, setTab] = useState<0 | 1 | 2>(0);
+  const [tab, setTab] = useState<0 | 1 | 2 | 3>(0);
 
   const toggleTerrain = (terrain: Terrain, subtype?: SubtypeTypes) => {
     setIsPaintingPath(null);
     setIsPaintingLandmark(null);
+    setCoastlineToPaint(null);
 
     setTerrainToPaint({
       background: terrain,
@@ -41,6 +48,7 @@ export default function TerrainOptions({
   const togglePath = (option: PathObject) => {
     setTerrainToPaint(null);
     setIsPaintingLandmark(null);
+    setCoastlineToPaint(null);
 
     setIsPaintingPath(option);
   };
@@ -48,8 +56,16 @@ export default function TerrainOptions({
   const toggleLandmark = (landmark: LandmarkBackgrounds) => {
     setTerrainToPaint(null);
     setIsPaintingPath(null);
+    setCoastlineToPaint(null);
 
     setIsPaintingLandmark(landmark);
+  };
+
+  const toggleCoastline = (roughness: CoastlineRoughness | null) => {
+    setTerrainToPaint(null);
+    setIsPaintingPath(null);
+    setIsPaintingLandmark(null);
+    setCoastlineToPaint(roughness);
   };
 
   return (
@@ -74,6 +90,12 @@ export default function TerrainOptions({
           >
             Paths
           </button>
+          <button
+            disabled={tab === 3}
+            onClick={(_) => setTab(3)}
+          >
+            Coast
+          </button>
         </div>
         <div className="tab-to-display">
           {tab === 0 && (
@@ -92,6 +114,12 @@ export default function TerrainOptions({
             <PathTab
               isPaintingPath={isPaintingPath}
               togglePath={togglePath}
+            />
+          )}
+          {tab === 3 && (
+            <CoastlineTab
+              coastlineToPaint={coastlineToPaint}
+              toggleCoastline={toggleCoastline}
             />
           )}
         </div>

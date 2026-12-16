@@ -42,11 +42,31 @@
 .terrain-palette .tab-window .tab-control button {
   color: unset;
   background: unset;
-  width: 33%;
+  width: 25%;
   margin: 0;
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
   background: var(--secondary-hover);
+}
+
+.terrain-palette .tab-to-display .coastline-tab {
+  flex-direction: column;
+  width: 100%;
+}
+
+.terrain-palette .tab-to-display .coastline-levels {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+
+.terrain-palette .tab-to-display .coastline-level {
+  width: 36px;
+  min-width: 36px;
+  margin: 0;
+  padding: 6px 0;
 }
 
 .terrain-palette .tab-window .tab-control button:hover {

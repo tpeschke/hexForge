@@ -23,6 +23,8 @@ export default function MapPage({ }: Props) {
       setIsPaintingPath,
       isPaintingLandmark,
       setIsPaintingLandmark,
+      coastlineToPaint,
+      setCoastlineToPaint,
     ],
     [terrainToPaint, setTerrainToPaint],
   ] = hexHooks(rows, hexesPerRow);
@@ -132,6 +134,8 @@ export default function MapPage({ }: Props) {
             setIsPaintingPath={setIsPaintingPath}
             isPaintingLandmark={isPaintingLandmark}
             setIsPaintingLandmark={setIsPaintingLandmark}
+            coastlineToPaint={coastlineToPaint}
+            setCoastlineToPaint={setCoastlineToPaint}
             addLabel={addLabel}
           />
         </div>

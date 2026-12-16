@@ -3,6 +3,7 @@ import { LandmarkBackgrounds } from "@hexforge/common/interfaces/hexInnards/land
 import {
   IslandLandCover,
   PLAINS,
+  SWAMP,
   TerrainWithSubtype,
   WATER,
   isWaterIslandSubtype,
@@ -70,6 +71,12 @@ export default function updateHexStyles(
     }
 
     // Everything else replaces the hex terrain and clears nested island cover.
+    const nextIsIsland =
+      background.background === WATER &&
+      isWaterIslandSubtype(background.subtype);
+    const nextIsWaterOrSwamp =
+      background.background === WATER || background.background === SWAMP;
+
     return {
       ...hex,
       groundCover: {
@@ -80,6 +87,13 @@ export default function updateHexStyles(
         // Island / Large Island / Archipelago, not leave the old one behind.
         subtype: background.subtype,
         islandTerrain: undefined,
+        // Coastline only applies to water bodies / islands.
+        coastlineFacings: nextIsWaterOrSwamp && !nextIsIsland
+          ? hex.groundCover.coastlineFacings
+          : undefined,
+        islandCoastline: nextIsIsland
+          ? hex.groundCover.islandCoastline
+          : undefined,
       },
     };
   };

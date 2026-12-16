@@ -9,8 +9,12 @@ import linkIslandChainHexes, {
   isPathLinkedIslandSubtype,
 } from "../utilities/updatePaths/linkIslandChain";
 import clearIslandLinks from "../utilities/updatePaths/clearIslandLinks";
+import updateCoastline from "../utilities/updateCoastline";
 import HexInfo, { PathTypeObject } from "@hexforge/common/interfaces/hex";
 import { LandmarkBackgrounds } from "@hexforge/common/interfaces/hexInnards/landmarks";
+import {
+  CoastlineRoughness,
+} from "@hexforge/common/interfaces/hexInnards/coastline";
 import {
   TerrainWithSubtype,
   WATER,
@@ -25,6 +29,8 @@ type HookReturn = [
     PathObject | null,
     Function,
     LandmarkBackgrounds | "remove" | null,
+    Function,
+    CoastlineRoughness | null,
     Function
   ],
   [TerrainWithSubtype | null, Function]
@@ -35,6 +41,10 @@ export type PathPaintOptions = "add" | "delete";
 export type PathObject = {
   action: PathPaintOptions;
   type: keyof PathTypeObject;
+};
+
+export type HexPaintEvent = {
+  facing?: number | null;
 };
 
 function isPathLinkedIslandTerrain(terrain: TerrainWithSubtype | null): boolean {
@@ -63,6 +73,9 @@ export default function hexHooks(
     LandmarkBackgrounds | "remove" | null
   >(null);
 
+  const [coastlineToPaint, setCoastlineToPaint] =
+    useState<CoastlineRoughness | null>(null);
+
   const [previousHexIndex, setPreviousHexIndex] = useState<number | null>(null);
   /** Island-chain hexes painted in the current mouse stroke (for mesh linking). */
   const islandStrokeRef = useRef<Set<number>>(new Set());
@@ -75,7 +88,22 @@ export default function hexHooks(
     }
   }, [isPainting]);
 
-  const updateHex = (id: string, index: number, clickOverride?: boolean) => {
+  const updateHex = (
+    id: string,
+    index: number,
+    clickOverride?: boolean,
+    paintEvent?: HexPaintEvent
+  ) => {
+    if ((isPainting || clickOverride) && coastlineToPaint != null) {
+      setPreviousHexIndex(null);
+      islandStrokeRef.current = new Set();
+      const facing = paintEvent?.facing ?? null;
+      setRawHexes(
+        rawHexes.map(updateCoastline(id, coastlineToPaint, facing))
+      );
+      return;
+    }
+
     if ((isPainting || clickOverride) && terrainToPaint) {
       // Large Island / Archipelago are terrain, but link like paths so two
       // neighbouring strokes stay separate unless this stroke mesh-connects them.
@@ -150,6 +178,8 @@ export default function hexHooks(
       setIsPaintingPath,
       isPaintingLandmark,
       setIsPaintingLandmark,
+      coastlineToPaint,
+      setCoastlineToPaint,
     ],
     [terrainToPaint, setTerrainToPaint],
   ];
