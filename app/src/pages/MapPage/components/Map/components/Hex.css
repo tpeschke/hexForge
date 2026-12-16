@@ -136,25 +136,6 @@
   stroke: var(--basic);
 }
 
-/* Bottom of the hex so it doesn't cover the island / lake marker. */
-.container .hex.painting .coastline-island-badge {
-  position: absolute;
-  left: 50%;
-  top: auto;
-  bottom: 0;
-  transform: translateX(-50%);
-  z-index: 5;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: 3px;
-  color: var(--basic);
-  letter-spacing: 1px;
-  font-size: 14px;
-  line-height: 16px;
-  text-align: center;
-}
-
 /* Landmark lake: water-coloured pond marker in the paint view. */
 .container .hex.painting .landmark-lake-marker {
   border-color: #2a4050;

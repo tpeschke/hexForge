@@ -14,14 +14,16 @@ interface Props {
   coastalMask?: boolean[];
   /** Whole-body roughness (island or landmark lake). */
   island?: CoastlineRoughness;
-  /** Show the body badge (island / large island / archipelago / landmark lake). */
+  /** Show the body mark (island / large island / archipelago / landmark lake). */
   showIsland?: boolean;
-  /** Tooltip noun for the body badge. */
+  /** Tooltip noun for the body mark. */
   bodyLabel?: string;
 }
 
 /** Degrees clockwise from up — same facing order as path connections. */
 const FACING_ANGLES = [0, 60, 120, 180, 240, 300] as const;
+/** Bottom edge — where island / lake body coastline is shown. */
+const BODY_MARK_ANGLE = 180;
 const EDGE_LENGTH = 30;
 
 function edgePoint(angleDeg: number, length: number) {
@@ -73,14 +75,14 @@ export default function CoastlineDisplay({
 
   return (
     <div className="coastline-display" aria-hidden="true">
-      {hasFacings && (
-        <svg
-          className="coastline-facing-svg"
-          width={extent * 2}
-          height={extent * 2}
-          viewBox={`${-extent} ${-extent} ${extent * 2} ${extent * 2}`}
-        >
-          {FACING_ANGLES.map((angle, i) => {
+      <svg
+        className="coastline-facing-svg"
+        width={extent * 2}
+        height={extent * 2}
+        viewBox={`${-extent} ${-extent} ${extent * 2} ${extent * 2}`}
+      >
+        {hasFacings &&
+          FACING_ANGLES.map((angle, i) => {
             const level = facings![i];
             // 0 / missing = unset — hide so a first edge click doesn't imply
             // the rest of the hex was painted at the default.
@@ -99,16 +101,19 @@ export default function CoastlineDisplay({
               />
             );
           })}
-        </svg>
-      )}
-      {hasIsland && (
-        <span
-          className="coastline-island-badge"
-          title={`${bodyLabel} coastline ${island}`}
-        >
-          {island}
-        </span>
-      )}
+        {hasIsland && (
+          <path
+            className="coastline-facing-mark"
+            d={edgePath(BODY_MARK_ANGLE, island!)}
+            fill="none"
+            strokeWidth={1.6 + coastlineAmount(island!) * 1.4}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <title>{`${bodyLabel} coastline ${island}`}</title>
+          </path>
+        )}
+      </svg>
     </div>
   );
 }
