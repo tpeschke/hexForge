@@ -12,16 +12,6 @@ export interface LakeCoastParams {
   smoothChance: number;
   /** Domain-warp amplitude so the coast wanders off the hex edge (px). */
   warp: number;
-  /** Depth of sparse major fjord cuts (px). */
-  majorFjord: number;
-  /** Depth of smaller fill-in cuts between majors (px). */
-  minorFjord: number;
-  /** High-frequency edge crumb noise (px). */
-  jagged: number;
-  /** Spatial frequency of major fjords. */
-  majorFreq: number;
-  /** Spatial frequency of minor fill-in cuts. */
-  minorFreq: number;
   /**
    * How hard noise is faded near the land edge (1 = old protected shore,
    * lower = jaggedness reaches closer to the boundary).
@@ -29,6 +19,13 @@ export interface LakeCoastParams {
   edgeProtect: number;
   /** How far water may spill past a shore edge into neighbouring hexes (px). */
   creepOut: number;
+  /**
+   * 0–1 strength of hierarchical fjord placement (depth tiers up to one hex).
+   * 0 at roughness 1, 1 at roughness 10.
+   */
+  fjordStrength: number;
+  /** Amplitude of the fractal edge pattern applied after major cuts (px). */
+  fractalAmp: number;
 }
 
 /** Carved-island / large-island parameters derived from a 1–10 roughness. */
@@ -45,37 +42,27 @@ export interface IslandCoastParams {
 
 /**
  * Map roughness → lake shore look.
- * 1 ≈ straight inset, 5 ≈ historical default, 10 ≈ deep multi-scale fjords.
+ * 1 ≈ straight inset, 5 ≈ historical default, 10 ≈ deep hierarchical fjords.
  */
 export function lakeCoastParams(
   roughness: number = DEFAULT_COASTLINE
 ): LakeCoastParams {
   const t = coastlineAmount(roughness);
   // Ease-in so mid stays near the old look; 8–10 ramp hard.
-  // Slightly softer than ^2.6 so roughness 5 reads a bit more than 1.
   const harsh = Math.pow(t, 2.2);
   return {
-    // ~16 at roughness 5 (old default). At 10, fjords carry the drama — keep
-    // broad wobble from shredding the whole pond.
-    wobble: 34 * t,
+    // Broad wobble stays mild — drama comes from hierarchical fjords + fractal.
+    wobble: 34 * t * (1 - 0.45 * harsh),
     noiseScale: 1 / (36 - 20 * t),
     smoothRadius: Math.max(0, Math.round(7 * (1 - t) - harsh * 3)),
     smoothChance: Math.max(0, 1 - 1.08 * t),
-    warp: 2.5 * t + 10 * harsh,
-    // Few dramatic cuts — deep enough to read as real fjords / hex creep.
-    // At 10 this is ~1.5× hex height so narrow inlets dig hard into the lake.
-    majorFjord: 10 * t + 65 * harsh,
-    // Smaller cuts that dress the stretches between majors.
-    minorFjord: 3 * t + 10 * harsh,
-    // Keep micro-noise quiet so majors/minors stay readable.
-    jagged: 1.5 * t + 4 * harsh,
-    // Lower frequency → fewer major events along a shore.
-    majorFreq: 1 / (85 - 32 * t),
-    minorFreq: 1 / (32 - 10 * t),
-    // Keep a shore fade so broad noise can't nuke the whole hex at 10.
+    warp: 2.5 * t + 8 * harsh,
     edgeProtect: Math.max(0.45, 1 - 0.45 * t),
-    // Spill past the hex edge into neighbouring land (or toward nearby water).
-    creepOut: 6 * t + 42 * harsh,
+    // Spill room for deep cuts that reach neighboring hexes.
+    creepOut: 4 * t + 48 * harsh,
+    fjordStrength: t,
+    // Fractal fill between the structured cuts.
+    fractalAmp: 2.5 * t + 12 * harsh,
   };
 }
 

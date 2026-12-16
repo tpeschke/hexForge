@@ -131,6 +131,219 @@ const polyEdgeNeighbor = (e: number) => (e + 2) % 6;
 
 const edgeKey = (a: Pt, b: Pt) => `${Math.round(a[0] + b[0])},${Math.round(a[1] + b[1])}`;
 
+/** Flat-to-flat size of one hex — max fjord depth at roughness 10. */
+const HEX_DEPTH = HEX_H * 2;
+
+type PerimeterSeg = {
+    edge: ShoreEdge;
+    /** Cumulative length at the start of this segment. */
+    s0: number;
+    len: number;
+};
+
+type FjordCut = {
+    /** Position along the shore perimeter. */
+    s: number;
+    /** How far the cut digs into the water (px). */
+    depth: number;
+    /** Half-width along the shore (px). */
+    halfWidth: number;
+};
+
+/**
+ * Depth tiers as fractions of one hex:
+ * [¾–1], [½–¾], [¼–½], [⅛–¼], …
+ */
+function fjordDepthTiers(): [number, number][] {
+    const edges = [1, 0.75, 0.5, 0.25, 0.125, 0.0625, 0.03125];
+    const tiers: [number, number][] = [];
+    for (let i = 0; i < edges.length - 1; i++) {
+        tiers.push([edges[i + 1], edges[i]]);
+    }
+    return tiers;
+}
+
+/** Deterministic 0–1 from integer seeds. */
+function fjordRand(a: number, b: number, c = 0): number {
+    const x = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453;
+    return x - Math.floor(x);
+}
+
+/**
+ * Order shore edges into a walkable perimeter (best-effort for multi-hex lakes).
+ * Returns cumulative arc-length parameterization.
+ */
+function buildShorePerimeter(edges: ShoreEdge[]): {
+    segs: PerimeterSeg[];
+    totalLen: number;
+} {
+    if (edges.length === 0) return { segs: [], totalLen: 0 };
+
+    const unused = edges.map((edge, i) => ({ edge, i }));
+    const ordered: ShoreEdge[] = [];
+    let cur = unused.shift()!.edge;
+    ordered.push(cur);
+
+    const near = (p: Pt, q: Pt) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1.5;
+
+    while (unused.length) {
+        const tip = cur.b;
+        let best = -1;
+        let flip = false;
+        for (let i = 0; i < unused.length; i++) {
+            const e = unused[i].edge;
+            if (near(tip, e.a)) {
+                best = i;
+                flip = false;
+                break;
+            }
+            if (near(tip, e.b)) {
+                best = i;
+                flip = true;
+                break;
+            }
+        }
+        if (best < 0) {
+            // Broken chain — append remaining in given order.
+            for (const u of unused) ordered.push(u.edge);
+            break;
+        }
+        const next = unused.splice(best, 1)[0].edge;
+        cur = flip ? { ...next, a: next.b, b: next.a } : next;
+        ordered.push(cur);
+    }
+
+    const segs: PerimeterSeg[] = [];
+    let totalLen = 0;
+    for (const edge of ordered) {
+        const len = Math.hypot(edge.b[0] - edge.a[0], edge.b[1] - edge.a[1]) || 1;
+        segs.push({ edge, s0: totalLen, len });
+        totalLen += len;
+    }
+    return { segs, totalLen };
+}
+
+function perimeterAt(
+    segs: PerimeterSeg[],
+    s: number
+): { edge: ShoreEdge; localT: number; point: Pt; normal: Pt } {
+    const total = segs.length ? segs[segs.length - 1].s0 + segs[segs.length - 1].len : 1;
+    let u = ((s % total) + total) % total;
+    for (const seg of segs) {
+        if (u <= seg.s0 + seg.len || seg === segs[segs.length - 1]) {
+            const t = Math.max(0, Math.min(1, (u - seg.s0) / seg.len));
+            const { a, b } = seg.edge;
+            const dx = b[0] - a[0], dy = b[1] - a[1];
+            const point: Pt = [a[0] + dx * t, a[1] + dy * t];
+            const len = Math.hypot(dx, dy) || 1;
+            // Inward-ish normal (left of directed edge); lake winding varies so
+            // the field uses distance-to-edge magnitude with this as width axis.
+            const normal: Pt = [-dy / len, dx / len];
+            return { edge: seg.edge, localT: t, point, normal };
+        }
+    }
+    const last = segs[segs.length - 1];
+    return {
+        edge: last.edge,
+        localT: 1,
+        point: last.edge.b,
+        normal: [0, -1],
+    };
+}
+
+function alongPerimeterDist(s0: number, s1: number, total: number): number {
+    const d = Math.abs(s0 - s1);
+    return Math.min(d, total - d);
+}
+
+/**
+ * Place hierarchical fjords: one cut per depth tier (full-hex → ¾ → ½ → …).
+ * On intersection, drop and try the next smaller tier. Stop after 3 failures in a row.
+ */
+function placeHierarchicalFjords(
+    segs: PerimeterSeg[],
+    totalLen: number,
+    strength: number,
+    seed: number,
+    meanWaterReach: number
+): FjordCut[] {
+    if (segs.length === 0 || totalLen < 8 || strength < 0.08) return [];
+
+    // Max depth = one full hex at strength 1; nearby water can stretch slightly.
+    const maxDepth = HEX_DEPTH * (0.85 + 0.15 * meanWaterReach) * Math.max(0.2, strength);
+    const tiers = fjordDepthTiers();
+    const cuts: FjordCut[] = [];
+    let failStreak = 0;
+    let attempt = 0;
+
+    for (const [lo, hi] of tiers) {
+        if (failStreak >= 3) break;
+        if (hi * maxDepth < 4) break;
+
+        const depth =
+            (lo + (hi - lo) * fjordRand(seed, attempt, 1)) * maxDepth;
+        // Narrow relative to depth so cuts read as fjords, not open bays.
+        const halfWidth = Math.max(
+            5,
+            depth * (0.16 + 0.08 * fjordRand(seed, attempt, 2))
+        );
+
+        // Prefer a position away from already-placed cuts.
+        let bestS = fjordRand(seed, attempt, 3) * totalLen;
+        let bestClear = -Infinity;
+        for (let k = 0; k < 10; k++) {
+            const cand = fjordRand(seed, attempt, 10 + k) * totalLen;
+            let clear = totalLen;
+            for (const c of cuts) {
+                clear = Math.min(
+                    clear,
+                    alongPerimeterDist(cand, c.s, totalLen) - c.halfWidth - halfWidth
+                );
+            }
+            if (clear > bestClear) {
+                bestClear = clear;
+                bestS = cand;
+            }
+        }
+
+        const margin = 3;
+        let hits = false;
+        for (const c of cuts) {
+            if (
+                alongPerimeterDist(bestS, c.s, totalLen) <
+                c.halfWidth + halfWidth + margin
+            ) {
+                hits = true;
+                break;
+            }
+        }
+
+        attempt++;
+        if (hits) {
+            failStreak++;
+            continue;
+        }
+
+        const { edge } = perimeterAt(segs, bestS);
+        // Local edge roughness gates whether this shore accepts a deep cut.
+        const edgeStrength = lakeCoastParams(edge.roughness).fjordStrength;
+        if (edgeStrength < 0.15 && strength < 0.55) {
+            failStreak++;
+            continue;
+        }
+
+        const reachBoost = 0.85 + 0.3 * edge.waterReach;
+        cuts.push({
+            s: bestS,
+            depth: depth * reachBoost,
+            halfWidth,
+        });
+        failStreak = 0;
+    }
+
+    return cuts;
+}
+
 /**
  * Longer fjords when a shore sits near other water (lateral arms / wrap-around).
  * `waterReach` scales cut length; `outwardRoom` caps spill into neighbouring hexes.
@@ -263,8 +476,8 @@ export function buildLakes(
     return [...groups.values()].map((ids) => {
         const idSet = new Set(ids);
         const allPts = ids.flatMap(i => polys.get(i)!);
-        // Pad so dramatic fjords can creep into surrounding land hexes.
-        const creepPad = Math.ceil(HEX_W * 1.1);
+        // Pad so full-hex-deep fjords can creep into surrounding land hexes.
+        const creepPad = Math.ceil(HEX_H * 2.2);
         const x = Math.floor(Math.min(...allPts.map(p => p[0]))) - creepPad;
         const y = Math.floor(Math.min(...allPts.map(p => p[1]))) - creepPad;
         const w = Math.ceil(Math.max(...allPts.map(p => p[0]))) + creepPad - x;
@@ -621,14 +834,68 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         return { dist: best, edge, roughness, outwardRoom, waterReach };
     };
 
-    /** Distance along the nearest shore edge — keeps fjord cuts coherent inland. */
-    const alongShore = (x: number, y: number, edge: ShoreEdge | null) => {
-        if (!edge) return x * 0.17 + y * 0.13;
-        const abx = edge.b[0] - edge.a[0];
-        const aby = edge.b[1] - edge.a[1];
-        const len = Math.hypot(abx, aby) || 1;
-        const t = ((x - edge.a[0]) * abx + (y - edge.a[1]) * aby) / len;
-        return t + edge.a[0] * 0.19 + edge.a[1] * 0.23;
+    const { segs: shoreSegs, totalLen: shoreLen } = buildShorePerimeter(
+        lake.shoreEdges
+    );
+
+    const meanWaterReach = (() => {
+        if (lake.shoreEdges.length === 0) return 0.4;
+        let sum = 0;
+        for (const e of lake.shoreEdges) sum += e.waterReach;
+        return sum / lake.shoreEdges.length;
+    })();
+
+    const fjordCuts = placeHierarchicalFjords(
+        shoreSegs,
+        shoreLen,
+        meanLake.fjordStrength,
+        seed,
+        meanWaterReach
+    );
+
+    /** Map a world point to arc-length along the chained shore perimeter. */
+    const perimeterS = (x: number, y: number) => {
+        if (shoreSegs.length === 0) return 0;
+        let best = 0;
+        let bestD = Infinity;
+        for (const seg of shoreSegs) {
+            const d = distToSeg(x, y, seg.edge);
+            if (d < bestD) {
+                bestD = d;
+                const abx = seg.edge.b[0] - seg.edge.a[0];
+                const aby = seg.edge.b[1] - seg.edge.a[1];
+                const lenSq = abx * abx + aby * aby || 1;
+                const t = Math.max(
+                    0,
+                    Math.min(
+                        1,
+                        ((x - seg.edge.a[0]) * abx + (y - seg.edge.a[1]) * aby) / lenSq
+                    )
+                );
+                best = seg.s0 + t * seg.len;
+            }
+        }
+        return best;
+    };
+
+    /** Fractal shoreline offset (px) along the perimeter — fills between fjords. */
+    const fractalOffset = (s: number, amp: number) => {
+        if (amp < 0.4 || shoreLen < 1) return 0;
+        let sum = 0;
+        let a = amp;
+        let freq = (Math.PI * 2) / Math.max(40, shoreLen * 0.35);
+        for (let oct = 0; oct < 5; oct++) {
+            sum +=
+                a *
+                fbm(
+                    Math.cos(s * freq) * 2.1,
+                    Math.sin(s * freq) * 2.1,
+                    seed + 501 + oct * 19
+                );
+            a *= 0.5;
+            freq *= 2.05;
+        }
+        return sum;
     };
 
     const pushIslandBlob = (
@@ -1305,69 +1572,19 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
 
     const raw = (x: number, y: number) => {
         const nearest = nearestShore(x, y);
-        let d = Math.min(nearest.dist, 60); // a lake with no shore at all is still finite
+        let d = Math.min(nearest.dist, 90); // a lake with no shore at all is still finite
         const local = lakeCoastParams(
             opts.wobble != null ? meanShoreRoughness : nearest.roughness
         );
         const scale = opts.noiseScale ?? local.noiseScale;
         const wobble = opts.wobble ?? local.wobble;
         const inside = lake.polys.some(p => inPoly(x, y, p));
+        const sAlong = perimeterS(x, y);
 
-        /**
-         * Fjord offset from every nearby shore edge (not just the nearest).
-         * Nearest-edge-only cuts die as soon as another edge becomes closer
-         * inland — which is exactly when a deep fjord should keep cutting.
-         */
-        let inCut = 0;
-        let outPush = 0;
-        let maxEdgeRoom = nearest.outwardRoom;
-        for (const e of lake.shoreEdges) {
-            const dE = distToSeg(x, y, e);
-            const eLocal = lakeCoastParams(
-                opts.wobble != null ? meanShoreRoughness : e.roughness
-            );
-            const eReach = 0.55 + 0.45 * e.waterReach;
-            const eMajor = eLocal.majorFjord * eReach;
-            const eMinor = eLocal.minorFjord * (0.7 + 0.3 * eReach);
-            if (eMajor < 0.5 && eMinor < 0.5) continue;
-            if (dE > eMajor + e.outwardRoom + 10) continue;
-
-            const alongE = alongShore(x, y, e);
-            const majorN = fbm(alongE * eLocal.majorFreq, 0.31, seed + 77);
-            // Narrow peaks → deep fjords (high power keeps them slit-like).
-            const majorGate = Math.pow(Math.max(0, (majorN - 0.12) / 0.5), 2.6);
-            // Sparse guaranteed peaks so short shore runs still get drama.
-            const forced = Math.pow(
-                Math.max(0, Math.cos((alongE + seed * 0.01) / 26)),
-                10
-            );
-            const majorInE = Math.max(majorGate, forced * 0.85) * eMajor;
-
-            const outN = fbm(alongE * eLocal.majorFreq, 0.31, seed + 91);
-            const outGate = Math.pow(Math.max(0, (outN - 0.3) / 0.4), 2.4);
-            const majorOutE = outGate * eMajor * 0.75;
-
-            const minorN = fbm(alongE * eLocal.minorFreq, 0.73, seed + 103);
-            const minorInE =
-                Math.pow(Math.max(0, (minorN - 0.2) / 0.42), 1.8) * eMinor;
-            const minorOutE =
-                Math.pow(Math.max(0, (minorN - 0.38) / 0.35), 2.2) * eMinor * 0.3;
-
-            const offset = majorInE + minorInE;
-            // Carve only within `offset` of this edge (linear depth profile).
-            if (offset > 0.5 && dE < offset) {
-                inCut = Math.max(inCut, offset - dE);
-            }
-            if (majorOutE + minorOutE > 0.5) {
-                const reach = majorOutE + minorOutE;
-                const alongPush =
-                    dE < 1
-                        ? reach
-                        : reach * Math.exp(-((dE / (reach * 0.9 + 1)) ** 2));
-                outPush = Math.max(outPush, alongPush);
-            }
-            maxEdgeRoom = Math.max(maxEdgeRoom, e.outwardRoom);
-        }
+        // Fractal edge pattern on every shore (fills between the structured cuts).
+        const fract = fractalOffset(sAlong, local.fractalAmp);
+        const fractIn = Math.max(0, fract);
+        const fractOut = Math.max(0, -fract);
 
         if (!inside) {
             // Past a map-boundary edge the water just keeps going, so the blur
@@ -1376,16 +1593,14 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             for (const e of lake.openEdges) o = Math.min(o, distToSeg(x, y, e));
             if (o < d) return d - inset;
 
-            const room = maxEdgeRoom;
+            const room = nearest.outwardRoom;
             if (!(room > 1) || d > room + 2) return -inset - d;
 
-            const fingerLen = Math.max(1, outPush * 0.95);
-            const fall = Math.exp(-((d / fingerLen) ** 2));
-            return -d - 1 + fingerLen * fall;
+            const finger = fractOut * (0.55 + 0.7 * nearest.waterReach);
+            const fall = Math.exp(-((d / Math.max(4, finger + 4)) ** 2));
+            return -d - 1 + finger * fall;
         }
 
-        // Low roughness protects the land edge (old look). High roughness lets
-        // noise hit the boundary so the shore itself goes jagged / fjorded.
         const fade = Math.min(
             1,
             (d + 1.5) / Math.max(1.2, inset * local.edgeProtect)
@@ -1393,66 +1608,79 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         const wobbleBand = Math.min(1, Math.max(0, 1 - d / (inset + 16)));
         const shoreWeight = fade * (0.25 + 0.75 * wobbleBand);
 
-        // Domain-warp so bays wander along the edge (stronger near shore).
         const wx = fbm(x * scale * 0.8, y * scale * 0.8, seed + 11) * local.warp * wobbleBand;
         const wy = fbm(x * scale * 0.8, y * scale * 0.8, seed + 13) * local.warp * wobbleBand;
         const nx = x + wx;
         const ny = y + wy;
 
-        // Also warp the distance-to-shore so the whole coast shifts.
         const dWarp =
-            fbm(nx * scale * 1.1, ny * scale * 1.1, seed + 17) * local.warp * 0.4 * shoreWeight;
+            fbm(nx * scale * 1.1, ny * scale * 1.1, seed + 17) * local.warp * 0.35 * shoreWeight;
         const dCoast = d + dWarp;
 
-        // Keep broad wobble quiet when majors are active so deep inlets read clearly.
         const shoreAmp = Math.min(
-            wobble * (inCut > 8 ? 0.45 : 1),
-            inset * 1.5 + 4
+            wobble * (fjordCuts.length > 0 ? 0.35 : 1),
+            inset * 1.4 + 4
         );
-        const jaggedAmp = Math.min(local.jagged * 0.65, inset * 0.7 + 2);
 
         let base =
             dCoast -
             inset +
-            fbm(nx * scale, ny * scale, seed) * shoreAmp * shoreWeight +
-            fbm(nx * scale * 3.1, ny * scale * 3.1, seed + 3) * jaggedAmp * shoreWeight;
+            fbm(nx * scale, ny * scale, seed) * shoreAmp * shoreWeight;
 
-        // Soften inset where outward creep fires so fingers attach at the hex edge.
-        if (outPush > 0.5) {
-            const edgeReach = Math.max(0, 1 - d / (inset + 4));
-            base += outPush * 0.4 * edgeReach;
+        if (fractOut > 0.5) {
+            base += fractOut * 0.45 * Math.max(0, 1 - d / (inset + 4));
         }
 
         // Merge hex channels FIRST, then carve fjords so spines can't fill notches.
         if (lake.spines.length > 0) {
-            let s = Infinity;
-            for (const e of lake.spines) s = Math.min(s, distToSeg(x, y, e));
+            let sp = Infinity;
+            for (const e of lake.spines) sp = Math.min(sp, distToSeg(x, y, e));
             const radius =
                 channel +
                 fbm(x * scale * 1.5, y * scale * 1.5, seed + 4242) * channelWobble;
-            base = smax(base, radius - s, blend);
+            base = smax(base, radius - sp, blend);
         }
 
-        // Apply multi-edge fjord displacement.
-        let cut = inCut;
-        if (lake.spines.length === 0) {
-            cut = Math.min(cut, HEX_H * (0.7 + 0.25 * nearest.waterReach));
-        } else if (cut > 0) {
-            let s = Infinity;
-            for (const e of lake.spines) s = Math.min(s, distToSeg(x, y, e));
-            cut = Math.min(cut, Math.max(0, s - channel * 0.1));
-        }
-        base -= cut;
+        // Fractal notches along the whole shore.
+        base -= fractIn * Math.max(0, 1 - d / Math.max(8, local.fractalAmp * 2));
 
-        // Slim spine re-assert after carving (thinner than the merge radius).
+        // Hierarchical fjords as geometric wedges from each cut mouth inland.
+        // (Using perimeter-S alone fails once the nearest edge switches inland.)
+        for (const cut of fjordCuts) {
+            const mouth = perimeterAt(shoreSegs, cut.s);
+            let inx = mouth.normal[0];
+            let iny = mouth.normal[1];
+            // Flip normal so it points into the lake.
+            const probe: Pt = [
+                mouth.point[0] + inx * 4,
+                mouth.point[1] + iny * 4,
+            ];
+            if (!lake.polys.some(p => inPoly(probe[0], probe[1], p))) {
+                inx = -inx;
+                iny = -iny;
+            }
+            const dx = x - mouth.point[0];
+            const dy = y - mouth.point[1];
+            const inland = dx * inx + dy * iny;
+            if (inland < 0 || inland > cut.depth) continue;
+            const lateral = dx * -iny + dy * inx;
+            // Width tapers toward the tip.
+            const half = cut.halfWidth * Math.pow(1 - inland / cut.depth, 0.65);
+            if (Math.abs(lateral) > half) continue;
+            // Inside the wedge → land. Soften the tip so it isn't a hard spike.
+            const tipSoft = 2.5 * (inland / cut.depth);
+            base = Math.min(base, inland - cut.depth - 1 + tipSoft);
+        }
+
+        // Thin spine so multi-hex lakes stay linked under deep fjords.
         if (lake.spines.length > 0) {
-            let s = Infinity;
-            for (const e of lake.spines) s = Math.min(s, distToSeg(x, y, e));
-            base = Math.max(base, channel * 0.28 - s);
+            let sp = Infinity;
+            for (const e of lake.spines) sp = Math.min(sp, distToSeg(x, y, e));
+            base = Math.max(base, channel * 0.25 - sp);
         }
 
-        // Water core so extreme jaggedness can't erase the pond.
-        const coreR = Math.max(HEX_H * 0.24, inset * 0.75);
+        // Small core — deep fjords may eat most of a hex.
+        const coreR = Math.max(HEX_H * 0.16, inset * 0.5);
         let core = -Infinity;
         for (const poly of lake.polys) {
             let cx = 0, cy = 0;
