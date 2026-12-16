@@ -14,9 +14,6 @@ export default function DisplayBaseHex({ hex, hexesPerRow }: Props) {
   const left = (index % hexesPerRow) * 108 + (!isOddRow ? 13 : -41);
   const top = Math.floor(index / hexesPerRow) * 31 - 35;
 
-  // Uniform plains base for every hex. Island land colour is painted into the
-  // lake canvas (not revealed through transparent holes) so multi-hex islands
-  // don't show hex-tile seams.
   return (
     <div
       className="square"
@@ -31,6 +28,6 @@ export default function DisplayBaseHex({ hex, hexesPerRow }: Props) {
       }}
     >
       {/* <p className="index">{index}</p> */}
-    </div>
+    </div >
   );
 }

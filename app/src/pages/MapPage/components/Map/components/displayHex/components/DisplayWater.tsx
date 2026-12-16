@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { type CenterOffset, hexOrigin, buildLakes, type Lake, makeLakeField, makeIslandLandColor, makeSwampMask } from "./lakeUtils/lakeGeometry";
+import { type CenterOffset, hexOrigin, buildLakes, type Lake, makeLakeField, makeSwampMask } from "./lakeUtils/lakeGeometry";
 import { paintLake } from "./lakeUtils/lakeRender";
 import HexInfo from "@hexforge/common/interfaces/hex";
 
@@ -82,11 +82,10 @@ function LakeCanvas({
         const ctx = canvas.getContext("2d")!;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-        const { field, islandLand } = makeLakeField(lake, { seed: renderSeed });
+        const field = makeLakeField(lake, { seed: renderSeed });
         const mask = makeSwampMask(lake);
-        const islandColor = makeIslandLandColor(lake);
         const seed = renderSeed * 7919 + lake.id + 1;
-        paintLake(ctx, lake, field, mask, seed, RES, swampColors, islandLand, islandColor);
+        paintLake(ctx, lake, field, mask, seed, RES, swampColors);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [lake, renderSeed, colorKey]);
 

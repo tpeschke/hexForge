@@ -1,5 +1,4 @@
 import { fbm, type Lake } from "./lakeGeometry";
-import type { TerrainRGB } from "@hexforge/common/utilities/terrainBaseColor";
 
 type RGB = [number, number, number];
 
@@ -77,9 +76,7 @@ export function paintLake(
     swampMask: (x: number, y: number) => number,
     seed: number,
     RES: number,
-    swampColors: [string, string],
-    islandLand: (x: number, y: number) => number = () => 0,
-    islandLandColor: (x: number, y: number) => TerrainRGB = () => [127, 137, 106]
+    swampColors: [string, string]
 ) {
     const S = LAKE_STYLE;
     const swampA = hexToRgb(swampColors[0]);
@@ -96,7 +93,6 @@ export function paintLake(
 
             const s = swampMask(x, y);   // 0 = water, 1 = swamp
             const w = 1 - s;             // how much "water look" applies here
-            const land = islandLand(x, y);
 
             let r = 0, g = 0, b = 0, A = 0;
             const over = (c: RGB, a: number) => {
@@ -108,14 +104,6 @@ export function paintLake(
                 A = outA;
             };
 
-            // ----- island land fill (opaque canvas land, hides hex-tile seams) -----
-            if (land > 0) {
-                const landCol = islandLandColor(x, y);
-                // Fully opaque once land is established so under-canvas blur
-                // can't show through soft island edges.
-                over(landCol, land > 0.5 ? 1 : clamp01(land * RES));
-            }
-
             // ----- body: water and swamp layers, cross-faded by `s` -----
             // Water layer
             let waterAlpha = 0;
@@ -124,9 +112,7 @@ export function paintLake(
                 const depth = f + fbm(x / 30, y / 30, seed + 333) * S.deepNoise;
                 const t = smooth(S.deepStart, S.deepStart + S.deepRange, depth);
                 waterCol = mix(S.shallow, S.deep, t);
-                // Keep a thin AA fringe, but stay nearly opaque so under-layer
-                // land blurs don't read as a muddy halo under the shore.
-                waterAlpha = Math.max(clamp01(f * RES + 0.5), 0.9);
+                waterAlpha = clamp01(f * RES + 0.5);
             }
 
             // Swamp layer: no hard edge, it fades out with raggedness

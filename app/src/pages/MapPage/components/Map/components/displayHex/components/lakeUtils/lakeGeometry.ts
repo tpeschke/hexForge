@@ -1,10 +1,5 @@
 import HexInfo from "@hexforge/common/interfaces/hex";
 import { hexEdgeNeighborIndices } from "@hexforge/common/utilities/hexGrid";
-import {
-  islandLandBaseRgb,
-  type TerrainRGB,
-} from "@hexforge/common/utilities/terrainBaseColor";
-import { isWaterIslandSubtype, WATER } from "@hexforge/common/interfaces/hexInnards/terrain";
 
 // Flat-top hex: corners at (±HEX_W, 0) and (±HEX_W/2, ±HEX_H)
 export const HEX_W = 36;
@@ -42,12 +37,6 @@ export interface IslandMass {
     landEdges: Edge[];
 }
 
-/** Per-hex island land fill used to colour carved holes in the lake canvas. */
-export interface IslandLandFill {
-    poly: Pt[];
-    rgb: TerrainRGB;
-}
-
 export interface Lake {
     id: number;
     hexIds: number[];
@@ -64,18 +53,10 @@ export interface Lake {
      * carved as random multi-islands per hex (islands may cross hex borders).
      */
     archipelagos: IslandMass[];
-    /** Island hex polys + nested terrain colours for seamless canvas land fill. */
-    islandLandFills: IslandLandFill[];
     shoreEdges: Edge[];    // edges that touch land
     openEdges: Edge[];     // edges on the map boundary: water continues past these
     spines: Edge[];
 }
-
-export type LakeFieldSamplers = {
-    field: (x: number, y: number) => number;
-    /** >0 inside carved island land (same units as the water field). */
-    islandLand: (x: number, y: number) => number;
-};
 
 // Where DisplayHex places a hex (same math as DisplayHexBlur)
 export function hexOrigin(index: number, hexesPerRow: number): Pt {
@@ -323,21 +304,6 @@ export function buildLakes(
 
         const boundary = [...edgeCount.values()].filter(v => v.n === 1);
 
-        const islandLandFills: IslandLandFill[] = ids.flatMap((i) => {
-            const hex = hexByIndex.get(i);
-            if (
-                !hex ||
-                hex.groundCover.background !== WATER ||
-                !isWaterIslandSubtype(hex.groundCover.subtype)
-            ) {
-                return [];
-            }
-            return [{
-                poly: polys.get(i)!.map(rel),
-                rgb: islandLandBaseRgb(hex.groundCover.islandTerrain),
-            }];
-        });
-
         return {
             id: Math.min(...ids),
             hexIds: ids,
@@ -347,7 +313,6 @@ export function buildLakes(
             islands: ids.filter(i => islandIds.has(i)).map(i => rel(centers.get(i)!)),
             islandMasses,
             archipelagos,
-            islandLandFills,
             shoreEdges: boundary.filter(v => !v.open).map(v => v.e),
             openEdges: boundary.filter(v => v.open).map(v => v.e),
             spines,
@@ -482,7 +447,7 @@ function sampleGrid(grid: Float32Array, gw: number, gh: number, x: number, y: nu
 }
 
 /** > 0 means water. Coordinates are relative to the lake's bounding box. */
-export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}): LakeFieldSamplers {
+export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     const inset = opts.inset ?? 9;
     const wobble = opts.wobble ?? 16;
     const scale = opts.noiseScale ?? 1 / 26;
@@ -1131,71 +1096,15 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}): LakeFiel
     // Outside land, -land ≈ distance to the island coast, so Math.min with the
     // mainland water field both punches holes and caps depth near islands —
     // the same soft blend multiple shore edges already get via min-distance.
-    const field = (x: number, y: number) => {
+    // Positive land punches a transparent hole so textured DisplayBaseHex shows
+    // through (with shallows from the depth cap); do not paint flat land fill.
+    return (x: number, y: number) => {
         if (!lake.polys.some(p => inPoly(x, y, p))) return -Infinity;
         const water = sampleGrid(blurred, gw, gh, x, y);
         if (!islandLandGrid) return water;
         const land = sampleGrid(islandLandGrid, gw, gh, x, y);
         if (!Number.isFinite(land)) return water;
         return Math.min(water, -land);
-    };
-
-    const islandLand = (x: number, y: number) => {
-        if (!islandLandGrid) return 0;
-        if (!lake.polys.some(p => inPoly(x, y, p))) return 0;
-        return Math.max(0, sampleGrid(islandLandGrid, gw, gh, x, y));
-    };
-
-    return { field, islandLand };
-}
-
-const DEFAULT_ISLAND_LAND_RGB: TerrainRGB = [127, 137, 106];
-
-/**
- * Soft island-land colour field. Hex colours are stamped into their polys then
- * blurred so adjacent island hexes don't show a hard grid seam.
- */
-export function makeIslandLandColor(lake: Lake, radius = 10) {
-    const fills = lake.islandLandFills ?? [];
-    if (fills.length === 0) {
-        return (_x: number, _y: number): TerrainRGB => DEFAULT_ISLAND_LAND_RGB;
-    }
-
-    const gw = Math.ceil(lake.w) + 1, gh = Math.ceil(lake.h) + 1;
-    const rCh = new Float32Array(gw * gh);
-    const gCh = new Float32Array(gw * gh);
-    const bCh = new Float32Array(gw * gh);
-    const wgt = new Float32Array(gw * gh);
-
-    for (let j = 0; j < gh; j++) {
-        for (let i = 0; i < gw; i++) {
-            const k = j * gw + i;
-            for (const fill of fills) {
-                if (inPoly(i, j, fill.poly)) {
-                    rCh[k] = fill.rgb[0];
-                    gCh[k] = fill.rgb[1];
-                    bCh[k] = fill.rgb[2];
-                    wgt[k] = 1;
-                    break;
-                }
-            }
-        }
-    }
-
-    const r = Math.max(1, Math.round(radius));
-    const blurR = boxBlur(boxBlur(rCh, gw, gh, r), gw, gh, r);
-    const blurG = boxBlur(boxBlur(gCh, gw, gh, r), gw, gh, r);
-    const blurB = boxBlur(boxBlur(bCh, gw, gh, r), gw, gh, r);
-    const blurW = boxBlur(boxBlur(wgt, gw, gh, r), gw, gh, r);
-
-    return (x: number, y: number): TerrainRGB => {
-        const w = sampleGrid(blurW, gw, gh, x, y);
-        if (w <= 1e-4) return DEFAULT_ISLAND_LAND_RGB;
-        return [
-            sampleGrid(blurR, gw, gh, x, y) / w,
-            sampleGrid(blurG, gw, gh, x, y) / w,
-            sampleGrid(blurB, gw, gh, x, y) / w,
-        ];
     };
 }
 
