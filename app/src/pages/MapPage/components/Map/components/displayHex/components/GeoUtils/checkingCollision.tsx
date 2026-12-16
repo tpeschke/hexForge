@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 export type Point = { x: number; y: number };
 type Frame = { cx: number; cy: number; m: DOMMatrix; w: number; h: number };
@@ -485,17 +485,45 @@ export function usePlacement<T extends HTMLElement = HTMLDivElement>(
 /**
  * usePlacement with this map's obstacles: water, plus the landmarks and paths
  * of the object's own hex and its neighbors.
+ *
+ * Water overlaps hide immediately (no nudge) so island scatter can place
+ * freely and drop anything that lands in the lake. Landmarks/paths still
+ * search for a free offset as before.
  */
 export function useHexPlacement<T extends HTMLElement = HTMLDivElement>(
   hexIndex: number,
   neighbors: number[],
   options: PlacementOptions
 ) {
-  const classes = [
+  const landmarkClasses = [
     ...[hexIndex, ...neighbors].flatMap(h => [`hex-${h}-landmark`, `hex-path-${h}`]),
-    "hex-water",
   ];
-  return usePlacement<T>(classes, options);
+  const amongDecor = usePlacement<T>(landmarkClasses, options);
+  // Hide-only water test (maxDistance 0): no shore-nudging back into clumps.
+  const [waterRef, waterOverlaps, waterReady, waterOffset] = useOverlapsClasses<T>(
+    ["hex-water"],
+    { maxDistance: 0 }
+  );
+
+  // Stable callback — a new inline ref each render would remount collision effects.
+  const ref = useCallback(
+    (node: T | null) => {
+      amongDecor.ref(node);
+      waterRef(node);
+    },
+    [amongDecor.ref, waterRef]
+  );
+
+  const clearOfWater = waterReady && waterOffset !== null;
+
+  return {
+    ref,
+    left: amongDecor.left,
+    top: amongDecor.top,
+    visible: amongDecor.visible && clearOfWater,
+    overlaps: amongDecor.overlaps || waterOverlaps,
+    ready: amongDecor.ready && waterReady,
+  };
 }
 
 // ---------- Depth sorting (z-index) ----------

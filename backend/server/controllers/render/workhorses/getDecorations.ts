@@ -28,8 +28,9 @@ type IslandShape = WaterVariations;
 
 function islandPlacement(shape: IslandShape): CenteredPlacementOptions {
   if (shape === ISLANDS) {
-    // Stay inside MAP_BOUNDS (~27–98 x, 12–74 y) while covering more of the mass.
-    return { maxRadius: 18, sizeRange: [18, 28] };
+    // Full-hex scatter — DisplayHex hides sprites that land on water via
+    // hex-water collision. No maxRadius so trees aren't hex-centre clumps.
+    return { sizeRange: [18, 28] };
   }
   if (shape === ARCHIPELAGO) {
     return { maxRadius: 10, sizeRange: [14, 22] };
@@ -58,9 +59,10 @@ function decorateIslandLand(
 
   if (background === FOREST) {
     const forestLight = cover?.subtype === LIGHT;
+    // Large Island overplants a bit — water-collision hides shore spill.
     const length =
       shape === ISLANDS
-        ? getRandom(rng, forestLight ? [6, 7, 8, 9] : [10, 11, 12, 14])
+        ? getRandom(rng, forestLight ? [8, 9, 10, 11] : [14, 16, 18, 20])
         : shape === ARCHIPELAGO
           ? getRandom(rng, forestLight ? [1, 1, 2, 2] : [1, 2, 2, 3])
           : getRandom(rng, forestLight ? [1, 1, 2] : [1, 2, 2, 3]);

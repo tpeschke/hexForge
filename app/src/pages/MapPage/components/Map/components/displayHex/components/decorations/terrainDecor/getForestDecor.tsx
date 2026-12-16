@@ -23,7 +23,8 @@ function TreeComponent({ neighbors, hexIndex, imageIndex, size, top, left, color
     return (
         <div
             style={{
-                display: visible ? "block" : "none",
+                // Keep layout so water-collision can re-check after the lake paints.
+                visibility: visible ? "visible" : "hidden",
                 top: `${y ?? top}px`,
                 left: `${x ?? left}px`,
                 position: "absolute",
@@ -41,7 +42,7 @@ function TreeComponent({ neighbors, hexIndex, imageIndex, size, top, left, color
                     }}
                 />
             )}
-            <div ref={ref} className={"overlap-area" + ` z-index-check-${hexIndex}`}></div>
+            <div ref={ref} className={"overlap-area tree" + ` z-index-check-${hexIndex}`}></div>
         </div>
     )
 }

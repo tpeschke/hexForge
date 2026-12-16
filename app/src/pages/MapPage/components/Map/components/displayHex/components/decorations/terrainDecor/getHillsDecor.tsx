@@ -23,7 +23,7 @@ export function HillComponent({ neighbors, hexIndex, imageIndex, size, top, left
     return (
         <div
             style={{
-                display: visible ? "block" : "none",
+                visibility: visible ? "visible" : "hidden",
                 top: `${y ?? top}px`,
                 left: `${x ?? left}px`,
                 position: "absolute",
