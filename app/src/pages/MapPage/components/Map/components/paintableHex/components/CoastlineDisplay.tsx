@@ -112,8 +112,8 @@ export default function CoastlineDisplay({
           width={extent * 2}
           height={extent * 2}
           viewBox={`${-extent} ${-extent} ${extent * 2} ${extent * 2}`}
-          title={`Island coastline ${island}`}
         >
+          <title>{`Island coastline ${island}`}</title>
           <path
             className="coastline-facing-mark"
             d={islandMarkPath(island!)}
