@@ -26,10 +26,13 @@ import {
   terrainBaseColor,
 } from "@hexforge/common/utilities/terrainBaseColor";
 import facingFromPointer from "../../../../utilities/facingFromPointer";
+import { coastalFacingMask } from "../../../../utilities/coastalFacings";
 import type { MouseEvent as ReactMouseEvent } from "react";
 
 interface Props {
   hex: HexInfo;
+  /** Full map hex list — used to detect land-facing (coastal) edges. */
+  allHexes: HexInfo[];
   hexesPerRow: number;
   updateHex: Function;
   showHexPosition: boolean;
@@ -37,6 +40,7 @@ interface Props {
 
 export default function PaintableHex({
   hex,
+  allHexes,
   hexesPerRow,
   showHexPosition,
   updateHex,
@@ -166,6 +170,11 @@ export default function PaintableHex({
       )}
       <CoastlineDisplay
         facings={isPlainWaterOrSwamp ? groundCover.coastlineFacings : undefined}
+        coastalMask={
+          isPlainWaterOrSwamp
+            ? coastalFacingMask(index, allHexes, hexesPerRow)
+            : undefined
+        }
         island={isIslandWater ? groundCover.islandCoastline : undefined}
         showIsland={isIslandWater}
       />

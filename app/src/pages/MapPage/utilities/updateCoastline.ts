@@ -1,7 +1,6 @@
 import HexInfo from "@hexforge/common/interfaces/hex";
 import {
   clampCoastline,
-  defaultCoastlineFacings,
   emptyCoastlineFacings,
   type CoastlineFacings,
   type CoastlineRoughness,
@@ -11,6 +10,7 @@ import {
   WATER,
   isWaterIslandSubtype,
 } from "@hexforge/common/interfaces/hexInnards/terrain";
+import { isCoastalFacing } from "./coastalFacings";
 
 function isPlainWaterOrSwamp(hex: HexInfo): boolean {
   const { background, subtype } = hex.groundCover;
@@ -28,12 +28,15 @@ function isIslandWater(hex: HexInfo): boolean {
 /**
  * Paint coastline roughness onto a hex.
  * - Island / Large Island / Archipelago → whole-island value
- * - Plain water / swamp → the given facing (0–5)
+ * - Plain water / swamp → only a land-facing (coastal) edge; water–water edges
+ *   are ignored
  */
 export default function updateCoastline(
   id: string,
   roughness: CoastlineRoughness,
-  facing: number | null
+  facing: number | null,
+  allHexes: HexInfo[],
+  hexesPerRow: number
 ) {
   const level = clampCoastline(roughness);
 
@@ -54,16 +57,10 @@ export default function updateCoastline(
 
     if (!isPlainWaterOrSwamp(hex)) return hex;
 
-    if (facing == null || facing < 0 || facing > 5) {
-      // No edge pick → paint every facing.
-      return {
-        ...hex,
-        groundCover: {
-          ...hex.groundCover,
-          coastlineFacings: defaultCoastlineFacings(level),
-          islandCoastline: undefined,
-        },
-      };
+    // Must pick a real coastal edge — never paint water–water facings.
+    if (facing == null || facing < 0 || facing > 5) return hex;
+    if (!isCoastalFacing(hex.index, facing, allHexes, hexesPerRow)) {
+      return hex;
     }
 
     // Only the clicked facing is written; others stay unset (0) so the first

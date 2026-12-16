@@ -10,6 +10,7 @@ import linkIslandChainHexes, {
 } from "../utilities/updatePaths/linkIslandChain";
 import clearIslandLinks from "../utilities/updatePaths/clearIslandLinks";
 import updateCoastline from "../utilities/updateCoastline";
+import { stripNonCoastalFacings } from "../utilities/coastalFacings";
 import HexInfo, { PathTypeObject } from "@hexforge/common/interfaces/hex";
 import { LandmarkBackgrounds } from "@hexforge/common/interfaces/hexInnards/landmarks";
 import {
@@ -20,6 +21,29 @@ import {
   WATER,
   isWaterIslandSubtype,
 } from "@hexforge/common/interfaces/hexInnards/terrain";
+
+/** Drop coastline marks on edges that now face another water/swamp hex. */
+function sanitizeCoastalFacings(
+  hexes: HexInfo[],
+  hexesPerRow: number
+): HexInfo[] {
+  return hexes.map((hex) => {
+    const next = stripNonCoastalFacings(
+      hex.groundCover.coastlineFacings,
+      hex.index,
+      hexes,
+      hexesPerRow
+    );
+    if (next === hex.groundCover.coastlineFacings) return hex;
+    return {
+      ...hex,
+      groundCover: {
+        ...hex.groundCover,
+        coastlineFacings: next,
+      },
+    };
+  });
+}
 
 type HookReturn = [
   [HexInfo[], Function],
@@ -99,7 +123,15 @@ export default function hexHooks(
       islandStrokeRef.current = new Set();
       const facing = paintEvent?.facing ?? null;
       setRawHexes(
-        rawHexes.map(updateCoastline(id, coastlineToPaint, facing))
+        rawHexes.map(
+          updateCoastline(
+            id,
+            coastlineToPaint,
+            facing,
+            rawHexes,
+            hexesPerRow
+          )
+        )
       );
       return;
     }
@@ -118,7 +150,7 @@ export default function hexHooks(
           terrainToPaint.subtype
         );
         setPreviousHexIndex(index);
-        setRawHexes(withLinks);
+        setRawHexes(sanitizeCoastalFacings(withLinks, hexesPerRow));
       } else {
         const target = rawHexes.find((h) => h.id === id);
         const nestingLandOnIsland =
@@ -133,11 +165,10 @@ export default function hexHooks(
 
         // Land nested onto an island must keep Large Island / Archipelago links.
         // Anything that replaces the water subtype still clears them.
-        if (nestingLandOnIsland) {
-          setRawHexes(withTerrain);
-        } else {
-          setRawHexes(clearIslandLinks(withTerrain, index, hexesPerRow));
-        }
+        const next = nestingLandOnIsland
+          ? withTerrain
+          : clearIslandLinks(withTerrain, index, hexesPerRow);
+        setRawHexes(sanitizeCoastalFacings(next, hexesPerRow));
       }
     } else if (
       (isPainting || clickOverride) &&

@@ -143,6 +143,7 @@ export default function Map({
             <PaintableHex
               key={hex.id}
               hex={hex}
+              allHexes={rawHexes}
               hexesPerRow={hexesPerRow}
               updateHex={updateHex}
               showHexPosition={showHexPosition}

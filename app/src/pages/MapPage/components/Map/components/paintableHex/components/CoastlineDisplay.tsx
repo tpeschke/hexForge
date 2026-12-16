@@ -7,6 +7,11 @@ import {
 interface Props {
   /** Per-facing values for plain water / swamp. */
   facings?: CoastlineFacings;
+  /**
+   * When set, only facings with `true` are shown (land-facing / map-border).
+   * Water–water edges stay unmarked even if a stale value is stored.
+   */
+  coastalMask?: boolean[];
   /** Whole-island roughness. */
   island?: CoastlineRoughness;
   /** Show the island badge (island / large island / archipelago). */
@@ -61,6 +66,7 @@ function edgePath(angleDeg: number, level: number): string {
 
 export default function CoastlineDisplay({
   facings,
+  coastalMask,
   island,
   showIsland = false,
 }: Props) {
@@ -85,6 +91,8 @@ export default function CoastlineDisplay({
             // 0 / missing = unset — hide so a first edge click doesn't imply
             // the rest of the hex was painted at the default.
             if (level == null || level === 0) return null;
+            // Water–water edges are not coastal — never show a mark there.
+            if (coastalMask && !coastalMask[i]) return null;
             return (
               <path
                 key={i}

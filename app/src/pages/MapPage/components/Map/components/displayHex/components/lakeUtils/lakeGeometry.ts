@@ -1664,8 +1664,26 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         const fractFall = Math.max(0, 1 - d / fractReach);
         base -= fract * fractFall;
 
-        // Hierarchical fjords as geometric wedges from each cut mouth inland.
-        // (Using perimeter-S alone fails once the nearest edge switches inland.)
+        // Thin spine so multi-hex lakes stay linked — applied BEFORE fjords so
+        // deep coastal cuts are not filled back in by the corridor/core.
+        if (lake.spines.length > 0) {
+            let sp = Infinity;
+            for (const e of lake.spines) sp = Math.min(sp, distToSeg(x, y, e));
+            base = Math.max(base, channel * 0.22 - sp);
+        }
+
+        // Small core — deep fjords may eat most of a hex.
+        const coreR = Math.max(HEX_H * 0.12, inset * 0.4);
+        let core = -Infinity;
+        for (const poly of lake.polys) {
+            let cx = 0, cy = 0;
+            for (const [px, py] of poly) { cx += px; cy += py; }
+            cx /= poly.length; cy /= poly.length;
+            core = Math.max(core, coreR - Math.hypot(x - cx, y - cy));
+        }
+        if (core > 0) base = Math.max(base, core);
+
+        // Hierarchical fjords LAST so spines/cores can't erase the wedges.
         for (const cut of fjordCuts) {
             const mouth = perimeterAt(shoreSegs, cut.s);
             let inx = mouth.normal[0];
@@ -1696,24 +1714,6 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             const tipSoft = 2.5 * (inland / cut.depth);
             base = Math.min(base, inland - cut.depth - 1 + tipSoft);
         }
-
-        // Thin spine so multi-hex lakes stay linked under deep fjords.
-        if (lake.spines.length > 0) {
-            let sp = Infinity;
-            for (const e of lake.spines) sp = Math.min(sp, distToSeg(x, y, e));
-            base = Math.max(base, channel * 0.25 - sp);
-        }
-
-        // Small core — deep fjords may eat most of a hex.
-        const coreR = Math.max(HEX_H * 0.16, inset * 0.5);
-        let core = -Infinity;
-        for (const poly of lake.polys) {
-            let cx = 0, cy = 0;
-            for (const [px, py] of poly) { cx += px; cy += py; }
-            cx /= poly.length; cy /= poly.length;
-            core = Math.max(core, coreR - Math.hypot(x - cx, y - cy));
-        }
-        if (core > 0) base = Math.max(base, core);
 
         return base;
     };
