@@ -261,18 +261,24 @@ function alongPerimeterDist(s0: number, s1: number, total: number): number {
  * On intersection, drop and try the next smaller tier. Stop after 3 failures in a row.
  * Deep tiers prefer high-roughness shore mouths so painted-10 facings aren't
  * diluted by neighbouring default-5 edges.
+ *
+ * `shoreInset` is the lake's water inset from the hex edge — tier depths are
+ * *visible* dig into water, so we add inset when placing so small tiers aren't
+ * swallowed by the inset band.
  */
 function placeHierarchicalFjords(
     segs: PerimeterSeg[],
     totalLen: number,
     strength: number,
     seed: number,
-    meanWaterReach: number
+    meanWaterReach: number,
+    shoreInset: number
 ): FjordCut[] {
     if (segs.length === 0 || totalLen < 8 || strength < 0.08) return [];
 
-    // Max depth = one full hex at strength 1 (peak shore roughness).
-    const maxDepth = HEX_DEPTH * Math.max(0.25, strength);
+    // Visible dig into water up to one full hex at strength 1.
+    const maxVisible = HEX_DEPTH * Math.max(0.25, strength);
+    const minVisible = 5;
     const tiers = fjordDepthTiers();
     const cuts: FjordCut[] = [];
     let failStreak = 0;
@@ -280,16 +286,20 @@ function placeHierarchicalFjords(
 
     for (const [lo, hi] of tiers) {
         if (failStreak >= 3) break;
-        if (hi * maxDepth < 4) break;
+        const visibleHi = hi * maxVisible;
+        if (visibleHi < minVisible) break;
 
-        // Deep tiers need a rough enough mouth; skip soft shores for big cuts.
-        const needStrength = Math.max(0.2, lo * 0.85);
-        const depth =
-            (lo + (hi - lo) * fjordRand(seed, attempt, 1)) * maxDepth;
-        // Narrow relative to depth so cuts read as fjords, not open bays.
+        // Prefer rough mouths for deep tiers; soft shores just skip (don't
+        // burn the 3-in-a-row fail budget — only intersections do).
+        const needStrength = Math.max(0.12, lo * 0.55);
+        const visibleDepth =
+            (lo + (hi - lo) * fjordRand(seed, attempt, 1)) * maxVisible;
+        // From hex-edge mouth through the inset band into the water.
+        const depth = visibleDepth + shoreInset;
+        // Narrow relative to visible dig so cuts read as fjords, not open bays.
         const halfWidth = Math.max(
             6,
-            depth * (0.2 + 0.1 * fjordRand(seed, attempt, 2))
+            visibleDepth * (0.2 + 0.1 * fjordRand(seed, attempt, 2))
         );
 
         // Prefer rough shores that stay clear of existing cuts.
@@ -318,7 +328,7 @@ function placeHierarchicalFjords(
         const { edge } = perimeterAt(segs, bestS);
         const edgeStrength = lakeCoastParams(edge.roughness).fjordStrength;
         if (edgeStrength < needStrength || bestScore === -Infinity) {
-            failStreak++;
+            // No suitable rough mouth — try next smaller tier without failing.
             continue;
         }
 
@@ -340,11 +350,13 @@ function placeHierarchicalFjords(
         }
 
         // Depth follows the mouth edge: a painted-10 shore gets a full-tier cut.
-        const localDepth = depth * Math.max(0.35, edgeStrength);
+        const localVisible = visibleDepth * Math.max(0.45, edgeStrength);
         const reachBoost = 0.9 + 0.2 * Math.max(meanWaterReach, edge.waterReach);
+        const placed =
+            Math.min(HEX_DEPTH, localVisible * reachBoost) + shoreInset;
         cuts.push({
             s: bestS,
-            depth: Math.min(HEX_DEPTH, localDepth * reachBoost),
+            depth: placed,
             halfWidth,
         });
         failStreak = 0;
@@ -871,7 +883,8 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         shoreLen,
         peakLake.fjordStrength,
         seed,
-        meanWaterReach
+        meanWaterReach,
+        inset
     );
 
     /** Map a world point to arc-length along the chained shore perimeter. */
@@ -1672,8 +1685,12 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             base = Math.max(base, channel * 0.22 - sp);
         }
 
-        // Small core — deep fjords may eat most of a hex.
-        const coreR = Math.max(HEX_H * 0.12, inset * 0.4);
+        // Small core — shrink further when fjords are active so full-hex cuts
+        // can reach near the center before the final wedge carve.
+        const coreR =
+            fjordCuts.length > 0
+                ? Math.max(HEX_H * 0.08, inset * 0.25)
+                : Math.max(HEX_H * 0.12, inset * 0.4);
         let core = -Infinity;
         for (const poly of lake.polys) {
             let cx = 0, cy = 0;
