@@ -54,3 +54,19 @@ export const ISLANDS: Islands = "islands";
  */
 export type Archipelago = "archipelago";
 export const ARCHIPELAGO: Archipelago = "archipelago";
+
+/**
+ * Land cover nested on a water island hex. Omitted means default plains-like
+ * island land (green base + bushes).
+ */
+export type IslandLandCover = {
+  background: NonVariantTerrain | Forest;
+  subtype?: ForestVariations;
+};
+
+/** True for any water subtype that carves land inside a lake hex. */
+export function isWaterIslandSubtype(
+  subtype: SubtypeTypes | undefined
+): subtype is WaterVariations {
+  return subtype === ISLAND || subtype === ISLANDS || subtype === ARCHIPELAGO;
+}

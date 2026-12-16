@@ -14,6 +14,7 @@ import { LandmarkBackgrounds } from "@hexforge/common/interfaces/hexInnards/land
 import {
   TerrainWithSubtype,
   WATER,
+  isWaterIslandSubtype,
 } from "@hexforge/common/interfaces/hexInnards/terrain";
 
 type HookReturn = [
@@ -91,12 +92,24 @@ export default function hexHooks(
         setPreviousHexIndex(index);
         setRawHexes(withLinks);
       } else {
+        const target = rawHexes.find((h) => h.id === id);
+        const nestingLandOnIsland =
+          target != null &&
+          target.groundCover.background === WATER &&
+          isWaterIslandSubtype(target.groundCover.subtype) &&
+          terrainToPaint.background !== WATER;
+
         setPreviousHexIndex(null);
         islandStrokeRef.current = new Set();
-        // Drop leftover Large Island / Archipelago edge links so Water (etc.)
-        // doesn't keep showing the thick land stroke in paint view.
         const withTerrain = rawHexes.map(updateHexStyles(id, terrainToPaint));
-        setRawHexes(clearIslandLinks(withTerrain, index, hexesPerRow));
+
+        // Land nested onto an island must keep Large Island / Archipelago links.
+        // Anything that replaces the water subtype still clears them.
+        if (nestingLandOnIsland) {
+          setRawHexes(withTerrain);
+        } else {
+          setRawHexes(clearIslandLinks(withTerrain, index, hexesPerRow));
+        }
       }
     } else if (
       (isPainting || clickOverride) &&

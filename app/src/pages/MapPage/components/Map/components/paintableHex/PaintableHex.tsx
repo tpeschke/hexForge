@@ -7,9 +7,23 @@ import hillsDefault from './terrainImages/hills.png'
 import mountainsDefault from './terrainImages/mountains.png'
 import LandmarkDisplay from "./components/LandmarkDisplay";
 import PathDot from "./components/PathDot";
-import colorDictionary from "../../../../../../../../backend/server/controllers/render/colors/colorDictionary";
 import HexInfo from "@hexforge/common/interfaces/hex";
-import { TerrainWithSubtype, WATER, SWAMP, FOREST, HILLS, MOUNTAINS, ISLAND, ISLANDS, ARCHIPELAGO } from "@hexforge/common/interfaces/hexInnards/terrain";
+import {
+  TerrainWithSubtype,
+  WATER,
+  SWAMP,
+  FOREST,
+  HILLS,
+  MOUNTAINS,
+  ISLAND,
+  ISLANDS,
+  ARCHIPELAGO,
+  isWaterIslandSubtype,
+} from "@hexforge/common/interfaces/hexInnards/terrain";
+import {
+  islandLandBaseColor,
+  terrainBaseColor,
+} from "@hexforge/common/utilities/terrainBaseColor";
 
 interface Props {
   hex: HexInfo;
@@ -44,37 +58,41 @@ export default function PaintableHex({
       case WATER:
         return {
           image: null,
-          color: colorDictionary.water[0]
+          color: terrainBaseColor(WATER)
         };
       case SWAMP:
         return {
           image: swampDefault,
-          color: colorDictionary.swampWater[0]
+          color: terrainBaseColor(SWAMP)
         };
       case FOREST:
         return {
           image: forestDefault,
-          color: colorDictionary.plants[0]
+          color: terrainBaseColor(FOREST)
         };
       case HILLS:
         return {
           image: hillsDefault,
-          color: colorDictionary.dirt[0]
+          color: terrainBaseColor(HILLS)
         };
       case MOUNTAINS:
         return {
           image: mountainsDefault,
-          color: colorDictionary.stone[0]
+          color: terrainBaseColor(MOUNTAINS)
         };
       default:
         return {
           image: null,
-          color: colorDictionary.grass[0]
+          color: terrainBaseColor(undefined)
         };
     }
   };
 
   const { image, color } = getDefaultBackground(groundCover)
+  const islandLandColor = islandLandBaseColor(groundCover.islandTerrain)
+  const isIslandWater =
+    groundCover.background === WATER &&
+    isWaterIslandSubtype(groundCover.subtype)
 
   return (
     <div
@@ -99,16 +117,33 @@ export default function PaintableHex({
 
       <LandmarkDisplay landmark={groundCover.landmark} terrain={image} subtype={groundCover.subtype} />
       {groundCover.background === WATER && groundCover.subtype === ISLAND && (
-        <div className="island-marker" aria-hidden="true" />
+        <div
+          className="island-marker"
+          aria-hidden="true"
+          style={{ background: islandLandColor }}
+        />
       )}
       {groundCover.background === WATER && groundCover.subtype === ISLANDS && (
-        <div className="island-marker island-chain-marker" aria-hidden="true" />
+        <div
+          className="island-marker island-chain-marker"
+          aria-hidden="true"
+          style={{ background: islandLandColor }}
+        />
       )}
       {groundCover.background === WATER && groundCover.subtype === ARCHIPELAGO && (
         <div className="archipelago-marker" aria-hidden="true">
-          <span className="archipelago-islet archipelago-islet-a" />
-          <span className="archipelago-islet archipelago-islet-b" />
-          <span className="archipelago-islet archipelago-islet-c" />
+          <span
+            className="archipelago-islet archipelago-islet-a"
+            style={{ background: islandLandColor }}
+          />
+          <span
+            className="archipelago-islet archipelago-islet-b"
+            style={{ background: islandLandColor }}
+          />
+          <span
+            className="archipelago-islet archipelago-islet-c"
+            style={{ background: islandLandColor }}
+          />
         </div>
       )}
       {/* Fixed lanes: rivers on-centre, roads always shifted the same way so shared
@@ -119,7 +154,11 @@ export default function PaintableHex({
       {/* Only Large Island draws thick land links — leftover island paths on
           plain Water / Archipelago must not show as a green sausage stroke. */}
       {groundCover.background === WATER && groundCover.subtype === ISLANDS && (
-        <PathDot paths={groundCover.paths?.islands} pathType="islands" />
+        <PathDot
+          paths={groundCover.paths?.islands}
+          pathType="islands"
+          color={isIslandWater ? islandLandColor : undefined}
+        />
       )}
     </div>
   );
