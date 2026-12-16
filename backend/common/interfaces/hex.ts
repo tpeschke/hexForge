@@ -1,4 +1,8 @@
 import { LandmarkBackgrounds } from "./hexInnards/landmarks";
+import {
+  CoastlineFacings,
+  CoastlineRoughness,
+} from "./hexInnards/coastline";
 import { Terrain, SubtypeTypes, IslandLandCover } from "./hexInnards/terrain";
 import Blur from "./render/blur";
 import { DecorItem } from "./render/decor";
@@ -48,6 +52,16 @@ export type GroundCover = {
    * Omitted = default plains-like island land.
    */
   islandTerrain?: IslandLandCover;
+  /**
+   * Per-facing shoreline roughness for plain water / swamp hexes (0=up,
+   * clockwise). Omitted facings / omitted field → default look (~5).
+   */
+  coastlineFacings?: CoastlineFacings;
+  /**
+   * Whole-island shoreline roughness for `island` / `islands` / `archipelago`.
+   * Omitted → default look (~5).
+   */
+  islandCoastline?: CoastlineRoughness;
 };
 
 export type PathFacingOptions = 0 | 1

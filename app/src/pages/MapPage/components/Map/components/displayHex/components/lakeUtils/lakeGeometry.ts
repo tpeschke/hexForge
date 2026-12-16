@@ -1,5 +1,15 @@
 import HexInfo from "@hexforge/common/interfaces/hex";
+import {
+    DEFAULT_COASTLINE,
+    resolveFacingRoughness,
+    type CoastlineRoughness,
+} from "@hexforge/common/interfaces/hexInnards/coastline";
 import { hexEdgeNeighborIndices } from "@hexforge/common/utilities/hexGrid";
+import {
+    islandCoastParams,
+    lakeCoastParams,
+    resolveCoastline,
+} from "@hexforge/common/utilities/coastlineParams";
 
 // Flat-top hex: corners at (±HEX_W, 0) and (±HEX_W/2, ±HEX_H)
 export const HEX_W = 36;
@@ -7,16 +17,36 @@ export const HEX_H = 31;
 
 type Pt = [number, number];
 type Edge = { a: Pt; b: Pt };
+/**
+ * Shore segment with painter-controlled roughness (1–10).
+ * `outwardRoom` / `waterReach` let high-roughness coasts spill past the hex
+ * edge and stretch fjords toward nearby water.
+ */
+export type ShoreEdge = Edge & {
+    roughness: CoastlineRoughness;
+    /** How far water may spill past this edge into neighbouring hexes (px). */
+    outwardRoom: number;
+    /** 0–1: more nearby water → longer fjords. */
+    waterReach: number;
+};
 
 export interface CenterOffset {
     dx: number;
     dy: number;
 }
 
+/** Single-hex island carved inside a water hex. */
+export interface LakeIsland {
+    center: Pt;
+    roughness: CoastlineRoughness;
+}
+
 /** One path-linked island-chain component, filled as a solid landmass. */
 export interface IslandMass {
     /** Hex centers (lake-relative), used for satellites. */
     centers: Pt[];
+    /** Per-hex island coastline roughness, parallel to `centers`. */
+    roughness: CoastlineRoughness[];
     /** Hex polygons in this mass (lake-relative). */
     polys: Pt[][];
     /**
@@ -24,7 +54,7 @@ export interface IslandMass {
      * Land insets from these so water remains around the blob; unlinked
      * neighbouring masses keep a gap.
      */
-    shoreEdges: Edge[];
+    shoreEdges: ShoreEdge[];
     /**
      * Shore edges that face another island-chain hex not in this mass.
      * Kept as a hard water corridor so warp/blur can't fuse adjacent strokes.
@@ -44,8 +74,8 @@ export interface Lake {
     w: number; h: number;
     polys: Pt[][];
     swampPolys: Pt[][];
-    /** Centers of single-hex island water hexes, relative to the lake bounding box. */
-    islands: Pt[];
+    /** Single-hex islands carved inside water hexes. */
+    islands: LakeIsland[];
     /** Path-linked island-chain components (solid filled landmasses). */
     islandMasses: IslandMass[];
     /**
@@ -53,9 +83,22 @@ export interface Lake {
      * carved as 3 or 5 distinct islets per hex (may cross linked hex borders).
      */
     archipelagos: IslandMass[];
-    shoreEdges: Edge[];    // edges that touch land
+    shoreEdges: ShoreEdge[]; // edges that touch land
     openEdges: Edge[];     // edges on the map boundary: water continues past these
     spines: Edge[];
+}
+
+function islandRoughnessOf(hex: HexInfo | undefined): CoastlineRoughness {
+    return resolveCoastline(hex?.groundCover.islandCoastline);
+}
+
+function facingRoughnessOf(
+    hex: HexInfo | undefined,
+    facing: number
+): CoastlineRoughness {
+    const facings = hex?.groundCover.coastlineFacings;
+    if (!facings) return DEFAULT_COASTLINE;
+    return resolveFacingRoughness(facings[facing]);
 }
 
 // Where DisplayHex places a hex (same math as DisplayHexBlur)
@@ -87,6 +130,271 @@ function corners([cx, cy]: Pt): Pt[] {
 const polyEdgeNeighbor = (e: number) => (e + 2) % 6;
 
 const edgeKey = (a: Pt, b: Pt) => `${Math.round(a[0] + b[0])},${Math.round(a[1] + b[1])}`;
+
+/** Flat-to-flat size of one hex — max fjord depth at roughness 10. */
+const HEX_DEPTH = HEX_H * 2;
+
+type PerimeterSeg = {
+    edge: ShoreEdge;
+    /** Cumulative length at the start of this segment. */
+    s0: number;
+    len: number;
+};
+
+type FjordCut = {
+    /** Position along the shore perimeter. */
+    s: number;
+    /** How far the cut digs into the water (px). */
+    depth: number;
+    /** Half-width along the shore (px). */
+    halfWidth: number;
+};
+
+/**
+ * Depth tiers as fractions of one hex:
+ * [¾–1], [½–¾], [¼–½], [⅛–¼], …
+ */
+function fjordDepthTiers(): [number, number][] {
+    const edges = [1, 0.75, 0.5, 0.25, 0.125, 0.0625, 0.03125];
+    const tiers: [number, number][] = [];
+    for (let i = 0; i < edges.length - 1; i++) {
+        tiers.push([edges[i + 1], edges[i]]);
+    }
+    return tiers;
+}
+
+/** Deterministic 0–1 from integer seeds. */
+function fjordRand(a: number, b: number, c = 0): number {
+    const x = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453;
+    return x - Math.floor(x);
+}
+
+/**
+ * Order shore edges into a walkable perimeter (best-effort for multi-hex lakes).
+ * Returns cumulative arc-length parameterization.
+ */
+function buildShorePerimeter(edges: ShoreEdge[]): {
+    segs: PerimeterSeg[];
+    totalLen: number;
+} {
+    if (edges.length === 0) return { segs: [], totalLen: 0 };
+
+    const unused = edges.map((edge, i) => ({ edge, i }));
+    const ordered: ShoreEdge[] = [];
+    let cur = unused.shift()!.edge;
+    ordered.push(cur);
+
+    const near = (p: Pt, q: Pt) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1.5;
+
+    while (unused.length) {
+        const tip = cur.b;
+        let best = -1;
+        let flip = false;
+        for (let i = 0; i < unused.length; i++) {
+            const e = unused[i].edge;
+            if (near(tip, e.a)) {
+                best = i;
+                flip = false;
+                break;
+            }
+            if (near(tip, e.b)) {
+                best = i;
+                flip = true;
+                break;
+            }
+        }
+        if (best < 0) {
+            // Broken chain — append remaining in given order.
+            for (const u of unused) ordered.push(u.edge);
+            break;
+        }
+        const next = unused.splice(best, 1)[0].edge;
+        cur = flip ? { ...next, a: next.b, b: next.a } : next;
+        ordered.push(cur);
+    }
+
+    const segs: PerimeterSeg[] = [];
+    let totalLen = 0;
+    for (const edge of ordered) {
+        const len = Math.hypot(edge.b[0] - edge.a[0], edge.b[1] - edge.a[1]) || 1;
+        segs.push({ edge, s0: totalLen, len });
+        totalLen += len;
+    }
+    return { segs, totalLen };
+}
+
+function perimeterAt(
+    segs: PerimeterSeg[],
+    s: number
+): { edge: ShoreEdge; localT: number; point: Pt; normal: Pt } {
+    const total = segs.length ? segs[segs.length - 1].s0 + segs[segs.length - 1].len : 1;
+    let u = ((s % total) + total) % total;
+    for (const seg of segs) {
+        if (u <= seg.s0 + seg.len || seg === segs[segs.length - 1]) {
+            const t = Math.max(0, Math.min(1, (u - seg.s0) / seg.len));
+            const { a, b } = seg.edge;
+            const dx = b[0] - a[0], dy = b[1] - a[1];
+            const point: Pt = [a[0] + dx * t, a[1] + dy * t];
+            const len = Math.hypot(dx, dy) || 1;
+            // Inward-ish normal (left of directed edge); lake winding varies so
+            // the field uses distance-to-edge magnitude with this as width axis.
+            const normal: Pt = [-dy / len, dx / len];
+            return { edge: seg.edge, localT: t, point, normal };
+        }
+    }
+    const last = segs[segs.length - 1];
+    return {
+        edge: last.edge,
+        localT: 1,
+        point: last.edge.b,
+        normal: [0, -1],
+    };
+}
+
+function alongPerimeterDist(s0: number, s1: number, total: number): number {
+    const d = Math.abs(s0 - s1);
+    return Math.min(d, total - d);
+}
+
+/**
+ * Place hierarchical fjords: one cut per depth tier (full-hex → ¾ → ½ → …).
+ * On intersection, drop and try the next smaller tier. Stop after 3 failures in a row.
+ * Deep tiers prefer high-roughness shore mouths so painted-10 facings aren't
+ * diluted by neighbouring default-5 edges.
+ *
+ * `shoreInset` is the lake's water inset from the hex edge — tier depths are
+ * *visible* dig into water, so we add inset when placing so small tiers aren't
+ * swallowed by the inset band.
+ */
+function placeHierarchicalFjords(
+    segs: PerimeterSeg[],
+    totalLen: number,
+    strength: number,
+    seed: number,
+    meanWaterReach: number,
+    shoreInset: number
+): FjordCut[] {
+    if (segs.length === 0 || totalLen < 8 || strength < 0.08) return [];
+
+    // Visible dig into water up to one full hex at strength 1.
+    const maxVisible = HEX_DEPTH * Math.max(0.25, strength);
+    const minVisible = 5;
+    const tiers = fjordDepthTiers();
+    const cuts: FjordCut[] = [];
+    let failStreak = 0;
+    let attempt = 0;
+
+    for (const [lo, hi] of tiers) {
+        if (failStreak >= 3) break;
+        const visibleHi = hi * maxVisible;
+        if (visibleHi < minVisible) break;
+
+        // Prefer rough mouths for deep tiers; soft shores just skip (don't
+        // burn the 3-in-a-row fail budget — only intersections do).
+        const needStrength = Math.max(0.12, lo * 0.55);
+        const visibleDepth =
+            (lo + (hi - lo) * fjordRand(seed, attempt, 1)) * maxVisible;
+        // From hex-edge mouth through the inset band into the water.
+        const depth = visibleDepth + shoreInset;
+        // Narrow relative to visible dig so cuts read as fjords, not open bays.
+        const halfWidth = Math.max(
+            6,
+            visibleDepth * (0.2 + 0.1 * fjordRand(seed, attempt, 2))
+        );
+
+        // Prefer rough shores that stay clear of existing cuts.
+        let bestS = fjordRand(seed, attempt, 3) * totalLen;
+        let bestScore = -Infinity;
+        for (let k = 0; k < 16; k++) {
+            const cand = fjordRand(seed, attempt, 10 + k) * totalLen;
+            const { edge } = perimeterAt(segs, cand);
+            const localStr = lakeCoastParams(edge.roughness).fjordStrength;
+            if (localStr < needStrength) continue;
+            let clear = totalLen;
+            for (const c of cuts) {
+                clear = Math.min(
+                    clear,
+                    alongPerimeterDist(cand, c.s, totalLen) - c.halfWidth - halfWidth
+                );
+            }
+            const score = clear * 0.55 + localStr * totalLen * 0.45;
+            if (score > bestScore) {
+                bestScore = score;
+                bestS = cand;
+            }
+        }
+
+        attempt++;
+        const { edge } = perimeterAt(segs, bestS);
+        const edgeStrength = lakeCoastParams(edge.roughness).fjordStrength;
+        if (edgeStrength < needStrength || bestScore === -Infinity) {
+            // No suitable rough mouth — try next smaller tier without failing.
+            continue;
+        }
+
+        const margin = 3;
+        let hits = false;
+        for (const c of cuts) {
+            if (
+                alongPerimeterDist(bestS, c.s, totalLen) <
+                c.halfWidth + halfWidth + margin
+            ) {
+                hits = true;
+                break;
+            }
+        }
+        if (hits) {
+            // Intersects an existing cut — drop this tier and try the next smaller.
+            failStreak++;
+            continue;
+        }
+
+        // Depth follows the mouth edge: a painted-10 shore gets a full-tier cut.
+        const localVisible = visibleDepth * Math.max(0.45, edgeStrength);
+        const reachBoost = 0.9 + 0.2 * Math.max(meanWaterReach, edge.waterReach);
+        const placed =
+            Math.min(HEX_DEPTH, localVisible * reachBoost) + shoreInset;
+        cuts.push({
+            s: bestS,
+            depth: placed,
+            halfWidth,
+        });
+        failStreak = 0;
+    }
+
+    return cuts;
+}
+
+/**
+ * Longer fjords when a shore sits near other water (lateral arms / wrap-around).
+ * `waterReach` scales cut length; `outwardRoom` caps spill into neighbouring hexes.
+ */
+function shoreWaterMetrics(
+    edge: Edge,
+    waterCenters: Pt[],
+    roughness: CoastlineRoughness
+): { outwardRoom: number; waterReach: number } {
+    const local = lakeCoastParams(roughness);
+    const mid: Pt = [(edge.a[0] + edge.b[0]) / 2, (edge.a[1] + edge.b[1]) / 2];
+    let near = 0;
+    let closestOther = Infinity;
+    for (const c of waterCenters) {
+        const dist = Math.hypot(c[0] - mid[0], c[1] - mid[1]);
+        if (dist < HEX_W * 2.2) near++;
+        // Skip the owning hex (center sits ~HEX_H from the edge midpoint).
+        if (dist > HEX_H * 0.55) closestOther = Math.min(closestOther, dist);
+    }
+    const waterReach = Math.min(
+        1,
+        0.35 +
+            (near >= 2 ? 0.45 : near >= 1 ? 0.2 : 0) +
+            (Number.isFinite(closestOther) && closestOther < HEX_W * 2.5
+                ? 0.35 * (1 - closestOther / (HEX_W * 2.5))
+                : 0)
+    );
+    const outwardRoom = local.creepOut * (0.75 + 0.9 * waterReach);
+    return { outwardRoom, waterReach };
+}
 
 /**
  * `waterHexes` holds every water AND swamp hex (swamp is detected from the background).
@@ -189,10 +497,12 @@ export function buildLakes(
     return [...groups.values()].map((ids) => {
         const idSet = new Set(ids);
         const allPts = ids.flatMap(i => polys.get(i)!);
-        const x = Math.floor(Math.min(...allPts.map(p => p[0])));
-        const y = Math.floor(Math.min(...allPts.map(p => p[1])));
-        const w = Math.ceil(Math.max(...allPts.map(p => p[0]))) - x;
-        const h = Math.ceil(Math.max(...allPts.map(p => p[1]))) - y;
+        // Pad so full-hex-deep fjords can creep into surrounding land hexes.
+        const creepPad = Math.ceil(HEX_H * 2.2);
+        const x = Math.floor(Math.min(...allPts.map(p => p[0]))) - creepPad;
+        const y = Math.floor(Math.min(...allPts.map(p => p[1]))) - creepPad;
+        const w = Math.ceil(Math.max(...allPts.map(p => p[0]))) + creepPad - x;
+        const h = Math.ceil(Math.max(...allPts.map(p => p[1]))) + creepPad - y;
         const rel = (p: Pt): Pt => [p[0] - x, p[1] - y];
 
         // Isolated ponds (no neighbouring water) should stay a centred inset blob.
@@ -200,7 +510,13 @@ export function buildLakes(
         // meet the border, but it stretches a lone border hex into a long smear.
         const isolated = ids.length === 1;
 
-        const edgeCount = new Map<string, { e: Edge; n: number; open: boolean }>();
+        const edgeCount = new Map<string, {
+            e: Edge;
+            n: number;
+            open: boolean;
+            hexIndex: number;
+            facing: number;
+        }>();
         for (const i of ids) {
             const poly = polys.get(i)!;
             const c = centers.get(i)!;
@@ -215,7 +531,13 @@ export function buildLakes(
                     const nx = pa[0] + pb[0] - c[0];
                     const ny = pa[1] + pb[1] - c[1];
                     const open = !isolated && !hexExistsAt(nx, ny);
-                    edgeCount.set(key, { e: { a, b }, n: 1, open });
+                    edgeCount.set(key, {
+                        e: { a, b },
+                        n: 1,
+                        open,
+                        hexIndex: i,
+                        facing: polyEdgeNeighbor(k),
+                    });
                 }
             }
         }
@@ -264,12 +586,13 @@ export function buildLakes(
                 }
 
                 const componentSet = new Set(component);
-                const shore: Edge[] = [];
+                const shore: ShoreEdge[] = [];
                 const gaps: Edge[] = [];
                 const landFacing: Edge[] = [];
                 for (const i of component) {
                     const poly = polys.get(i)!;
                     const neighbours = hexEdgeNeighborIndices(i, hexesPerRow, allHexes.length);
+                    const hexRough = islandRoughnessOf(hexByIndex.get(i));
                     for (let e = 0; e < 6; e++) {
                         const n = neighbours[polyEdgeNeighbor(e)];
                         // Shared edge with a linked sibling is interior.
@@ -278,7 +601,12 @@ export function buildLakes(
                             a: rel(poly[e]),
                             b: rel(poly[(e + 1) % 6]),
                         };
-                        shore.push(edge);
+                        shore.push({
+                            ...edge,
+                            roughness: hexRough,
+                            outwardRoom: 0,
+                            waterReach: 0.5,
+                        });
                         // Facing another path-linked land stroke that isn't this
                         // component → keep a water corridor (incl. Large Island
                         // vs Archipelago).
@@ -294,6 +622,7 @@ export function buildLakes(
 
                 masses.push({
                     centers: component.map(i => rel(centers.get(i)!)),
+                    roughness: component.map(i => islandRoughnessOf(hexByIndex.get(i))),
                     polys: component.map(i => polys.get(i)!.map(rel)),
                     shoreEdges: shore,
                     gapEdges: gaps,
@@ -316,10 +645,32 @@ export function buildLakes(
             x, y, w, h,
             polys: ids.map(i => polys.get(i)!.map(rel)),
             swampPolys: ids.filter(i => swampIds.has(i)).map(i => polys.get(i)!.map(rel)),
-            islands: ids.filter(i => islandIds.has(i)).map(i => rel(centers.get(i)!)),
+            islands: ids.filter(i => islandIds.has(i)).map(i => ({
+                center: rel(centers.get(i)!),
+                roughness: islandRoughnessOf(hexByIndex.get(i)),
+            })),
             islandMasses,
             archipelagos,
-            shoreEdges: boundary.filter(v => !v.open).map(v => v.e),
+            shoreEdges: (() => {
+                const waterCenters = ids.map(i => rel(centers.get(i)!));
+                return boundary.filter(v => !v.open).map(v => {
+                    const roughness = facingRoughnessOf(
+                        hexByIndex.get(v.hexIndex),
+                        v.facing
+                    );
+                    const { outwardRoom, waterReach } = shoreWaterMetrics(
+                        v.e,
+                        waterCenters,
+                        roughness
+                    );
+                    return {
+                        ...v.e,
+                        roughness,
+                        outwardRoom,
+                        waterReach,
+                    };
+                });
+            })(),
             openEdges: boundary.filter(v => v.open).map(v => v.e),
             spines,
         };
@@ -455,20 +806,13 @@ function sampleGrid(grid: Float32Array, gw: number, gh: number, x: number, y: nu
 /** > 0 means water. Coordinates are relative to the lake's bounding box. */
 export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     const inset = opts.inset ?? 9;
-    const wobble = opts.wobble ?? 16;
-    const scale = opts.noiseScale ?? 1 / 26;
     const channel = opts.channelRadius ?? 13;
     const channelWobble = opts.channelWobble ?? 3;
     const blend = opts.blend ?? 10;
-    const smoothRadius = Math.round(opts.smoothRadius ?? 5);
-    const smoothChance = opts.smoothChance ?? 0.45;
     const islandRadius = opts.islandRadius ?? 10.5;
-    const islandWobble = opts.islandWobble ?? 3.2;
     // Water margin from the (warped) exterior. Soft overhang + deep fjords
     // break the hex silhouette; the gap corridor still keeps strokes apart.
     const islandMassInset = opts.islandMassInset ?? 6.5;
-    const islandMassWarp = opts.islandMassWarp ?? 26;
-    const islandMassBlur = Math.round(opts.islandMassBlur ?? 5);
     // Hard corridor on edges facing another unlinked island-chain stroke.
     // Must survive blur so adjacent masses don't fuse into an isthmus.
     const islandMassGap = opts.islandMassGap ?? 8;
@@ -477,18 +821,139 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     const islandMassLandMargin = opts.islandMassLandMargin ?? 15;
     const seed = (opts.seed ?? 0) * 7919 + lake.id + 1;
 
+    // Peak shore roughness drives fjords + blur: a painted-10 facing must not
+    // be diluted by neighbouring unset (default-5) edges. Local wobble/fractal
+    // still come from the nearest shore segment.
+    const meanShoreRoughness = (() => {
+        if (lake.shoreEdges.length === 0) return DEFAULT_COASTLINE;
+        let sum = 0;
+        for (const e of lake.shoreEdges) sum += e.roughness;
+        return resolveCoastline(sum / lake.shoreEdges.length);
+    })();
+    const peakShoreRoughness = (() => {
+        if (lake.shoreEdges.length === 0) return DEFAULT_COASTLINE;
+        let peak = 1;
+        for (const e of lake.shoreEdges) peak = Math.max(peak, e.roughness);
+        return resolveCoastline(peak);
+    })();
+    const peakLake = lakeCoastParams(opts.wobble != null
+        ? // Legacy override path: approximate roughness from wobble magnitude.
+          resolveCoastline(1 + (9 * (opts.wobble ?? 16)) / 32)
+        : peakShoreRoughness);
+    // Keep mild mean-based blur only when the whole shore is soft.
+    const meanLake = lakeCoastParams(meanShoreRoughness);
+    const smoothRadius = Math.round(
+        opts.smoothRadius ?? (peakShoreRoughness >= 8 ? 0 : meanLake.smoothRadius)
+    );
+    const smoothChance =
+        opts.smoothChance ?? (peakShoreRoughness >= 8 ? 0 : meanLake.smoothChance);
+
+    const nearestShore = (x: number, y: number) => {
+        let best = Infinity;
+        let edge: ShoreEdge | null = null;
+        let roughness: CoastlineRoughness = DEFAULT_COASTLINE;
+        let outwardRoom = 0;
+        let waterReach = 0.4;
+        for (const e of lake.shoreEdges) {
+            const d = distToSeg(x, y, e);
+            if (d < best) {
+                best = d;
+                edge = e;
+                roughness = e.roughness;
+                outwardRoom = e.outwardRoom;
+                waterReach = e.waterReach;
+            }
+        }
+        return { dist: best, edge, roughness, outwardRoom, waterReach };
+    };
+
+    const { segs: shoreSegs, totalLen: shoreLen } = buildShorePerimeter(
+        lake.shoreEdges
+    );
+
+    const meanWaterReach = (() => {
+        if (lake.shoreEdges.length === 0) return 0.4;
+        let sum = 0;
+        for (const e of lake.shoreEdges) sum += e.waterReach;
+        return sum / lake.shoreEdges.length;
+    })();
+
+    const fjordCuts = placeHierarchicalFjords(
+        shoreSegs,
+        shoreLen,
+        peakLake.fjordStrength,
+        seed,
+        meanWaterReach,
+        inset
+    );
+
+    /** Map a world point to arc-length along the chained shore perimeter. */
+    const perimeterS = (x: number, y: number) => {
+        if (shoreSegs.length === 0) return 0;
+        let best = 0;
+        let bestD = Infinity;
+        for (const seg of shoreSegs) {
+            const d = distToSeg(x, y, seg.edge);
+            if (d < bestD) {
+                bestD = d;
+                const abx = seg.edge.b[0] - seg.edge.a[0];
+                const aby = seg.edge.b[1] - seg.edge.a[1];
+                const lenSq = abx * abx + aby * aby || 1;
+                const t = Math.max(
+                    0,
+                    Math.min(
+                        1,
+                        ((x - seg.edge.a[0]) * abx + (y - seg.edge.a[1]) * aby) / lenSq
+                    )
+                );
+                best = seg.s0 + t * seg.len;
+            }
+        }
+        return best;
+    };
+
+    /** Fractal shoreline offset (px) along the perimeter — fills between fjords. */
+    const fractalOffset = (s: number, amp: number) => {
+        if (amp < 0.4 || shoreLen < 1) return 0;
+        let sum = 0;
+        let a = amp;
+        // Long base wavelength → a handful of chunky scallops per shore, then
+        // 2–3 finer octaves (not needle static).
+        let freq = (Math.PI * 2) / Math.max(36, shoreLen * 0.22);
+        for (let oct = 0; oct < 4; oct++) {
+            sum +=
+                a *
+                fbm(
+                    Math.cos(s * freq) * 2.2,
+                    Math.sin(s * freq) * 2.2,
+                    seed + 501 + oct * 19
+                );
+            a *= 0.48;
+            freq *= 2.0;
+        }
+        return sum;
+    };
+
     const pushIslandBlob = (
         cx0: number,
         cy0: number,
         s: number,
         baseRadius: number,
-        withSatellites: boolean
+        withSatellites: boolean,
+        roughness: CoastlineRoughness
     ) => {
+        const coast = islandCoastParams(opts.islandWobble != null
+            ? resolveCoastline(1 + (9 * (opts.islandWobble ?? 3.2)) / 7)
+            : roughness);
+        const harm = coast.harmonicScale;
         const n = (k: number) => fbm(cx0 * 0.07 + k, cy0 * 0.07, s + k);
-        const cx = cx0 + n(1) * 3.2;
-        const cy = cy0 + n(2) * 3.2;
+        // Smooth coasts stay centred; rough coasts wander more.
+        const wander = 0.35 + 2.85 * Math.min(1, harm);
+        const cx = cx0 + n(1) * wander;
+        const cy = cy0 + n(2) * wander;
         const r0 = baseRadius * (0.85 + 0.25 * (n(3) * 0.5 + 0.5));
-        const stretch = 0.72 + 0.45 * (n(4) * 0.5 + 0.5);
+        const stretchAmt = harm < 0.05 ? 1 : 0.72 + 0.45 * (n(4) * 0.5 + 0.5);
+        const stretch = 1 + (stretchAmt - 1) * Math.min(1, harm);
         const angle = (n(5) * 0.5 + 0.5) * Math.PI;
 
         islandBlobs.push({
@@ -496,18 +961,18 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             sx: stretch,
             sy: 1 / stretch,
             angle,
-            a1: 0.12 + 0.18 * (n(6) * 0.5 + 0.5),
-            a2: 0.08 + 0.16 * (n(7) * 0.5 + 0.5),
-            a3: 0.04 + 0.10 * (n(8) * 0.5 + 0.5),
+            a1: (0.12 + 0.18 * (n(6) * 0.5 + 0.5)) * harm,
+            a2: (0.08 + 0.16 * (n(7) * 0.5 + 0.5)) * harm,
+            a3: (0.04 + 0.10 * (n(8) * 0.5 + 0.5)) * harm,
             p1: n(9) * Math.PI,
             p2: n(10) * Math.PI,
             p3: n(11) * Math.PI,
-            noiseAmp: 0.08 + 0.10 * (n(12) * 0.5 + 0.5),
-            shore: islandWobble * (0.7 + 0.5 * (n(13) * 0.5 + 0.5)),
+            noiseAmp: (0.08 + 0.10 * (n(12) * 0.5 + 0.5)) * coast.noiseAmpScale,
+            shore: coast.islandWobble * (0.7 + 0.5 * (n(13) * 0.5 + 0.5)),
             seed: s + 77,
         });
 
-        if (!withSatellites) return;
+        if (!withSatellites || harm < 0.15) return;
 
         // Chance of 0–2 smaller valence / satellite islets around the main mass.
         const satRoll = n(20) * 0.5 + 0.5;
@@ -528,14 +993,14 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                 sx: sStretch,
                 sy: 1 / sStretch,
                 angle: (sn(5) * 0.5 + 0.5) * Math.PI,
-                a1: 0.10 + 0.14 * (sn(6) * 0.5 + 0.5),
-                a2: 0.06 + 0.12 * (sn(7) * 0.5 + 0.5),
-                a3: 0.03 + 0.08 * (sn(8) * 0.5 + 0.5),
+                a1: (0.10 + 0.14 * (sn(6) * 0.5 + 0.5)) * harm,
+                a2: (0.06 + 0.12 * (sn(7) * 0.5 + 0.5)) * harm,
+                a3: (0.03 + 0.08 * (sn(8) * 0.5 + 0.5)) * harm,
                 p1: sn(9) * Math.PI,
                 p2: sn(10) * Math.PI,
                 p3: sn(11) * Math.PI,
-                noiseAmp: 0.06 + 0.08 * (sn(12) * 0.5 + 0.5),
-                shore: islandWobble * 0.55,
+                noiseAmp: (0.06 + 0.08 * (sn(12) * 0.5 + 0.5)) * coast.noiseAmpScale,
+                shore: coast.islandWobble * 0.55,
                 seed: sk + 33,
             });
         }
@@ -544,8 +1009,16 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     // Single-hex islands: irregular main mass + optional satellites.
     const islandBlobs: IslandBlob[] = [];
     for (let i = 0; i < lake.islands.length; i++) {
-        const [cx0, cy0] = lake.islands[i];
-        pushIslandBlob(cx0, cy0, seed + 1009 * (i + 1), islandRadius, true);
+        const island = lake.islands[i];
+        const [cx0, cy0] = island.center;
+        pushIslandBlob(
+            cx0,
+            cy0,
+            seed + 1009 * (i + 1),
+            islandRadius,
+            true,
+            island.roughness
+        );
     }
 
     /**
@@ -570,10 +1043,14 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             cx: number,
             cy: number,
             r0: number,
-            blobSeed: number
+            blobSeed: number,
+            roughness: CoastlineRoughness
         ) => {
+            const coast = islandCoastParams(roughness);
+            const harm = coast.harmonicScale;
             const n = (k: number) => fbm(cx * 0.1 + k, cy * 0.1, blobSeed + k);
-            const stretch = 0.72 + 0.42 * (n(1) * 0.5 + 0.5);
+            const stretchAmt = harm < 0.05 ? 1 : 0.72 + 0.42 * (n(1) * 0.5 + 0.5);
+            const stretch = 1 + (stretchAmt - 1) * Math.min(1, harm);
             archipelagoBlobs.push({
                 cx,
                 cy,
@@ -581,20 +1058,21 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                 sx: stretch,
                 sy: 1 / stretch,
                 angle: (n(2) * 0.5 + 0.5) * Math.PI,
-                a1: 0.10 + 0.16 * (n(3) * 0.5 + 0.5),
-                a2: 0.07 + 0.12 * (n(4) * 0.5 + 0.5),
-                a3: 0.03 + 0.08 * (n(5) * 0.5 + 0.5),
+                a1: (0.10 + 0.16 * (n(3) * 0.5 + 0.5)) * harm,
+                a2: (0.07 + 0.12 * (n(4) * 0.5 + 0.5)) * harm,
+                a3: (0.03 + 0.08 * (n(5) * 0.5 + 0.5)) * harm,
                 p1: n(6) * Math.PI,
                 p2: n(7) * Math.PI,
                 p3: n(8) * Math.PI,
-                noiseAmp: 0.07 + 0.09 * (n(9) * 0.5 + 0.5),
-                shore: islandWobble * (0.55 + 0.4 * (n(10) * 0.5 + 0.5)),
+                noiseAmp: (0.07 + 0.09 * (n(9) * 0.5 + 0.5)) * coast.noiseAmpScale,
+                shore: coast.islandWobble * (0.55 + 0.4 * (n(10) * 0.5 + 0.5)),
                 seed: blobSeed + 77,
             });
         };
 
         for (let h = 0; h < pts.length; h++) {
             const [hx, hy] = pts[h];
+            const hexRough = mass.roughness[h] ?? DEFAULT_COASTLINE;
             const hs = s + 211 * (h + 1);
             const hn = (k: number) => fbm(hx * 0.08 + k, hy * 0.08, hs + k);
 
@@ -679,7 +1157,7 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                     }
                 }
 
-                pushIsland(cx, cy, r0, is);
+                pushIsland(cx, cy, r0, is, hexRough);
                 placed.push({ cx, cy, r: r0 * sizeScale });
             }
 
@@ -706,7 +1184,8 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                         hx + (best[0] - hx) * mid + jx,
                         hy + (best[1] - hy) * mid + jy,
                         islandRadius * (0.50 + 0.18 * (bn(4) * 0.5 + 0.5)),
-                        bs
+                        bs,
+                        hexRough
                     );
                 }
             }
@@ -725,19 +1204,27 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         mx /= Math.max(1, mass.centers.length);
         my /= Math.max(1, mass.centers.length);
 
+        const meanRough = resolveCoastline(
+            mass.roughness.reduce((a, b) => a + b, 0) / Math.max(1, mass.roughness.length)
+        );
+        const coast = islandCoastParams(meanRough);
+        const harm = coast.harmonicScale;
+
         // When any edge faces land, keep the mass smaller so a water ring remains.
         const landLocked = (mass.landEdges?.length ?? 0) > 0;
         const bulgeScale = landLocked ? 0.72 : 1;
         const coreScale = landLocked ? 0.78 : 1;
 
         // Extreme stretch + multi-harmonic lobes so the silhouette isn't a hex union.
-        const stretch = 0.38 + 1.05 * (n(16) * 0.5 + 0.5);
+        // Smooth coasts stay nearly circular; rough coasts stretch hard.
+        const stretchAmt = 0.38 + 1.05 * (n(16) * 0.5 + 0.5);
+        const stretch = 1 + (stretchAmt - 1) * Math.min(1, harm);
         const lobes = {
-            a1: 0.38 + 0.48 * (n(6) * 0.5 + 0.5),
-            a2: 0.26 + 0.42 * (n(7) * 0.5 + 0.5),
-            a3: 0.18 + 0.34 * (n(8) * 0.5 + 0.5),
-            a4: 0.12 + 0.26 * (n(14) * 0.5 + 0.5),
-            a5: 0.08 + 0.18 * (n(21) * 0.5 + 0.5),
+            a1: (0.38 + 0.48 * (n(6) * 0.5 + 0.5)) * harm,
+            a2: (0.26 + 0.42 * (n(7) * 0.5 + 0.5)) * harm,
+            a3: (0.18 + 0.34 * (n(8) * 0.5 + 0.5)) * harm,
+            a4: (0.12 + 0.26 * (n(14) * 0.5 + 0.5)) * harm,
+            a5: (0.08 + 0.18 * (n(21) * 0.5 + 0.5)) * harm,
             p1: n(9) * Math.PI,
             p2: n(10) * Math.PI,
             p3: n(11) * Math.PI,
@@ -746,43 +1233,52 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             sx: stretch,
             sy: 1 / stretch,
             angle: (n(17) * 0.5 + 0.5) * Math.PI,
-            cx: mx + n(18) * (landLocked ? 5 : 10),
-            cy: my + n(19) * (landLocked ? 5 : 10),
+            cx: mx + n(18) * (landLocked ? 5 : 10) * Math.min(1, harm),
+            cy: my + n(19) * (landLocked ? 5 : 10) * Math.min(1, harm),
             seed: s,
             // Soft spill past the hex edge on fat lobes (px). Never spill toward land.
-            overhang: landLocked ? 0 : 10 + 14 * (n(23) * 0.5 + 0.5),
+            overhang: landLocked
+                ? 0
+                : (10 + 14 * (n(23) * 0.5 + 0.5)) * coast.overhangScale,
             coreScale,
             landLocked,
+            coast,
         };
 
         // Interior bulges — keep radius under ~apothem so unlinked neighbours
         // don't fuse; warp/lobes on the mass shoreline provide the weirdness.
         for (let i = 0; i < mass.centers.length; i++) {
             const [hx, hy] = mass.centers[i];
+            const hexCoast = islandCoastParams(mass.roughness[i] ?? meanRough);
             const hs = s + 111 * (i + 1);
             const hn = (k: number) => fbm(hx * 0.08 + k, hy * 0.08, hs + k);
-            const bStretch = 0.42 + 0.9 * (hn(4) * 0.5 + 0.5);
+            const bStretchAmt = 0.42 + 0.9 * (hn(4) * 0.5 + 0.5);
+            const bStretch = 1 + (bStretchAmt - 1) * Math.min(1, hexCoast.harmonicScale);
+            const wander = (landLocked ? 3.2 : 5.5) * Math.min(1, hexCoast.harmonicScale);
             islandBlobs.push({
-                cx: hx + hn(1) * (landLocked ? 3.2 : 5.5),
-                cy: hy + hn(2) * (landLocked ? 3.2 : 5.5),
+                cx: hx + hn(1) * wander,
+                cy: hy + hn(2) * wander,
                 r0: (HEX_H * 0.58 * bulgeScale) * (0.75 + 0.45 * (hn(3) * 0.5 + 0.5)),
                 sx: bStretch,
                 sy: 1 / bStretch,
                 angle: (hn(5) * 0.5 + 0.5) * Math.PI,
-                a1: 0.22 + 0.32 * (hn(6) * 0.5 + 0.5),
-                a2: 0.14 + 0.26 * (hn(7) * 0.5 + 0.5),
-                a3: 0.08 + 0.18 * (hn(8) * 0.5 + 0.5),
+                a1: (0.22 + 0.32 * (hn(6) * 0.5 + 0.5)) * hexCoast.harmonicScale,
+                a2: (0.14 + 0.26 * (hn(7) * 0.5 + 0.5)) * hexCoast.harmonicScale,
+                a3: (0.08 + 0.18 * (hn(8) * 0.5 + 0.5)) * hexCoast.harmonicScale,
                 p1: hn(9) * Math.PI,
                 p2: hn(10) * Math.PI,
                 p3: hn(11) * Math.PI,
-                noiseAmp: 0.16 + 0.18 * (hn(12) * 0.5 + 0.5),
-                shore: islandWobble * (1.1 + 0.8 * (hn(13) * 0.5 + 0.5)),
+                noiseAmp: (0.16 + 0.18 * (hn(12) * 0.5 + 0.5)) * hexCoast.noiseAmpScale,
+                shore: hexCoast.islandWobble * (1.1 + 0.8 * (hn(13) * 0.5 + 0.5)),
                 seed: hs + 77,
             });
         }
 
         // Coastal bites: negative blobs that carve deep irregular bays.
-        const biteCount = 2 + Math.floor((n(24) * 0.5 + 0.5) * 3);
+        const biteScale = coast.biteScale;
+        const biteCount = biteScale < 0.12
+            ? 0
+            : Math.round((2 + Math.floor((n(24) * 0.5 + 0.5) * 3)) * Math.min(1.4, biteScale));
         const bites: { cx: number; cy: number; r: number; seed: number }[] = [];
         for (let k = 0; k < biteCount; k++) {
             const bk = s + 900 + k * 131;
@@ -794,16 +1290,19 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             bites.push({
                 cx: hub[0] + Math.cos(bearing) * dist,
                 cy: hub[1] + Math.sin(bearing) * dist,
-                r: HEX_H * (0.28 + 0.38 * (bn(3) * 0.5 + 0.5)),
+                r: HEX_H * (0.28 + 0.38 * (bn(3) * 0.5 + 0.5)) * Math.min(1.3, biteScale),
                 seed: bk,
             });
         }
 
         const satRoll = n(20) * 0.5 + 0.5;
         // Fewer / closer satellites when land-locked so they don't eat the water ring.
-        const satCount = landLocked
-            ? (satRoll < 0.35 ? 0 : satRoll < 0.75 ? 1 : 2)
-            : (satRoll < 0.12 ? 0 : satRoll < 0.45 ? 1 : satRoll < 0.78 ? 2 : 3);
+        // Smooth coasts skip satellites so the mass stays a clean silhouette.
+        const satCount = harm < 0.2
+            ? 0
+            : landLocked
+                ? (satRoll < 0.35 ? 0 : satRoll < 0.75 ? 1 : 2)
+                : (satRoll < 0.12 ? 0 : satRoll < 0.45 ? 1 : satRoll < 0.78 ? 2 : 3);
         for (let k = 0; k < satCount; k++) {
             const sk = s + 500 + k * 97;
             const sn = (t: number) => fbm(cx0 * 0.1 + t, cy0 * 0.1, sk + t);
@@ -819,7 +1318,8 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             const sr0 = islandRadius * (landLocked
                 ? 0.22 + 0.22 * (sn(3) * 0.5 + 0.5)
                 : 0.35 + 0.4 * (sn(3) * 0.5 + 0.5));
-            const sStretch = 0.5 + 0.85 * (sn(4) * 0.5 + 0.5);
+            const sStretchAmt = 0.5 + 0.85 * (sn(4) * 0.5 + 0.5);
+            const sStretch = 1 + (sStretchAmt - 1) * Math.min(1, harm);
             islandBlobs.push({
                 cx: scx,
                 cy: scy,
@@ -827,20 +1327,30 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                 sx: sStretch,
                 sy: 1 / sStretch,
                 angle: (sn(5) * 0.5 + 0.5) * Math.PI,
-                a1: 0.16 + 0.24 * (sn(6) * 0.5 + 0.5),
-                a2: 0.10 + 0.20 * (sn(7) * 0.5 + 0.5),
-                a3: 0.06 + 0.16 * (sn(8) * 0.5 + 0.5),
+                a1: (0.16 + 0.24 * (sn(6) * 0.5 + 0.5)) * harm,
+                a2: (0.10 + 0.20 * (sn(7) * 0.5 + 0.5)) * harm,
+                a3: (0.06 + 0.16 * (sn(8) * 0.5 + 0.5)) * harm,
                 p1: sn(9) * Math.PI,
                 p2: sn(10) * Math.PI,
                 p3: sn(11) * Math.PI,
-                noiseAmp: 0.12 + 0.16 * (sn(12) * 0.5 + 0.5),
-                shore: islandWobble * 0.9,
+                noiseAmp: (0.12 + 0.16 * (sn(12) * 0.5 + 0.5)) * coast.noiseAmpScale,
+                shore: coast.islandWobble * 0.9,
                 seed: sk + 33,
             });
         }
 
         return { ...lobes, bites };
     });
+
+    const meanIslandMassBlur = (() => {
+        if (massMeta.length === 0) {
+            return Math.round(opts.islandMassBlur ?? islandCoastParams().islandMassBlur);
+        }
+        let sum = 0;
+        for (const m of massMeta) sum += m.coast.islandMassBlur;
+        return Math.max(1, Math.round(sum / massMeta.length));
+    })();
+    const islandMassBlur = Math.round(opts.islandMassBlur ?? meanIslandMassBlur);
 
     /** Positive inside the land blob (used to punch holes in water). */
     const blobEdge = (x: number, y: number, b: IslandBlob) => {
@@ -894,11 +1404,24 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             return -islandMassLandMargin + landDist - 1.5;
         }
 
+        // Prefer the nearest painted shore edge's roughness for local warp.
+        let edgeRough: CoastlineRoughness = DEFAULT_COASTLINE;
+        let edgeDist = Infinity;
+        for (const e of mass.shoreEdges) {
+            const ed = distToSeg(x, y, e);
+            if (ed < edgeDist) {
+                edgeDist = ed;
+                edgeRough = e.roughness;
+            }
+        }
+        const localCoast = islandCoastParams(edgeRough);
+        const warp = opts.islandMassWarp ?? localCoast.islandMassWarp;
+
         // Two-scale domain warp so the coast wanders at bay and headland scales.
         const warpLo =
-            islandMassWarp *
+            warp *
             (0.9 + 0.45 * (fbm(x / 48, y / 48, massSeed + 2) * 0.5 + 0.5));
-        const warpHi = islandMassWarp * 0.35;
+        const warpHi = warp * 0.35;
         const qx =
             x +
             fbm(x / 22, y / 22, massSeed + 1) * warpLo +
@@ -925,7 +1448,9 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             lobes.a3 * Math.cos(3 * ang + lobes.p3) +
             lobes.a4 * Math.cos(4 * ang + lobes.p4) +
             lobes.a5 * Math.cos(5 * ang + lobes.p5) +
-            fbm(Math.cos(ang) * 1.6, Math.sin(ang) * 1.6, massSeed + 31) * 0.22;
+            fbm(Math.cos(ang) * 1.6, Math.sin(ang) * 1.6, massSeed + 31) *
+                0.22 *
+                Math.min(1, localCoast.harmonicScale);
 
         if (!inside) {
             // Soft overhang: fat lobes can spill past the hex edge.
@@ -935,22 +1460,28 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         }
 
         // Deep fjords / fat headlands — inset swings hard with the lobes.
+        // Smooth coasts keep a nearly constant inset.
+        const fjord = localCoast.fjordScale;
         const localInset =
             islandMassInset *
-            (0.15 + 1.55 * (0.5 + 0.5 * fbm(Math.cos(ang) * 2.8, Math.sin(ang) * 2.8, massSeed + 8))) /
-            Math.max(0.32, radial);
+            (fjord < 0.08
+                ? 1
+                : (0.15 + 1.55 * (0.5 + 0.5 * fbm(Math.cos(ang) * 2.8, Math.sin(ang) * 2.8, massSeed + 8))) /
+                    Math.max(0.32, radial));
 
         // Coastal bites punch irregular bays — strongest near the shore so
         // they don't sever a thin stroke into disconnected pieces.
         let biteCut = 0;
+        const biteMul = 1.05 * Math.max(0.35, localCoast.biteScale);
         for (const bite of lobes.bites) {
             const bd = Math.hypot(x - bite.cx, y - bite.cy);
             const br =
                 bite.r *
-                (0.85 + 0.35 * fbm(x / 14, y / 14, bite.seed + 2));
+                (0.85 + 0.35 * fbm(x / 14, y / 14, bite.seed + 2)) *
+                Math.max(0.55, localCoast.biteScale);
             if (bd < br * 1.6) {
                 const shoreFade = Math.min(1, Math.max(0, d / (HEX_H * 0.55)));
-                biteCut = Math.max(biteCut, (br - bd) * 1.05 * shoreFade);
+                biteCut = Math.max(biteCut, (br - bd) * biteMul * shoreFade);
             }
         }
 
@@ -990,16 +1521,18 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         const effectiveInset = Math.max(localInset, insetFloor);
 
         const fade = Math.min(1, Math.max(0, d / (effectiveInset + 8)));
+        const shoreNoise = localCoast.islandWobble;
+        const detail = Math.min(1, localCoast.harmonicScale);
         const coast =
             d -
             effectiveInset -
             biteCut -
             gapBoost -
             landBoost +
-            fbm(x * scale * 1.05, y * scale * 1.05, massSeed) * islandWobble * 3.4 * fade +
-            fbm(x / 10, y / 10, massSeed + 19) * 7.5 +
-            fbm(x / 5, y / 5, massSeed + 23) * 3.6 +
-            fbm(x / 3.5, y / 3.5, massSeed + 29) * 1.8;
+            fbm(x * 0.04, y * 0.04, massSeed) * shoreNoise * 3.4 * fade +
+            fbm(x / 10, y / 10, massSeed + 19) * 7.5 * detail +
+            fbm(x / 5, y / 5, massSeed + 23) * 3.6 * detail +
+            fbm(x / 3.5, y / 3.5, massSeed + 29) * 1.8 * detail;
         return Math.max(coast, core, sealed);
     };
 
@@ -1074,33 +1607,175 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     };
 
     const raw = (x: number, y: number) => {
-        let d = Infinity;
-        for (const e of lake.shoreEdges) d = Math.min(d, distToSeg(x, y, e));
-        d = Math.min(d, 60);   // a lake with no shore at all is still finite
+        const nearest = nearestShore(x, y);
+        let d = Math.min(nearest.dist, 90); // a lake with no shore at all is still finite
+        const local = lakeCoastParams(
+            opts.wobble != null ? meanShoreRoughness : nearest.roughness
+        );
+        const scale = opts.noiseScale ?? local.noiseScale;
+        const wobble = opts.wobble ?? local.wobble;
+        const inside = lake.polys.some(p => inPoly(x, y, p));
+        const sAlong = perimeterS(x, y);
 
-        if (!lake.polys.some(p => inPoly(x, y, p))) {
+        // Fractal edge pattern on every shore (fills between the structured cuts).
+        const fract = fractalOffset(sAlong, local.fractalAmp);
+
+        if (!inside) {
             // Past a map-boundary edge the water just keeps going, so the blur
             // doesn't pull the lake away from the edge of the map.
             let o = Infinity;
             for (const e of lake.openEdges) o = Math.min(o, distToSeg(x, y, e));
-            return o < d ? d - inset : -inset - d;
+            if (o < d) return d - inset;
+
+            const room = nearest.outwardRoom;
+            if (!(room > 1) || d > room + 2) return -inset - d;
+
+            const finger = Math.max(0, -fract) * (0.5 + 0.55 * nearest.waterReach);
+            const fall = Math.exp(-((d / Math.max(4, finger + 4)) ** 2));
+            return -d - 1 + finger * fall;
         }
 
-        const fade = Math.min(1, d / inset);   // noise fades out near land
-        let base = d - inset + fbm(x * scale, y * scale, seed) * wobble * fade;
-        if (lake.spines.length === 0) return base;
+        const fade = Math.min(
+            1,
+            (d + 1.5) / Math.max(1.2, inset * local.edgeProtect)
+        );
+        const wobbleBand = Math.min(1, Math.max(0, 1 - d / (inset + 16)));
+        const shoreWeight = fade * (0.25 + 0.75 * wobbleBand);
 
-        let s = Infinity;
-        for (const e of lake.spines) s = Math.min(s, distToSeg(x, y, e));
-        const radius = channel + fbm(x * scale * 1.5, y * scale * 1.5, seed + 4242) * channelWobble;
-        return smax(base, radius - s, blend);
+        const wx = fbm(x * scale * 0.8, y * scale * 0.8, seed + 11) * local.warp * wobbleBand;
+        const wy = fbm(x * scale * 0.8, y * scale * 0.8, seed + 13) * local.warp * wobbleBand;
+        const nx = x + wx;
+        const ny = y + wy;
+
+        const dWarp =
+            fbm(nx * scale * 1.1, ny * scale * 1.1, seed + 17) * local.warp * 0.35 * shoreWeight;
+        const dCoast = d + dWarp;
+
+        const shoreAmp = Math.min(
+            wobble * (fjordCuts.length > 0 ? 0.35 : 1),
+            inset * 1.4 + 4
+        );
+
+        let base =
+            dCoast -
+            inset +
+            fbm(nx * scale, ny * scale, seed) * shoreAmp * shoreWeight;
+
+        // Merge hex channels FIRST, then carve fjords so spines can't fill notches.
+        if (lake.spines.length > 0) {
+            let sp = Infinity;
+            for (const e of lake.spines) sp = Math.min(sp, distToSeg(x, y, e));
+            const radius =
+                channel +
+                fbm(x * scale * 1.5, y * scale * 1.5, seed + 4242) * channelWobble;
+            base = smax(base, radius - sp, blend);
+        }
+
+        // Signed fractal displace: scallops in AND out along the whole shore
+        // (not one-sided needle carves).
+        const fractReach = Math.max(14, local.fractalAmp * 2.2);
+        const fractFall = Math.max(0, 1 - d / fractReach);
+        base -= fract * fractFall;
+
+        // Thin spine so multi-hex lakes stay linked — applied BEFORE fjords so
+        // deep coastal cuts are not filled back in by the corridor/core.
+        if (lake.spines.length > 0) {
+            let sp = Infinity;
+            for (const e of lake.spines) sp = Math.min(sp, distToSeg(x, y, e));
+            base = Math.max(base, channel * 0.22 - sp);
+        }
+
+        // Small core — shrink further when fjords are active so full-hex cuts
+        // can reach near the center before the final wedge carve.
+        const coreR =
+            fjordCuts.length > 0
+                ? Math.max(HEX_H * 0.08, inset * 0.25)
+                : Math.max(HEX_H * 0.12, inset * 0.4);
+        let core = -Infinity;
+        for (const poly of lake.polys) {
+            let cx = 0, cy = 0;
+            for (const [px, py] of poly) { cx += px; cy += py; }
+            cx /= poly.length; cy /= poly.length;
+            core = Math.max(core, coreR - Math.hypot(x - cx, y - cy));
+        }
+        if (core > 0) base = Math.max(base, core);
+
+        // Hierarchical fjords LAST so spines/cores can't erase the wedges.
+        for (const cut of fjordCuts) {
+            const mouth = perimeterAt(shoreSegs, cut.s);
+            let inx = mouth.normal[0];
+            let iny = mouth.normal[1];
+            // Flip normal so it points into the lake.
+            const probe: Pt = [
+                mouth.point[0] + inx * 4,
+                mouth.point[1] + iny * 4,
+            ];
+            if (!lake.polys.some(p => inPoly(probe[0], probe[1], p))) {
+                inx = -inx;
+                iny = -iny;
+            }
+            const dx = x - mouth.point[0];
+            const dy = y - mouth.point[1];
+            const inland = dx * inx + dy * iny;
+            if (inland < 0 || inland > cut.depth) continue;
+            const lateral = dx * -iny + dy * inx;
+            // Width tapers toward the tip; fractal warps the walls into coves.
+            const wallJitter =
+                fractalOffset(cut.s + inland * 0.45, local.fractalAmp * 0.4) *
+                (0.5 + 0.5 * (1 - inland / cut.depth));
+            const half =
+                cut.halfWidth * Math.pow(1 - inland / cut.depth, 0.6) +
+                wallJitter;
+            if (Math.abs(lateral) > Math.max(2, half)) continue;
+            // Inside the wedge → land. Soften the tip so it isn't a hard spike.
+            const tipSoft = 2.5 * (inland / cut.depth);
+            base = Math.min(base, inland - cut.depth - 1 + tipSoft);
+        }
+
+        return base;
     };
 
     // Evaluate once on a 1px grid, blur a copy, then mix the two with a noise
     // mask so only some stretches of shoreline are smoothed.
     const gw = Math.ceil(lake.w) + 1, gh = Math.ceil(lake.h) + 1;
     const grid = new Float32Array(gw * gh);
-    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) grid[j * gw + i] = raw(i, j);
+    const insideGrid = new Uint8Array(gw * gh);
+    for (let j = 0; j < gh; j++) {
+        for (let i = 0; i < gw; i++) {
+            const k = j * gw + i;
+            insideGrid[k] = lake.polys.some(p => inPoly(i, j, p)) ? 1 : 0;
+            grid[k] = raw(i, j);
+        }
+    }
+
+    // Keep outside water only when flood-fill-connected to inside water so
+    // fjord creep forms attached fingers, not floating shards.
+    {
+        const keep = new Uint8Array(gw * gh);
+        const stack: number[] = [];
+        for (let k = 0; k < grid.length; k++) {
+            if (insideGrid[k] && grid[k] > 0) {
+                keep[k] = 1;
+                stack.push(k);
+            }
+        }
+        while (stack.length) {
+            const k = stack.pop()!;
+            const x = k % gw, y = (k / gw) | 0;
+            const tryN = (nx: number, ny: number) => {
+                if (nx < 0 || ny < 0 || nx >= gw || ny >= gh) return;
+                const nk = ny * gw + nx;
+                if (keep[nk] || !(grid[nk] > 1.5)) return;
+                // Inside water always kept; outside only via this flood.
+                keep[nk] = 1;
+                stack.push(nk);
+            };
+            tryN(x - 1, y); tryN(x + 1, y); tryN(x, y - 1); tryN(x, y + 1);
+        }
+        for (let k = 0; k < grid.length; k++) {
+            if (!insideGrid[k] && !keep[k]) grid[k] = -20;
+        }
+    }
 
     let blurred = grid;
     if (smoothRadius > 0 && smoothChance > 0) {
@@ -1110,6 +1785,11 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             for (let i = 0; i < gw; i++) {
                 const m = Math.max(0, Math.min(1, (fbm(i / 45, j / 45, seed + 999) - threshold) / 0.2));
                 const k = j * gw + i;
+                // Don't blur outside creep — blur turns fingers into arcs.
+                if (!insideGrid[k]) {
+                    blurred[k] = grid[k];
+                    continue;
+                }
                 blurred[k] = grid[k] + (blurred[k] - grid[k]) * m;
             }
         }
@@ -1213,9 +1893,19 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     // Outside land, -land ≈ distance to the island coast, so Math.min with the
     // mainland water field both punches holes and caps depth near islands —
     // the same soft blend multiple shore edges already get via min-distance.
+    // Positive water outside lake polys is kept so fjords can creep into
+    // neighbouring hexes (the canvas is padded for this).
     return (x: number, y: number) => {
-        if (!lake.polys.some(p => inPoly(x, y, p))) return -Infinity;
         const water = sampleGrid(blurred, gw, gh, x, y);
+        const inside = lake.polys.some(p => inPoly(x, y, p));
+        if (!inside) {
+            // Drop weak fringes; keep solid fjord fingers into neighbouring hexes.
+            if (!(water > 2.5)) return -Infinity;
+            if (!islandLandGrid) return water;
+            const land = sampleGrid(islandLandGrid, gw, gh, x, y);
+            if (!Number.isFinite(land)) return water;
+            return Math.min(water, -land);
+        }
         if (!islandLandGrid) return water;
         const land = sampleGrid(islandLandGrid, gw, gh, x, y);
         if (!Number.isFinite(land)) return water;
