@@ -129,6 +129,10 @@
   overflow: visible;
 }
 
+.container .hex.painting .coastline-facing-mark {
+  stroke: var(--basic);
+}
+
 .container .hex.painting .coastline-island-badge {
   position: absolute;
   right: 10px;
@@ -138,12 +142,13 @@
   padding: 0 3px;
   border-radius: 3px;
   border: 1px solid rgba(40, 50, 45, 0.55);
-  color: #f4f7f2;
+  background: var(--basic);
+  color: var(--basic-dark);
   font-size: 9px;
   font-weight: 700;
   line-height: 14px;
   text-align: center;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2);
 }
 
 /* Archipelago: three equal islets (∴), equidistant, centered in the hex. */

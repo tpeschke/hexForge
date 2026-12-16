@@ -34,6 +34,26 @@ export function isCoastalFacing(
   return !isLakeBodyHex(other);
 }
 
+/**
+ * Snap a pointer facing to the nearest coastal edge on this hex.
+ * Makes coastline painting forgiving near corners / water–water neighbours.
+ */
+export function nearestCoastalFacing(
+  hexIndex: number,
+  facing: number,
+  hexes: HexInfo[],
+  hexesPerRow: number
+): number | null {
+  if (facing < 0 || facing > 5) return null;
+  if (isCoastalFacing(hexIndex, facing, hexes, hexesPerRow)) return facing;
+  // Prefer immediate neighbours, then further around the hex.
+  for (const delta of [1, 5, 2, 4, 3]) {
+    const f = (facing + delta) % 6;
+    if (isCoastalFacing(hexIndex, f, hexes, hexesPerRow)) return f;
+  }
+  return null;
+}
+
 /** Per-facing coastal mask for a hex. */
 export function coastalFacingMask(
   hexIndex: number,

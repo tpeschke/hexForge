@@ -1,7 +1,6 @@
 import {
   COASTLINE_LEVELS,
   DEFAULT_COASTLINE,
-  type CoastlineRoughness,
 } from "@hexforge/common/interfaces/hexInnards/coastline";
 import {
   ARCHIPELAGO,
@@ -13,6 +12,7 @@ import {
   TerrainWithSubtype,
   WATER,
 } from "@hexforge/common/interfaces/hexInnards/terrain";
+import type { CoastlinePaintValue } from "../../../utilities/updateCoastline";
 
 interface WaterOption {
   terrain: Terrain;
@@ -23,8 +23,8 @@ interface WaterOption {
 interface Props {
   terrainToPaint: TerrainWithSubtype | null;
   toggleTerrain: (terrain: Terrain, subtype?: SubtypeTypes) => void;
-  coastlineToPaint: CoastlineRoughness | null;
-  toggleCoastline: (roughness: CoastlineRoughness | null) => void;
+  coastlineToPaint: CoastlinePaintValue | null;
+  toggleCoastline: (value: CoastlinePaintValue | null) => void;
 }
 
 const WATER_OPTIONS: WaterOption[] = [
@@ -82,11 +82,20 @@ export default function WaterTab({
               {level}
             </button>
           ))}
+          <button
+            type="button"
+            className="coastline-level coastline-remove delete"
+            disabled={coastlineToPaint === "remove"}
+            onClick={() => toggleCoastline("remove")}
+            title="Remove coastline modifier from an edge or island"
+          >
+            Remove
+          </button>
         </div>
         <p>
-          1 is smooth and straight; 10 is heavily fjorded. Paint water edges by
-          facing (click near the shore). Islands get one value for the whole
-          island.
+          1 is smooth and straight; 10 is heavily fjorded. Paint land-facing
+          water edges (drag near the shore). Islands get one value for the whole
+          island. Use Remove to clear a modifier.
         </p>
       </div>
     </div>

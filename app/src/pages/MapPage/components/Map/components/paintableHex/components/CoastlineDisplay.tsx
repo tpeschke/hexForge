@@ -30,15 +30,6 @@ function edgePoint(angleDeg: number, length: number) {
   };
 }
 
-/** Stroke colour: calm blue → storm teal as roughness rises. */
-function roughnessColor(level: number): string {
-  const t = coastlineAmount(level);
-  const r = Math.round(120 + 40 * t);
-  const g = Math.round(170 - 40 * t);
-  const b = Math.round(190 - 20 * t);
-  return `rgb(${r}, ${g}, ${b})`;
-}
-
 function edgePath(angleDeg: number, level: number): string {
   const mid = edgePoint(angleDeg, EDGE_LENGTH);
   const left = edgePoint(angleDeg - 18, EDGE_LENGTH - 2);
@@ -99,7 +90,6 @@ export default function CoastlineDisplay({
                 className="coastline-facing-mark"
                 d={edgePath(angle, level)}
                 fill="none"
-                stroke={roughnessColor(level)}
                 strokeWidth={1.6 + coastlineAmount(level) * 1.4}
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -111,7 +101,6 @@ export default function CoastlineDisplay({
       {hasIsland && (
         <span
           className="coastline-island-badge"
-          style={{ background: roughnessColor(island!) }}
           title={`Island coastline ${island}`}
         >
           {island}

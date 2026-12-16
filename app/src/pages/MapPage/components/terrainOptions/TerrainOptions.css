@@ -101,6 +101,12 @@
   padding: 6px 0;
 }
 
+.terrain-palette .tab-to-display .coastline-level.coastline-remove {
+  width: auto;
+  min-width: 64px;
+  padding: 6px 10px;
+}
+
 .terrain-palette .tab-to-display .coastline-section p {
   text-align: left;
 }

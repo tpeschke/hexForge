@@ -13,9 +13,7 @@ import updateCoastline from "../utilities/updateCoastline";
 import { stripNonCoastalFacings } from "../utilities/coastalFacings";
 import HexInfo, { PathTypeObject } from "@hexforge/common/interfaces/hex";
 import { LandmarkBackgrounds } from "@hexforge/common/interfaces/hexInnards/landmarks";
-import {
-  CoastlineRoughness,
-} from "@hexforge/common/interfaces/hexInnards/coastline";
+import type { CoastlinePaintValue } from "../utilities/updateCoastline";
 import {
   TerrainWithSubtype,
   WATER,
@@ -54,7 +52,7 @@ type HookReturn = [
     Function,
     LandmarkBackgrounds | "remove" | null,
     Function,
-    CoastlineRoughness | null,
+    CoastlinePaintValue | null,
     Function
   ],
   [TerrainWithSubtype | null, Function]
@@ -98,7 +96,7 @@ export default function hexHooks(
   >(null);
 
   const [coastlineToPaint, setCoastlineToPaint] =
-    useState<CoastlineRoughness | null>(null);
+    useState<CoastlinePaintValue | null>(null);
 
   const [previousHexIndex, setPreviousHexIndex] = useState<number | null>(null);
   /** Island-chain hexes painted in the current mouse stroke (for mesh linking). */

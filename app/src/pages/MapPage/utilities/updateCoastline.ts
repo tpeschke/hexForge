@@ -10,7 +10,10 @@ import {
   WATER,
   isWaterIslandSubtype,
 } from "@hexforge/common/interfaces/hexInnards/terrain";
-import { isCoastalFacing } from "./coastalFacings";
+import { nearestCoastalFacing } from "./coastalFacings";
+
+/** Paint level, or clear a coastal modifier. */
+export type CoastlinePaintValue = CoastlineRoughness | "remove";
 
 function isPlainWaterOrSwamp(hex: HexInfo): boolean {
   const { background, subtype } = hex.groundCover;
@@ -26,19 +29,19 @@ function isIslandWater(hex: HexInfo): boolean {
 }
 
 /**
- * Paint coastline roughness onto a hex.
- * - Island / Large Island / Archipelago → whole-island value
- * - Plain water / swamp → only a land-facing (coastal) edge; water–water edges
- *   are ignored
+ * Paint or clear coastline roughness on a hex.
+ * - Island / Large Island / Archipelago → whole-island value (or clear)
+ * - Plain water / swamp → nearest land-facing edge to the pointer
  */
 export default function updateCoastline(
   id: string,
-  roughness: CoastlineRoughness,
+  paint: CoastlinePaintValue,
   facing: number | null,
   allHexes: HexInfo[],
   hexesPerRow: number
 ) {
-  const level = clampCoastline(roughness);
+  const removing = paint === "remove";
+  const level = removing ? 0 : clampCoastline(paint);
 
   return (hex: HexInfo): HexInfo => {
     if (hex.id !== id) return hex;
@@ -48,8 +51,7 @@ export default function updateCoastline(
         ...hex,
         groundCover: {
           ...hex.groundCover,
-          islandCoastline: level,
-          // Island coasts are whole-blob; drop leftover water-facing data.
+          islandCoastline: removing ? undefined : (level as CoastlineRoughness),
           coastlineFacings: undefined,
         },
       };
@@ -57,24 +59,25 @@ export default function updateCoastline(
 
     if (!isPlainWaterOrSwamp(hex)) return hex;
 
-    // Must pick a real coastal edge — never paint water–water facings.
-    if (facing == null || facing < 0 || facing > 5) return hex;
-    if (!isCoastalFacing(hex.index, facing, allHexes, hexesPerRow)) {
-      return hex;
-    }
+    // Snap to the nearest coastal edge so corner / near-miss pointer hits work.
+    const coastal =
+      facing == null
+        ? null
+        : nearestCoastalFacing(hex.index, facing, allHexes, hexesPerRow);
+    if (coastal == null) return hex;
 
-    // Only the clicked facing is written; others stay unset (0) so the first
-    // edge click doesn't fill the hex with default-5 marks.
     const existing =
       hex.groundCover.coastlineFacings ?? emptyCoastlineFacings();
     const next: CoastlineFacings = [...existing] as CoastlineFacings;
-    next[facing] = level;
+    next[coastal] = removing ? 0 : (level as CoastlineRoughness);
+
+    const allClear = next.every((v) => v === 0);
 
     return {
       ...hex,
       groundCover: {
         ...hex.groundCover,
-        coastlineFacings: next,
+        coastlineFacings: allClear ? emptyCoastlineFacings() : next,
         islandCoastline: undefined,
       },
     };

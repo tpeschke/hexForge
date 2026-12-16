@@ -27,7 +27,7 @@ import {
 } from "@hexforge/common/utilities/terrainBaseColor";
 import facingFromPointer from "../../../../utilities/facingFromPointer";
 import { coastalFacingMask } from "../../../../utilities/coastalFacings";
-import type { MouseEvent as ReactMouseEvent } from "react";
+import { useRef, type MouseEvent as ReactMouseEvent } from "react";
 
 interface Props {
   hex: HexInfo;
@@ -104,6 +104,8 @@ export default function PaintableHex({
     groundCover.background === SWAMP ||
     (groundCover.background === WATER && !isIslandWater)
 
+  const lastFacingRef = useRef<number | null>(null);
+
   const paintWithFacing = (
     event: ReactMouseEvent<HTMLDivElement>,
     clickOverride?: boolean
@@ -111,8 +113,18 @@ export default function PaintableHex({
     const facing = facingFromPointer(
       event.clientX,
       event.clientY,
-      event.currentTarget
+      event.currentTarget,
+      lastFacingRef.current
     );
+    // Skip redundant mousemove updates unless the facing sector changed.
+    if (
+      !clickOverride &&
+      event.type === "mousemove" &&
+      facing === lastFacingRef.current
+    ) {
+      return;
+    }
+    lastFacingRef.current = facing;
     updateHex(id, index, clickOverride, { facing });
   };
 
@@ -129,6 +141,7 @@ export default function PaintableHex({
       }}
       onClick={(event) => paintWithFacing(event, true)}
       onMouseOver={(event) => paintWithFacing(event)}
+      onMouseMove={(event) => paintWithFacing(event)}
     >
       {/* <p className="index">{index}</p> */}
       {showHexPosition && (

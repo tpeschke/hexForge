@@ -6,7 +6,7 @@ import PathTab from "./tabs/PathTab";
 import WaterTab from "./tabs/WaterTab";
 import type { PathObject } from "../../hooks/hexHooks";
 import { LandmarkBackgrounds } from "@hexforge/common/interfaces/hexInnards/landmarks";
-import { CoastlineRoughness } from "@hexforge/common/interfaces/hexInnards/coastline";
+import type { CoastlinePaintValue } from "../../utilities/updateCoastline";
 import { TerrainWithSubtype, Terrain, SubtypeTypes } from "@hexforge/common/interfaces/hexInnards/terrain";
 
 interface Props {
@@ -16,7 +16,7 @@ interface Props {
   setIsPaintingPath: Function;
   isPaintingLandmark: LandmarkBackgrounds | null | "remove";
   setIsPaintingLandmark: Function;
-  coastlineToPaint: CoastlineRoughness | null;
+  coastlineToPaint: CoastlinePaintValue | null;
   setCoastlineToPaint: Function;
   addLabel: Function;
 }
@@ -61,11 +61,11 @@ export default function TerrainOptions({
     setIsPaintingLandmark(landmark);
   };
 
-  const toggleCoastline = (roughness: CoastlineRoughness | null) => {
+  const toggleCoastline = (value: CoastlinePaintValue | null) => {
     setTerrainToPaint(null);
     setIsPaintingPath(null);
     setIsPaintingLandmark(null);
-    setCoastlineToPaint(roughness);
+    setCoastlineToPaint(value);
   };
 
   return (
