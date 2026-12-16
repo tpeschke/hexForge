@@ -546,7 +546,7 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
      * Archipelago: 3 or 5 distinct islets per hex (never 4). Kept in a separate
      * blob list so they get a light blur — the shared islandMassBlur (r≈5×2)
      * was fusing near-Island-sized blobs packed at the hex centre into one mass.
-     * A 3-islet hex gets one clearly larger island; a 5-islet hex stays even.
+     * A 3-islet hex may roll one larger island; a 5-islet hex stays even.
      */
     const archipelagoBlobs: IslandBlob[] = [];
     const archipelagos = lake.archipelagos ?? [];
@@ -597,18 +597,19 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             const trio = perHex === 3;
 
             // Even ring for both counts — chord gaps stay open after light blur.
-            // Trio gets a wider ring + one larger island; five stays compact/even.
+            // Trio may roll one larger island (~half the time); five stays even.
             const ringBase = HEX_W * (landLocked
                 ? (trio ? 0.36 : 0.34)
                 : (trio ? 0.40 : 0.38));
             const ringJitter = HEX_W * 0.035;
             const baseAngle = (hn(1) * 0.5 + 0.5) * Math.PI * 2;
-            const largeSlot = Math.floor(
-                perHex * (0.3 + 0.4 * (hn(2) * 0.5 + 0.5))
-            ) % perHex;
+            const boostLarge = trio && (hn(4) * 0.5 + 0.5) < 0.5;
+            const largeSlot = boostLarge
+                ? Math.floor(perHex * (0.3 + 0.4 * (hn(2) * 0.5 + 0.5))) % perHex
+                : -1;
 
             const placed: { cx: number; cy: number; r: number }[] = [];
-            const minWater = trio ? 5.5 : 5.5;
+            const minWater = 5.5;
 
             for (let i = 0; i < perHex; i++) {
                 const is = hs + 47 * (i + 1);
@@ -616,17 +617,15 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                 const roll = n(3) * 0.5 + 0.5;
                 const isLarge = i === largeSlot;
 
-                // Trio: one clearly larger island (~8–10px) + two companions.
-                // Five: even compact islets so five fit with water gaps.
+                // Trio (optional boost): one larger island (~8–10px) + companions.
+                // Otherwise / five: even compact islets.
                 let sizeMul: number;
-                if (trio && isLarge) {
+                if (isLarge) {
                     sizeMul = 0.78 + 0.14 * (n(5) * 0.5 + 0.5);
                 } else if (trio) {
                     sizeMul = roll < 0.5
-                        ? 0.42 + 0.08 * (n(5) * 0.5 + 0.5)
-                        : 0.50 + 0.08 * (n(5) * 0.5 + 0.5);
-                } else if (isLarge) {
-                    sizeMul = 0.52 + 0.08 * (n(5) * 0.5 + 0.5);
+                        ? 0.44 + 0.08 * (n(5) * 0.5 + 0.5)
+                        : 0.52 + 0.08 * (n(5) * 0.5 + 0.5);
                 } else if (roll < 0.35) {
                     sizeMul = 0.38 + 0.08 * (n(5) * 0.5 + 0.5);
                 } else if (roll < 0.75) {
