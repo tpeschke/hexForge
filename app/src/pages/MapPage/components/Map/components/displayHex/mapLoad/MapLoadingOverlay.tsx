@@ -20,7 +20,6 @@ export default function MapLoadingOverlay() {
   return (
     <div className="map-loading-overlay" aria-live="polite" aria-busy={!error}>
       <div className="map-loading-panel">
-        <h2 className="map-loading-title">Rendering map</h2>
         {error ? (
           <p className="map-loading-error">{error}</p>
         ) : (

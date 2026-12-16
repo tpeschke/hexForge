@@ -11,7 +11,7 @@
 }
 
 .landmark-display .icon.landmark-image {
-    z-index: 1;
+    z-index: 999;
     border-radius: 100%;
     height: var(--landmark-size);
     width: var(--landmark-size);

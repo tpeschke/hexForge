@@ -14,20 +14,15 @@ interface Props extends Swamp {
 }
 
 function SwampComponent({ neighbors, hexIndex, imageIndex, size, top, left, isFlipped, color }: Props): React.JSX.Element {
-    const { ref, left: x, top: y, visible, ready } = useHexPlacement<HTMLDivElement>(
-        hexIndex, neighbors, { left, top, maxDistance: size * 2 }
-    )
-
     const image = swampGrasses[imageIndex]
     const tinted = useTintedImage(`${image}`, color);
-    useMapLoadUnit("decorations", `swamp-${hexIndex}-${imageIndex}-${left}-${top}`, !!tinted && ready);
+    useMapLoadUnit("decorations", `swamp-${hexIndex}-${imageIndex}-${left}-${top}`, !!tinted);
 
     return (
         <div
             style={{
-                visibility: visible ? "visible" : "hidden",
-                top: `${y ?? top}px`,
-                left: `${x ?? left}px`,
+                top: `${top}px`,
+                left: `${left}px`,
                 position: "absolute",
                 transform: isFlipped ? "scaleX(-1)" : "none",
             }}>
@@ -44,7 +39,7 @@ function SwampComponent({ neighbors, hexIndex, imageIndex, size, top, left, isFl
                     }}
                 />
             )}
-            <div ref={ref} className={"overlap-area swamp-grass" + ` z-index-check-${hexIndex}`}></div>
+            <div className={"overlap-area swamp-grass" + ` z-index-check-${hexIndex}`}></div>
         </div>
     )
 }
