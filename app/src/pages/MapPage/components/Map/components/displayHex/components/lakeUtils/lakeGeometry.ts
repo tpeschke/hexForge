@@ -259,6 +259,8 @@ function alongPerimeterDist(s0: number, s1: number, total: number): number {
 /**
  * Place hierarchical fjords: one cut per depth tier (full-hex → ¾ → ½ → …).
  * On intersection, drop and try the next smaller tier. Stop after 3 failures in a row.
+ * Deep tiers prefer high-roughness shore mouths so painted-10 facings aren't
+ * diluted by neighbouring default-5 edges.
  */
 function placeHierarchicalFjords(
     segs: PerimeterSeg[],
@@ -269,9 +271,8 @@ function placeHierarchicalFjords(
 ): FjordCut[] {
     if (segs.length === 0 || totalLen < 8 || strength < 0.08) return [];
 
-    // Max depth = one full hex at strength 1. Nearby water only affects
-    // whether a shore has room — it does not shrink the tier ceiling.
-    const maxDepth = HEX_DEPTH * Math.max(0.2, strength);
+    // Max depth = one full hex at strength 1 (peak shore roughness).
+    const maxDepth = HEX_DEPTH * Math.max(0.25, strength);
     const tiers = fjordDepthTiers();
     const cuts: FjordCut[] = [];
     let failStreak = 0;
@@ -281,19 +282,24 @@ function placeHierarchicalFjords(
         if (failStreak >= 3) break;
         if (hi * maxDepth < 4) break;
 
+        // Deep tiers need a rough enough mouth; skip soft shores for big cuts.
+        const needStrength = Math.max(0.2, lo * 0.85);
         const depth =
             (lo + (hi - lo) * fjordRand(seed, attempt, 1)) * maxDepth;
         // Narrow relative to depth so cuts read as fjords, not open bays.
         const halfWidth = Math.max(
-            5,
-            depth * (0.16 + 0.08 * fjordRand(seed, attempt, 2))
+            6,
+            depth * (0.2 + 0.1 * fjordRand(seed, attempt, 2))
         );
 
-        // Prefer a position away from already-placed cuts.
+        // Prefer rough shores that stay clear of existing cuts.
         let bestS = fjordRand(seed, attempt, 3) * totalLen;
-        let bestClear = -Infinity;
-        for (let k = 0; k < 10; k++) {
+        let bestScore = -Infinity;
+        for (let k = 0; k < 16; k++) {
             const cand = fjordRand(seed, attempt, 10 + k) * totalLen;
+            const { edge } = perimeterAt(segs, cand);
+            const localStr = lakeCoastParams(edge.roughness).fjordStrength;
+            if (localStr < needStrength) continue;
             let clear = totalLen;
             for (const c of cuts) {
                 clear = Math.min(
@@ -301,10 +307,19 @@ function placeHierarchicalFjords(
                     alongPerimeterDist(cand, c.s, totalLen) - c.halfWidth - halfWidth
                 );
             }
-            if (clear > bestClear) {
-                bestClear = clear;
+            const score = clear * 0.55 + localStr * totalLen * 0.45;
+            if (score > bestScore) {
+                bestScore = score;
                 bestS = cand;
             }
+        }
+
+        attempt++;
+        const { edge } = perimeterAt(segs, bestS);
+        const edgeStrength = lakeCoastParams(edge.roughness).fjordStrength;
+        if (edgeStrength < needStrength || bestScore === -Infinity) {
+            failStreak++;
+            continue;
         }
 
         const margin = 3;
@@ -318,27 +333,18 @@ function placeHierarchicalFjords(
                 break;
             }
         }
-
-        attempt++;
         if (hits) {
             // Intersects an existing cut — drop this tier and try the next smaller.
             failStreak++;
             continue;
         }
 
-        const { edge } = perimeterAt(segs, bestS);
-        // Local edge roughness gates whether this shore accepts a deep cut.
-        const edgeStrength = lakeCoastParams(edge.roughness).fjordStrength;
-        if (edgeStrength < 0.15 && strength < 0.55) {
-            failStreak++;
-            continue;
-        }
-
-        // Nearby water can stretch a cut a bit, but never past one hex.
+        // Depth follows the mouth edge: a painted-10 shore gets a full-tier cut.
+        const localDepth = depth * Math.max(0.35, edgeStrength);
         const reachBoost = 0.9 + 0.2 * Math.max(meanWaterReach, edge.waterReach);
         cuts.push({
             s: bestS,
-            depth: Math.min(HEX_DEPTH, depth * reachBoost),
+            depth: Math.min(HEX_DEPTH, localDepth * reachBoost),
             halfWidth,
         });
         failStreak = 0;
@@ -803,20 +809,32 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     const islandMassLandMargin = opts.islandMassLandMargin ?? 15;
     const seed = (opts.seed ?? 0) * 7919 + lake.id + 1;
 
-    // Lake-wide smoothing uses the mean shore roughness (per-edge wobble still
-    // varies locally from the nearest shore segment).
+    // Peak shore roughness drives fjords + blur: a painted-10 facing must not
+    // be diluted by neighbouring unset (default-5) edges. Local wobble/fractal
+    // still come from the nearest shore segment.
     const meanShoreRoughness = (() => {
         if (lake.shoreEdges.length === 0) return DEFAULT_COASTLINE;
         let sum = 0;
         for (const e of lake.shoreEdges) sum += e.roughness;
         return resolveCoastline(sum / lake.shoreEdges.length);
     })();
-    const meanLake = lakeCoastParams(opts.wobble != null
+    const peakShoreRoughness = (() => {
+        if (lake.shoreEdges.length === 0) return DEFAULT_COASTLINE;
+        let peak = 1;
+        for (const e of lake.shoreEdges) peak = Math.max(peak, e.roughness);
+        return resolveCoastline(peak);
+    })();
+    const peakLake = lakeCoastParams(opts.wobble != null
         ? // Legacy override path: approximate roughness from wobble magnitude.
           resolveCoastline(1 + (9 * (opts.wobble ?? 16)) / 32)
-        : meanShoreRoughness);
-    const smoothRadius = Math.round(opts.smoothRadius ?? meanLake.smoothRadius);
-    const smoothChance = opts.smoothChance ?? meanLake.smoothChance;
+        : peakShoreRoughness);
+    // Keep mild mean-based blur only when the whole shore is soft.
+    const meanLake = lakeCoastParams(meanShoreRoughness);
+    const smoothRadius = Math.round(
+        opts.smoothRadius ?? (peakShoreRoughness >= 8 ? 0 : meanLake.smoothRadius)
+    );
+    const smoothChance =
+        opts.smoothChance ?? (peakShoreRoughness >= 8 ? 0 : meanLake.smoothChance);
 
     const nearestShore = (x: number, y: number) => {
         let best = Infinity;
@@ -851,7 +869,7 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     const fjordCuts = placeHierarchicalFjords(
         shoreSegs,
         shoreLen,
-        meanLake.fjordStrength,
+        peakLake.fjordStrength,
         seed,
         meanWaterReach
     );
@@ -886,19 +904,19 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         if (amp < 0.4 || shoreLen < 1) return 0;
         let sum = 0;
         let a = amp;
-        // Shorter base wavelength so mid/high octaves read as jagged teeth.
-        let freq = (Math.PI * 2) / Math.max(22, shoreLen * 0.18);
-        for (let oct = 0; oct < 6; oct++) {
+        // Long base wavelength → a handful of chunky scallops per shore, then
+        // 2–3 finer octaves (not needle static).
+        let freq = (Math.PI * 2) / Math.max(36, shoreLen * 0.22);
+        for (let oct = 0; oct < 4; oct++) {
             sum +=
                 a *
                 fbm(
-                    Math.cos(s * freq) * 2.4,
-                    Math.sin(s * freq) * 2.4,
+                    Math.cos(s * freq) * 2.2,
+                    Math.sin(s * freq) * 2.2,
                     seed + 501 + oct * 19
                 );
-            // Slower falloff keeps secondary teeth visible.
-            a *= 0.58;
-            freq *= 2.15;
+            a *= 0.48;
+            freq *= 2.0;
         }
         return sum;
     };
@@ -1588,8 +1606,6 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
 
         // Fractal edge pattern on every shore (fills between the structured cuts).
         const fract = fractalOffset(sAlong, local.fractalAmp);
-        const fractIn = Math.max(0, fract);
-        const fractOut = Math.max(0, -fract);
 
         if (!inside) {
             // Past a map-boundary edge the water just keeps going, so the blur
@@ -1601,8 +1617,7 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             const room = nearest.outwardRoom;
             if (!(room > 1) || d > room + 2) return -inset - d;
 
-            // Keep outward fingers modest — drama belongs on the inland notches.
-            const finger = fractOut * (0.45 + 0.55 * nearest.waterReach);
+            const finger = Math.max(0, -fract) * (0.5 + 0.55 * nearest.waterReach);
             const fall = Math.exp(-((d / Math.max(4, finger + 4)) ** 2));
             return -d - 1 + finger * fall;
         }
@@ -1633,10 +1648,6 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             inset +
             fbm(nx * scale, ny * scale, seed) * shoreAmp * shoreWeight;
 
-        if (fractOut > 0.4) {
-            base += fractOut * 0.55 * Math.max(0, 1 - d / (inset + 5));
-        }
-
         // Merge hex channels FIRST, then carve fjords so spines can't fill notches.
         if (lake.spines.length > 0) {
             let sp = Infinity;
@@ -1647,9 +1658,11 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             base = smax(base, radius - sp, blend);
         }
 
-        // Fractal notches along the whole shore (stronger, deeper reach).
-        const fractReach = Math.max(14, local.fractalAmp * 2.6);
-        base -= fractIn * 1.35 * Math.max(0, 1 - d / fractReach);
+        // Signed fractal displace: scallops in AND out along the whole shore
+        // (not one-sided needle carves).
+        const fractReach = Math.max(14, local.fractalAmp * 2.2);
+        const fractFall = Math.max(0, 1 - d / fractReach);
+        base -= fract * fractFall;
 
         // Hierarchical fjords as geometric wedges from each cut mouth inland.
         // (Using perimeter-S alone fails once the nearest edge switches inland.)
@@ -1671,14 +1684,14 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             const inland = dx * inx + dy * iny;
             if (inland < 0 || inland > cut.depth) continue;
             const lateral = dx * -iny + dy * inx;
-            // Width tapers toward the tip; fractal warps the walls.
+            // Width tapers toward the tip; fractal warps the walls into coves.
             const wallJitter =
-                fractalOffset(cut.s + inland * 0.55, local.fractalAmp * 0.35) *
-                (0.55 + 0.45 * (1 - inland / cut.depth));
+                fractalOffset(cut.s + inland * 0.45, local.fractalAmp * 0.4) *
+                (0.5 + 0.5 * (1 - inland / cut.depth));
             const half =
-                cut.halfWidth * Math.pow(1 - inland / cut.depth, 0.65) +
+                cut.halfWidth * Math.pow(1 - inland / cut.depth, 0.6) +
                 wallJitter;
-            if (Math.abs(lateral) > Math.max(1.5, half)) continue;
+            if (Math.abs(lateral) > Math.max(2, half)) continue;
             // Inside the wedge → land. Soften the tip so it isn't a hard spike.
             const tipSoft = 2.5 * (inland / cut.depth);
             base = Math.min(base, inland - cut.depth - 1 + tipSoft);

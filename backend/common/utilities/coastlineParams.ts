@@ -61,8 +61,8 @@ export function lakeCoastParams(
     // Spill room for deep cuts that reach neighboring hexes.
     creepOut: 4 * t + 48 * harsh,
     fjordStrength: t,
-    // Fractal fill between the structured cuts — strong at high roughness.
-    fractalAmp: 3.5 * t + 18 * harsh,
+    // Fractal fill between the structured cuts — chunky scallops (not needles).
+    fractalAmp: 4 * t + 20 * harsh,
   };
 }
 
