@@ -886,17 +886,19 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         if (amp < 0.4 || shoreLen < 1) return 0;
         let sum = 0;
         let a = amp;
-        let freq = (Math.PI * 2) / Math.max(40, shoreLen * 0.35);
-        for (let oct = 0; oct < 5; oct++) {
+        // Shorter base wavelength so mid/high octaves read as jagged teeth.
+        let freq = (Math.PI * 2) / Math.max(22, shoreLen * 0.18);
+        for (let oct = 0; oct < 6; oct++) {
             sum +=
                 a *
                 fbm(
-                    Math.cos(s * freq) * 2.1,
-                    Math.sin(s * freq) * 2.1,
+                    Math.cos(s * freq) * 2.4,
+                    Math.sin(s * freq) * 2.4,
                     seed + 501 + oct * 19
                 );
-            a *= 0.5;
-            freq *= 2.05;
+            // Slower falloff keeps secondary teeth visible.
+            a *= 0.58;
+            freq *= 2.15;
         }
         return sum;
     };
@@ -1599,7 +1601,8 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             const room = nearest.outwardRoom;
             if (!(room > 1) || d > room + 2) return -inset - d;
 
-            const finger = fractOut * (0.55 + 0.7 * nearest.waterReach);
+            // Keep outward fingers modest — drama belongs on the inland notches.
+            const finger = fractOut * (0.45 + 0.55 * nearest.waterReach);
             const fall = Math.exp(-((d / Math.max(4, finger + 4)) ** 2));
             return -d - 1 + finger * fall;
         }
@@ -1630,8 +1633,8 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             inset +
             fbm(nx * scale, ny * scale, seed) * shoreAmp * shoreWeight;
 
-        if (fractOut > 0.5) {
-            base += fractOut * 0.45 * Math.max(0, 1 - d / (inset + 4));
+        if (fractOut > 0.4) {
+            base += fractOut * 0.55 * Math.max(0, 1 - d / (inset + 5));
         }
 
         // Merge hex channels FIRST, then carve fjords so spines can't fill notches.
@@ -1644,8 +1647,9 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             base = smax(base, radius - sp, blend);
         }
 
-        // Fractal notches along the whole shore.
-        base -= fractIn * Math.max(0, 1 - d / Math.max(8, local.fractalAmp * 2));
+        // Fractal notches along the whole shore (stronger, deeper reach).
+        const fractReach = Math.max(14, local.fractalAmp * 2.6);
+        base -= fractIn * 1.35 * Math.max(0, 1 - d / fractReach);
 
         // Hierarchical fjords as geometric wedges from each cut mouth inland.
         // (Using perimeter-S alone fails once the nearest edge switches inland.)
@@ -1667,9 +1671,14 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             const inland = dx * inx + dy * iny;
             if (inland < 0 || inland > cut.depth) continue;
             const lateral = dx * -iny + dy * inx;
-            // Width tapers toward the tip.
-            const half = cut.halfWidth * Math.pow(1 - inland / cut.depth, 0.65);
-            if (Math.abs(lateral) > half) continue;
+            // Width tapers toward the tip; fractal warps the walls.
+            const wallJitter =
+                fractalOffset(cut.s + inland * 0.55, local.fractalAmp * 0.35) *
+                (0.55 + 0.45 * (1 - inland / cut.depth));
+            const half =
+                cut.halfWidth * Math.pow(1 - inland / cut.depth, 0.65) +
+                wallJitter;
+            if (Math.abs(lateral) > Math.max(1.5, half)) continue;
             // Inside the wedge → land. Soften the tip so it isn't a hard spike.
             const tipSoft = 2.5 * (inland / cut.depth);
             base = Math.min(base, inland - cut.depth - 1 + tipSoft);
