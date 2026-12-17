@@ -5,7 +5,7 @@ export const PATH_COLORS: Record<PathTypes, string> = {
   // Mountains are drawn as decorations, not strokes — color kept for completeness.
   mountains: "#2a2a2a",
   rivers: "#6e93b8",
-  roads: "#23301f",
+  roads: "#2a2a2a",
 };
 
 /** Paint-view stroke colors for user-editable path overlays (includes large island). */
