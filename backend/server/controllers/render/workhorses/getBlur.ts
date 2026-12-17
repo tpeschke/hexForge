@@ -44,7 +44,7 @@ function populateTexture(rng: Rng): Blur {
         opacity: 0.1,
         color: '#3b3b3b',
         blur: 0,
-        isFlipped: getRandom(rng, 0, 1) === 1,
+        isFlipped: false,
         rotate: 0,
     }
 }
