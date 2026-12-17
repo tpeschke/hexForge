@@ -10,6 +10,7 @@ import {
 } from "react";
 import {
   MAP_LOAD_CHECKMARK_HOLD_MS,
+  MAP_LOAD_SPINNER_MIN_MS,
   MAP_LOAD_STEPS,
   type MapLoadClientStepId,
   type MapLoadStepId,
@@ -66,14 +67,16 @@ function isStepDone(snap: LoadSnapshot, step: MapLoadStepId): boolean {
 }
 
 /**
- * Pace the checklist so each step can show a checkmark before the UI moves on.
- * `acknowledgedCount` is how many steps have already finished their checkmark hold.
- * The frontier step is "done" (checkmark) once the work is finished, then after a
- * short hold we advance — even if later steps already finished in parallel.
+ * Pace the checklist so each step can show a spinner, then a checkmark, before
+ * the UI moves on. `acknowledgedCount` is how many steps have already finished
+ * their checkmark hold. The frontier stays "active" until work is finished AND
+ * the spinner minimum has elapsed — even if later steps already finished in
+ * parallel — then shows "done" for the checkmark hold before advancing.
  */
 function deriveStatuses(
   snap: LoadSnapshot,
-  acknowledgedCount: number
+  acknowledgedCount: number,
+  spinnerElapsed: boolean
 ): Record<MapLoadStepId, MapLoadStepStatus> {
   const statuses = {} as Record<MapLoadStepId, MapLoadStepStatus>;
 
@@ -82,7 +85,8 @@ function deriveStatuses(
     if (i < acknowledgedCount) {
       statuses[step] = "done";
     } else if (i === acknowledgedCount) {
-      statuses[step] = isStepDone(snap, step) ? "done" : "active";
+      statuses[step] =
+        isStepDone(snap, step) && spinnerElapsed ? "done" : "active";
     } else {
       statuses[step] = "pending";
     }
@@ -111,6 +115,8 @@ export function MapLoadProvider({ children }: { children: ReactNode }) {
   const [version, setVersion] = useState(0);
   // Steps that have finished their checkmark hold and can leave the frontier.
   const [acknowledgedCount, setAcknowledgedCount] = useState(0);
+  // Whether the current frontier step has shown its spinner long enough.
+  const [spinnerElapsed, setSpinnerElapsed] = useState(false);
 
   const bump = useCallback(() => setVersion((v) => v + 1), []);
 
@@ -167,14 +173,27 @@ export function MapLoadProvider({ children }: { children: ReactNode }) {
   const reset = useCallback(() => {
     snapRef.current = createSnapshot();
     setAcknowledgedCount(0);
+    setSpinnerElapsed(false);
     bump();
   }, [bump]);
 
   const snap = snapRef.current;
   void version;
 
+  // Each new frontier starts on a spinner, even if its work already finished.
+  useEffect(() => {
+    if (acknowledgedCount >= MAP_LOAD_STEPS.length) return;
+
+    const timer = window.setTimeout(() => {
+      setSpinnerElapsed(true);
+    }, MAP_LOAD_SPINNER_MIN_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [acknowledgedCount]);
+
   const frontierReady =
     !snap.error &&
+    spinnerElapsed &&
     acknowledgedCount < MAP_LOAD_STEPS.length &&
     isStepDone(snap, MAP_LOAD_STEPS[acknowledgedCount]);
 
@@ -184,6 +203,8 @@ export function MapLoadProvider({ children }: { children: ReactNode }) {
     if (!frontierReady) return;
 
     const timer = window.setTimeout(() => {
+      // Reset spinner before advancing so the next frontier never flashes "done".
+      setSpinnerElapsed(false);
       setAcknowledgedCount((count) => count + 1);
     }, MAP_LOAD_CHECKMARK_HOLD_MS);
 
@@ -191,8 +212,8 @@ export function MapLoadProvider({ children }: { children: ReactNode }) {
   }, [frontierReady, acknowledgedCount]);
 
   const statuses = useMemo(
-    () => deriveStatuses(snap, acknowledgedCount),
-    [version, acknowledgedCount]
+    () => deriveStatuses(snap, acknowledgedCount, spinnerElapsed),
+    [version, acknowledgedCount, spinnerElapsed]
   );
   const isMapReady = acknowledgedCount >= MAP_LOAD_STEPS.length;
 

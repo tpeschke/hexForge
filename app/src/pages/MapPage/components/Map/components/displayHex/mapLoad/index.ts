@@ -7,6 +7,7 @@ export { default as MapLoadSync } from "./MapLoadSync";
 export {
   MAP_LOAD_STEPS,
   MAP_LOAD_STEP_LABELS,
+  MAP_LOAD_SPINNER_MIN_MS,
   MAP_LOAD_CHECKMARK_HOLD_MS,
   HEX_TERRAIN_TEXTURE_URL,
   type MapLoadStepId,
