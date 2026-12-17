@@ -17,7 +17,7 @@ export function MountainComponent({ hexIndex, neighbors, imageIndex, size, top, 
     const { ref, left: x, top: y, visible, ready } = useHexPlacement<HTMLDivElement>(
         hexIndex, neighbors, { left, top }
     )
-console.log(imageIndex)
+
     const mountain = mountains[imageIndex]
     const tinted = useTintedImage(`${mountain}`, color);
     useMapLoadUnit("paths", `mountain-${hexIndex}-${imageIndex}-${left}-${top}`, !!tinted && ready);

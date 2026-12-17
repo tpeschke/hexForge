@@ -66,7 +66,7 @@ function toMountain(
 
   return {
     type: "mountain",
-    imageIndex: getRandom(rng, 0, 10),
+    imageIndex: getRandom(rng, 0, 9),
     hexIndex,
     size,
     top,

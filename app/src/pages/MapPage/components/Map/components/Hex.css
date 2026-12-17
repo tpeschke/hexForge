@@ -77,7 +77,6 @@
   width: 5px;
   height: 5px;
   position: relative;
-  z-index: 2;
 }
 
 /* Paintable hexes stack river + road layers; pin both to the same centre. */

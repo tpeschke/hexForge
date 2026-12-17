@@ -1,4 +1,5 @@
 export default interface Blur {
+    imageObject: 'blurImages' | 'textureImages',
     blurImageIndex: number,
     size: number,
     top: string,

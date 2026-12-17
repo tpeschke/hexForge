@@ -47,7 +47,7 @@ export default function DisplayPath({ hex, hexesPerRow }: Props) {
   return (
     <div
       className="square path"
-      style={{ left: `${left}px`, top: `${top}px`, zIndex: 2, overflow: "visible" }}
+      style={{ left: `${left}px`, top: `${top}px`, overflow: "visible" }}
     >
       {hasStrokes && drawable ? (
         <RenderPath layers={drawable} hexIndex={`${index}`} />

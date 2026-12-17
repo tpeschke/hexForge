@@ -8,7 +8,9 @@ export default (background: Terrain, colorPalette: ColorObject, rng: Rng) => {
     if (background === SWAMP || background === FOREST || background === HILLS || background === MOUNTAINS) {
         return Array.from({ length: getRandom(rng, [1, 2, 2, 2, 2, 3]) }).map((_: any) => populateBlur(rng, colorPalette, background));
     }
-    return Array.from({ length: getRandom(rng, [0, 0, 0, 0, 0, 0, 0, 1, 1]) }).map((_: any) => populateBlur(rng, colorPalette));
+    const blurs = Array.from({ length: getRandom(rng, [0, 0, 0, 0, 0, 0, 0, 1, 1]) }).map((_: any) => populateBlur(rng, colorPalette))
+    const texture = Array.from({ length: getRandom(rng, [0, 0, 0, 0, 0, 0, 0, 1, 1]) }).map((_: any) => populateTexture(rng))
+    return [...blurs, ...texture];
 }
 
 const colors: string[] = ['black', ...colorDictionary.dirt]
@@ -27,11 +29,29 @@ function getColors(rng: Rng, background?: Terrain, colorPalette?: ColorObject) {
     return colors[getRandom(rng, 0, colors.length - 1)];
 }
 
+function populateTexture(rng: Rng): Blur {
+    const size = getRandom(rng, 350, 500)
+
+    return {
+        imageObject: 'textureImages',
+        blurImageIndex: getRandom(rng, 0, 2),
+        size,
+        top: getRandom(rng, -24, 24 - size) + 'px',
+        left: getRandom(rng, -24, 24 - size) + 'px',
+        opacity: 0.1,
+        color: '#3b3b3b',
+        blur: 0,
+        isFlipped: getRandom(rng, 0, 1) === 1,
+        rotate: 0,
+    }
+}
+
 function populateBlur(rng: Rng, colorPalette: ColorObject, background?: Terrain): Blur {
     const size = background ? getRandom(rng, 90, 110) : getRandom(rng, 350, 500)
 
     return {
-        blurImageIndex: getRandom(rng, 0, 4),
+        imageObject: 'blurImages',
+        blurImageIndex: getRandom(rng, 0, 2),
         size,
         top: background ? '15px' : getRandom(rng, -24, 24 - size) + 'px',
         left: background ? '15px' : getRandom(rng, -24, 24 - size) + 'px',
