@@ -19,7 +19,7 @@ const FACING_ANGLES = [0, 60, 120, 180, 240, 300] as const;
 /** Reach just past the hex edge so neighbouring segments meet cleanly. */
 const EDGE_LENGTH = 42;
 const STROKE_WIDTH = 5;
-/** Match the large-island paint marker (~34×28) so linked cores leave a water ring. */
+/** Wide land bridges for Large Island links; leave a water ring around the mass. */
 const ISLAND_CHAIN_STROKE = 26;
 /**
  * Center → hex vertex. Two adjacent links meet a third hex here; without a
@@ -84,13 +84,17 @@ export default function PathDot({
   const width =
     strokeWidth ??
     (pathType === "islands" ? ISLAND_CHAIN_STROKE : STROKE_WIDTH);
+  const isIslandChain = pathType === "islands";
   const extent = Math.max(EDGE_LENGTH + width / 2 + 4, VERTEX_LENGTH + 2);
   const color = colorOverride ?? PAINT_PATH_COLORS[pathType];
   const pieceClass = hexIndex ? ` hex-path-${hexIndex}` : "";
   const ends = active.map((index) => edgePoint(FACING_ANGLES[index], EDGE_LENGTH));
   const vertexFills =
-    pathType === "islands" ? closedIslandVertexPaths(paths, color, pieceClass) : [];
+    isIslandChain ? closedIslandVertexPaths(paths, color, pieceClass) : [];
 
+  // Round caps/joins fill outer bends on thick island strokes. A same-colour
+  // hub disk (no CSS marker border) does not read as a circle stamp — that was
+  // the bordered `.island-chain-marker` stacked on every linked hex.
   return (
     <div
       className="path-dot"
