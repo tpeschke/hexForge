@@ -5,10 +5,13 @@ import colorDictionary from "../colors/colorDictionary";
 import getRandom, { Rng } from "../utils/getRandom";
 
 export default (background: Terrain, colorPalette: ColorObject, rng: Rng) => {
+    let blurs: Blur[] = []
     if (background === SWAMP || background === FOREST || background === HILLS || background === MOUNTAINS) {
-        return Array.from({ length: getRandom(rng, [1, 2, 2, 2, 2, 3]) }).map((_: any) => populateBlur(rng, colorPalette, background));
+        blurs = Array.from({ length: getRandom(rng, [1, 2, 2, 2, 2, 3]) }).map((_: any) => populateBlur(rng, colorPalette, background));
+    } else {
+        blurs = Array.from({ length: getRandom(rng, [0, 0, 0, 0, 0, 0, 0, 1, 1]) }).map((_: any) => populateBlur(rng, colorPalette))
     }
-    const blurs = Array.from({ length: getRandom(rng, [0, 0, 0, 0, 0, 0, 0, 1, 1]) }).map((_: any) => populateBlur(rng, colorPalette))
+    
     const texture = Array.from({ length: getRandom(rng, [0, 0, 0, 0, 0, 0, 0, 1, 1]) }).map((_: any) => populateTexture(rng))
     return [...blurs, ...texture];
 }
