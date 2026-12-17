@@ -30,7 +30,7 @@ export default (
 }
 
 function getTreeObject(rng: Rng, hexIndex: number, placement?: CenteredPlacementOptions): Tree {
-    const [sizeMin, sizeMax] = placement?.sizeRange ?? [20, 30];
+    const [sizeMin, sizeMax] = placement?.sizeRange ?? [20, 35];
     const size = getRandom(rng, sizeMin, sizeMax);
     const { top, left } = placeDecor(rng, size, placement, {
         topMin: 37 - size,
