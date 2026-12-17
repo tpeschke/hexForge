@@ -49,7 +49,6 @@ button.h1,
   font-family: var(--main-font);
   font-size: 16px;
   font-weight: unset;
-  margin: 0;
   letter-spacing: 2px;
 }
 
@@ -62,7 +61,6 @@ button.h2,
 .label input.h2 {
   font-family: var(--secondary-font);
   font-weight: unset;
-  margin: 0;
 }
 
 .shortcuts h2 {
@@ -74,7 +72,6 @@ button.h3,
 .label input.h3 {
   font-family: var(--secondary-font);
   font-weight: unset;
-  margin: 0;
 }
 
 .shortcuts p {

@@ -62,40 +62,35 @@ export default function WaterTab({
         <div className="coastline-levels">
           {COASTLINE_LEVELS.map((level) => (
             <button
-              key={level}
+              key={level.value}
               type="button"
-              className="coastline-level"
-              disabled={coastlineToPaint === level}
-              onClick={() => toggleCoastline(level)}
+              disabled={coastlineToPaint === level.value}
+              onClick={() => toggleCoastline(level.value)}
               title={
-                level === 1
+                level.value === 1
                   ? "1 — smooth / straight"
-                  : level === 10
+                  : level.value === 10
                     ? "10 — heavily fjorded"
-                    : level === DEFAULT_COASTLINE
-                      ? `${level} — default look`
-                      : `Coastline roughness ${level}`
+                    : `${level.value} — default look`
               }
             >
-              {level}
+              {level.label}
             </button>
           ))}
           <button
             type="button"
-            className="coastline-level coastline-remove delete"
+            className="coastline-remove delete"
             disabled={coastlineToPaint === "remove"}
             onClick={() => toggleCoastline("remove")}
             title="Remove coastline modifier from an edge or island"
           >
-            Remove
+            Random
           </button>
         </div>
         <p>
-          1 is smooth and straight; 10 is heavily fjorded. Paint land-facing
-          water edges (drag near the shore).
+          Paint land-facing water edges (drag near the shore).
         </p>
-        <p>Islands and landmark lakes (Lake /
-          Lakes) get one value for the whole feature.</p>
+        <p>Islands and landmark lakes (Lake / Lakes) get one value for the whole feature.</p>
       </div>
     </div>
   );

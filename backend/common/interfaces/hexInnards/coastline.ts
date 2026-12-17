@@ -2,15 +2,31 @@
  * Coastline roughness: 1 = smooth/straight, 10 = heavily fjorded/jagged.
  * Default (when unset) matches the historical lake/island look (~mid scale).
  */
-export type CoastlineRoughness = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+export type CoastlineRoughness = 1 | 5 | 10;
 
 export const MIN_COASTLINE = 1 as const;
 export const MAX_COASTLINE = 10 as const;
 /** Matches the previous hard-coded shoreline look. */
 export const DEFAULT_COASTLINE: CoastlineRoughness = 5;
 
-export const COASTLINE_LEVELS: CoastlineRoughness[] = [
-  1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+export interface CoastlineRoughnessObject {
+  label: 'Smooth' | 'Between' | 'Ragged',
+  value: CoastlineRoughness
+}
+
+export const COASTLINE_LEVELS: CoastlineRoughnessObject[] = [
+  {
+    label: 'Smooth',
+    value: 1
+  },
+  {
+    label: 'Between',
+    value: 5
+  },
+  {
+    label: 'Ragged',
+    value: 10
+  }
 ];
 
 /**
