@@ -1,6 +1,6 @@
-import colorDictionary from '../../colors/colorDictionary';
 import getRandom, { Rng } from '../../utils/getRandom';
 import { Bush, DecorItem } from "@hexforge/common/interfaces/render/decor";
+import { getBushObject } from './getPlainsDecor';
 
 export type IslandDecorShape = 'island' | 'chain' | 'archipelago';
 
@@ -69,22 +69,11 @@ export function tryIslandBush(rng: Rng, hexIndex: number, options: IslandDecorOp
     const left = 70 + Math.cos(angle) * radius - size / 2;
     const top = 66 + Math.sin(angle) * radius - size / 2;
 
-    return makeBush(rng, hexIndex, size, top, left);
-}
-
-function makeBush(rng: Rng, hexIndex: number, size: number, top: number, left: number): Bush {
-    const color = colorDictionary.plants[getRandom(rng, 0, colorDictionary.plants.length - 1)];
-    const imageIndex = getRandom(rng, 0, 15);
-    const isFlipped = getRandom(rng, 0, 1) === 1;
-
+    const baseBush = getBushObject(rng, hexIndex)
     return {
-        type: 'bush',
-        imageIndex,
-        hexIndex,
+        ...baseBush,
         size,
-        top,
         left,
-        color,
-        isFlipped
-    }
+        top
+    };
 }

@@ -13,7 +13,7 @@ interface Props extends Bush {
     neighbors: number[]
 }
 
-export function BushComponent({ neighbors, hexIndex, size, top, left, color, imageIndex, isFlipped }: Props): React.JSX.Element {
+export function BushComponent({ opacity, neighbors, hexIndex, size, top, left, color, imageIndex, isFlipped }: Props): React.JSX.Element {
     const { ref, left: x, top: y, visible, ready } = useHexPlacement<HTMLDivElement>(
         hexIndex, neighbors, { left, top, maxDistance: size * 2 }
     )
@@ -42,6 +42,7 @@ export function BushComponent({ neighbors, hexIndex, size, top, left, color, ima
                         height: `${size}px`,
                         width: `${size}px`,
                         objectFit: "contain",
+                        opacity,
                     }}
                 />
             )}

@@ -51,7 +51,7 @@ function populateBlur(rng: Rng, colorPalette: ColorObject, background?: Terrain)
 
     return {
         imageObject: 'blurImages',
-        blurImageIndex: getRandom(rng, 0, 2),
+        blurImageIndex: getRandom(rng, 0, 4),
         size,
         top: background ? '15px' : getRandom(rng, -24, 24 - size) + 'px',
         left: background ? '15px' : getRandom(rng, -24, 24 - size) + 'px',

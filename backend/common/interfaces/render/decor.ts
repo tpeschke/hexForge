@@ -19,7 +19,8 @@ export interface Bush extends DecorItem {
     size: number,
     top: number,
     left: number,
-    color: string
+    color: string,
+    opacity: number
 }
 
 export interface BushBig extends DecorItem {

@@ -19,11 +19,6 @@ import bigBush11 from './bushes/big/bushBig11.png'
 import grass0 from "./grasses/short/grass0.png";
 import grass1 from "./grasses/short/grass1.png";
 import grass2 from "./grasses/short/grass2.png";
-import grass3 from "./grasses/short/grass3.png";
-import grass4 from "./grasses/short/grass4.png";
-import grass5 from "./grasses/short/grass5.png";
-import grass6 from "./grasses/short/grass6.png";
-import grass7 from "./grasses/short/grass7.png";
 
 import grassLong1 from "./grasses/long/grassLong1.png";
 import grassLong2 from "./grasses/long/grassLong2.png";
@@ -36,7 +31,7 @@ import grassLong8 from "./grasses/long/grassLong8.png";
 import grassLong9 from "./grasses/long/grassLong9.png";
 import grassLong10 from "./grasses/long/grassLong10.png";
 
-export default [grass0, grass1, grass2, grass3, grass4, grass5, grass6, grass7]
+export default [grass0, grass1, grass2]
 
 export const bigBushes = [bigBush1, bigBush2, bigBush3, bigBush4, bigBush5, bigBush6, bigBush7, bigBush8, bigBush9, bigBush10, bigBush11]
 

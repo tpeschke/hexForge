@@ -140,7 +140,7 @@ export default (rng: Rng, groundCover: GroundCover, hexIndex: number, colorPalet
           islandTerrain
         );
     } else if (background === PLAINS) {
-        return Array.from({ length: getRandom(rng, [0, 0, 0, 1, 1, 1, 2]) }).reduce(getPlainsDecor(rng, hexIndex), startingDecor);
+        return Array.from({ length: getRandom(rng, [0, 1, 1, 1, 2]) }).reduce(getPlainsDecor(rng, hexIndex), startingDecor);
     } else if (background === SWAMP) {
         return Array.from({ length: getRandom(rng, 8, 12) }).reduce(getSwampDecor(rng, hexIndex), startingDecor);
     } else if (background === FOREST && subtype === LIGHT) {
