@@ -120,7 +120,8 @@ function decorateIslandLand(
   }).reduce(getIslandDecor(rng, hexIndex, { shape: decorShape }), startingDecor);
 }
 
-export default (rng: Rng, groundCover: GroundCover, hexIndex: number, colorPalette: ColorObject) => {
+export default async (rng: Rng, groundCover: GroundCover, hexIndex: number, colorPalette: ColorObject): Promise<DecorItem[]> => {
+  return new Promise(resolve => {
     const { landmark, background, subtype, islandTerrain } = groundCover;
     const { hillColor } = colorPalette
 
@@ -131,28 +132,29 @@ export default (rng: Rng, groundCover: GroundCover, hexIndex: number, colorPalet
         : ([] as DecorItem[]);
 
     if (background === WATER && isWaterIslandSubtype(subtype)) {
-        return decorateIslandLand(
-          rng,
-          hexIndex,
-          colorPalette,
-          startingDecor,
-          subtype,
-          islandTerrain
-        );
+      resolve(decorateIslandLand(
+        rng,
+        hexIndex,
+        colorPalette,
+        startingDecor,
+        subtype,
+        islandTerrain
+      ));
     } else if (background === PLAINS) {
-        return Array.from({ length: getRandom(rng, [0, 1, 1, 1, 2]) }).reduce(getPlainsDecor(rng, hexIndex), startingDecor);
+      resolve(Array.from({ length: getRandom(rng, [0, 1, 1, 1, 2]) }).reduce(getPlainsDecor(rng, hexIndex), startingDecor));
     } else if (background === MARSH) {
-        return Array.from({ length: getRandom(rng, 8, 12) }).reduce(getMarshDecor(rng, hexIndex), startingDecor);
+      resolve(Array.from({ length: getRandom(rng, 8, 12) }).reduce(getMarshDecor(rng, hexIndex), startingDecor));
     } else if (background === FOREST && subtype === LIGHT) {
-        return Array.from({ length: getRandom(rng, 8, 10) }).reduce(getForestDecor(rng, hexIndex, [1, 1, 2, 2, 3, 3, 4]), startingDecor);
+      resolve(Array.from({ length: getRandom(rng, 8, 10) }).reduce(getForestDecor(rng, hexIndex, [1, 1, 2, 2, 3, 3, 4]), startingDecor));
     } else if (background === FOREST) {
-        return Array.from({ length: getRandom(rng, 30, 35) }).reduce(getForestDecor(rng, hexIndex, [0, 1, 1, 2]), startingDecor);
+      resolve(Array.from({ length: getRandom(rng, 30, 35) }).reduce(getForestDecor(rng, hexIndex, [0, 1, 1, 2]), startingDecor));
     } else if (background === HILLS) {
-        return Array.from({ length: getRandom(rng, 5, 8) }).reduce(getHillsDecor(rng, hexIndex, hillColor), startingDecor);
+      resolve(Array.from({ length: getRandom(rng, 5, 8) }).reduce(getHillsDecor(rng, hexIndex, hillColor), startingDecor));
     } else if (background === MOUNTAINS) {
-        // Mountain ridges are drawn as paths, not decorations.
-        return startingDecor;
+      // Mountain ridges are drawn as paths, not decorations.
+      resolve(startingDecor);
     }
 
-    return startingDecor
+    resolve(startingDecor)
+  })
 }

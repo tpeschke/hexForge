@@ -4,12 +4,7 @@ import { RawMap, RenderedMap } from "@hexforge/common/interfaces/map";
 import { ColorObject } from "@hexforge/common/interfaces/color";
 import getRandom, { createRng } from "./utils/getRandom";
 import colorDictionary from "./colors/colorDictionary";
-import getBlur from "./workhorses/getBlur";
-import { getPaths, planMountainRidges } from "./workhorses/getPaths";
-import { mountainsFromPathLayers } from "./workhorses/paths/mountainPathDecor";
-import { makeHexNeighbors } from "./utils/makeHexNeighbors";
-import getDecorations from "./workhorses/getDecorations";
-import { MOUNTAINS } from "@hexforge/common/interfaces/hexInnards/terrain";
+import asyncHexGeneration from "./workhorses/asyncHexGeneration";
 
 interface RequestWithBody extends Request {
     body: RawMap
@@ -17,8 +12,6 @@ interface RequestWithBody extends Request {
 
 export async function renderMap(request: RequestWithBody, response: Response) {
     const { seed, dimensions, hexes } = request.body
-
-    const neighborIndices = makeHexNeighbors(dimensions.rows, dimensions.hexesPerRow);
 
     const seedToUse = seed ?? Math.floor(Math.random() * 100000)
 
@@ -32,36 +25,13 @@ export async function renderMap(request: RequestWithBody, response: Response) {
         marshColor: marshColors[1]
     }
 
-    const mountainPlan = planMountainRidges(hexes, dimensions.hexesPerRow, seedToUse);
-
     const renderedMap: RenderedMap = {
         name: "Placeholder",
         dimensions,
         seed: seedToUse,
         marshColors,
         mountainColor: colorPalette.mountainColor,
-        hexes: hexes.map((hex, hexIndex) => {
-            const paths = getPaths(hex, dimensions.hexesPerRow, seedToUse, hexes, mountainPlan[hexIndex]);
-            const baseDecor = getDecorations(rng, hex.groundCover, hexIndex, colorPalette);
-            const mountainDecor =
-                hex.groundCover.background === MOUNTAINS
-                    ? mountainsFromPathLayers(
-                        paths?.mountains,
-                        hexIndex,
-                        createRng(seedToUse * 10007 + hexIndex),
-                        colorPalette.mountainColor
-                    )
-                    : [];
-
-            return {
-                ...hex,
-                neighbors: neighborIndices(hexIndex),
-                blurs: getBlur(hex.groundCover.background, colorPalette, rng),
-                paths,
-                // Mountain sprites are path-derived and rendered by DisplayPath (not getDecorations).
-                decorations: [...baseDecor, ...mountainDecor],
-            }
-        })
+        hexes: await asyncHexGeneration(seedToUse, hexes, dimensions, colorPalette)
     }
 
     checkForContentTypeBeforeSending(response, renderedMap)

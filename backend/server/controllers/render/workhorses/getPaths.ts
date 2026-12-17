@@ -9,49 +9,51 @@ import { hexEdgeKeys } from "./paths/hexEdgeKeys";
 import { planMountainRidges } from "./paths/mountainRidge";
 import { buildHexPaths } from "./paths/pathGeometry";
 
-export function getPaths(
+export async function getPaths(
   hex: Pick<HexInfo, "index" | "groundCover">,
   hexesPerRow: number,
   seed: string | number = 0,
   allHexes?: Pick<HexInfo, "groundCover">[],
   /** Precomputed mountain facings for this hex (from `planMountainRidges`). */
   mountainFacings?: number[]
-): PathLayers | undefined {
-  const { index, groundCover } = hex;
-  const isMountain = groundCover.background === MOUNTAINS;
+): Promise<PathLayers | undefined> {
+  return new Promise(resolve => {
+    const { index, groundCover } = hex;
+    const isMountain = groundCover.background === MOUNTAINS;
 
-  if (!groundCover.paths && !isMountain) {
-    return undefined;
-  }
+    if (!groundCover.paths && !isMountain) {
+      resolve(undefined);
+    }
 
-  const edgeKeys = hexEdgeKeys(index, hexesPerRow).map((key) => `${seed}:${key}`);
-  const groups: PathGroup<"rivers" | "roads" | "mountains">[] = [];
+    const edgeKeys = hexEdgeKeys(index, hexesPerRow).map((key) => `${seed}:${key}`);
+    const groups: PathGroup<"rivers" | "roads" | "mountains">[] = [];
 
-  // Mountains sit under rivers/roads so crossings and bridges stay unchanged.
-  if (isMountain) {
-    const facings =
-      mountainFacings ??
-      (allHexes ? planMountainRidges(allHexes, hexesPerRow, seed)[index] : [0, 0, 0, 0, 0, 0]);
-    groups.push({
-      type: "mountains",
-      facings,
-      spurs: "ridge",
-      calm: true,
-    });
-  }
+    // Mountains sit under rivers/roads so crossings and bridges stay unchanged.
+    if (isMountain) {
+      const facings =
+        mountainFacings ??
+        (allHexes ? planMountainRidges(allHexes, hexesPerRow, seed)[index] : [0, 0, 0, 0, 0, 0]);
+      groups.push({
+        type: "mountains",
+        facings,
+        spurs: "ridge",
+        calm: true,
+      });
+    }
 
-  if (groundCover.paths) {
-    groups.push(
-      { type: "rivers", facings: groundCover.paths.rivers, bridged: true },
-      { type: "roads", facings: groundCover.paths.roads }
-    );
-  }
+    if (groundCover.paths) {
+      groups.push(
+        { type: "rivers", facings: groundCover.paths.rivers, bridged: true },
+        { type: "roads", facings: groundCover.paths.roads }
+      );
+    }
 
-  if (groups.length === 0) {
-    return undefined;
-  }
+    if (groups.length === 0) {
+      resolve(undefined);
+    }
 
-  return buildHexPaths(groups, `${seed}:${index}`, edgeKeys);
+    resolve(buildHexPaths(groups, `${seed}:${index}`, edgeKeys));
+  })
 }
 
 export { planMountainRidges };
