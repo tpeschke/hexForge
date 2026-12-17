@@ -4,8 +4,8 @@ import { Piece, SceneItem, Layer, SceneKind, PathLayers, PlanOptions, PathScene,
 export const PATH_COLORS: Record<PathTypes, string> = {
   // Mountains are drawn as decorations, not strokes — color kept for completeness.
   mountains: "#2a2a2a",
-  rivers: "#425f73",
-  roads: "#C2B280",
+  rivers: "#6e93b8",
+  roads: "black",
 };
 
 /** Paint-view stroke colors for user-editable path overlays (includes large island). */
@@ -13,7 +13,7 @@ export const PAINT_PATH_COLORS: Record<"rivers" | "roads" | "islands", string> =
   rivers: PATH_COLORS.rivers,
   roads: PATH_COLORS.roads,
   // Match the island land marker so chain links read as land, not water paths.
-  islands: "#7f896a",
+  islands: "#a0d76b",
 };
 
 /** Stroke path types only; mountain ridges render as decorations along the path. */
