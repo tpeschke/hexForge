@@ -1,6 +1,6 @@
 import { ColorObject } from "@hexforge/common/interfaces/color";
 import Blur from "@hexforge/common/interfaces/render/blur";
-import { Terrain, MARSH, FOREST, HILLS, MOUNTAINS } from "@hexforge/common/interfaces/hexInnards/terrain";
+import { Terrain, MARSH, FOREST, HILLS, MOUNTAINS, WATER } from "@hexforge/common/interfaces/hexInnards/terrain";
 import colorDictionary from "../colors/colorDictionary";
 import getRandom, { Rng } from "../utils/getRandom";
 
@@ -11,7 +11,13 @@ export default (background: Terrain, colorPalette: ColorObject, rng: Rng) => {
     } else {
         blurs = Array.from({ length: getRandom(rng, [0, 0, 0, 0, 0, 0, 0, 1, 1]) }).map((_: any) => populateBlur(rng, colorPalette))
     }
-    
+
+    // Skip textures on water — they show through transparent Large Island punches
+    // as stipple / circular overlays on carved land.
+    if (background === WATER) {
+        return blurs;
+    }
+
     const texture = Array.from({ length: getRandom(rng, [0, 0, 0, 0, 0, 0, 0, 1, 1]) }).map((_: any) => populateTexture(rng))
     return [...blurs, ...texture];
 }
