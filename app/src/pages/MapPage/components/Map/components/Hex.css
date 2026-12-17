@@ -93,6 +93,16 @@
   display: block;
 }
 
+/* Nested island land glyphs: under Island / Archipelago markers. */
+.container .hex.painting .landmark-display.behind-island-marker .icon.terrain-image {
+  z-index: 0;
+}
+
+/* Large Island: same glyph treatment as land hexes (may clip at hex edge). */
+.container .hex.painting .landmark-display.island-land-glyph .icon.terrain-image {
+  z-index: 2;
+}
+
 /* Island water hexes: a small land blob in the paint view. */
 .container .hex.painting .island-marker {
   position: absolute;

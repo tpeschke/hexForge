@@ -105,6 +105,24 @@ export default function PaintableHex({
   const isIslandWater =
     groundCover.background === WATER &&
     isWaterIslandSubtype(groundCover.subtype)
+  // Nested land cover on islands: reuse the same paint glyphs as land hexes.
+  const islandGlyph = groundCover.islandTerrain
+    ? getDefaultBackground({
+        background: groundCover.islandTerrain.background,
+        subtype: groundCover.islandTerrain.subtype,
+      })
+    : null
+  const terrainGlyphImage = isIslandWater ? islandGlyph?.image ?? null : image
+  const terrainGlyphSubtype = isIslandWater
+    ? groundCover.islandTerrain?.subtype
+    : groundCover.subtype
+  // Small Island / Archipelago: glyph under the land marker.
+  // Large Island: full hex-style glyphs (may clip at the hex edge).
+  const terrainGlyphClass = isIslandWater
+    ? groundCover.subtype === ISLANDS
+      ? "island-land-glyph"
+      : "behind-island-marker"
+    : undefined
   const isLandmarkLake =
     isLakeLandmark(groundCover.landmark) &&
     groundCover.background !== WATER &&
@@ -161,7 +179,12 @@ export default function PaintableHex({
         </p>
       )}
 
-      <LandmarkDisplay landmark={groundCover.landmark} terrain={image} subtype={groundCover.subtype} />
+      <LandmarkDisplay
+        landmark={groundCover.landmark}
+        terrain={terrainGlyphImage}
+        subtype={terrainGlyphSubtype}
+        className={terrainGlyphClass}
+      />
       {groundCover.background === WATER && groundCover.subtype === ISLAND && (
         <div
           className="island-marker"

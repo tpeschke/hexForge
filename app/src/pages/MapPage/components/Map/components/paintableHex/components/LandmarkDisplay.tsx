@@ -12,10 +12,17 @@ import ruinsDefault from "./landmarkImages/ruins.png";
 interface Props {
   landmark?: LandmarkBackgrounds | null;
   terrain: string | null;
-  subtype?: SubtypeTypes
+  subtype?: SubtypeTypes;
+  /** Extra class on the wrapper (e.g. island glyph stacking). */
+  className?: string;
 }
 
-export default function LandmarkDisplay({ landmark, terrain, subtype }: Props) {
+export default function LandmarkDisplay({
+  landmark,
+  terrain,
+  subtype,
+  className,
+}: Props) {
 
   const getLandmarkImage = (landmark?: LandmarkBackgrounds | null) => {
     switch (landmark) {
@@ -79,8 +86,10 @@ export default function LandmarkDisplay({ landmark, terrain, subtype }: Props) {
     )
   }
 
+  const wrapperClass = ["landmark-display", className].filter(Boolean).join(" ");
+
   return (
-    <div className='landmark-display'>
+    <div className={wrapperClass}>
       {terrainComponent}
       {landmarkComponent}
     </div>
