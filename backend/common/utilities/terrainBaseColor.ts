@@ -3,7 +3,7 @@ import {
   HILLS,
   IslandLandCover,
   MOUNTAINS,
-  SWAMP,
+  MARSH,
   Terrain,
   WATER,
 } from "../interfaces/hexInnards/terrain";
@@ -14,7 +14,7 @@ import {
  */
 const TERRAIN_BASE_COLORS: Record<string, string> = {
   [WATER]: "#425f73",
-  [SWAMP]: "#4f5d3a",
+  [MARSH]: "#4f5d3a",
   [FOREST]: "rgb(72 78 57)",
   [HILLS]: "#d8d262",
   [MOUNTAINS]: "#696969",

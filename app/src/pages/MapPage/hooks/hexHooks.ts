@@ -20,7 +20,7 @@ import {
   isWaterIslandSubtype,
 } from "@hexforge/common/interfaces/hexInnards/terrain";
 
-/** Drop coastline marks on edges that now face another water/swamp hex. */
+/** Drop coastline marks on edges that now face another water/marsh hex. */
 function sanitizeCoastalFacings(
   hexes: HexInfo[],
   hexesPerRow: number

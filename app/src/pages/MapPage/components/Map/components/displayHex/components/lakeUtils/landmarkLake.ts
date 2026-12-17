@@ -8,7 +8,7 @@ import {
   LAKES,
   isLakeLandmark,
 } from "@hexforge/common/interfaces/hexInnards/landmarks";
-import { SWAMP, WATER } from "@hexforge/common/interfaces/hexInnards/terrain";
+import { MARSH, WATER } from "@hexforge/common/interfaces/hexInnards/terrain";
 import {
   islandCoastParams,
   resolveCoastline,
@@ -116,7 +116,7 @@ export function isLandmarkLakeHex(hex: HexInfo): boolean {
   return (
     isLakeLandmark(hex.groundCover.landmark) &&
     hex.groundCover.background !== WATER &&
-    hex.groundCover.background !== SWAMP
+    hex.groundCover.background !== MARSH
   );
 }
 
@@ -169,7 +169,7 @@ export function landmarkLakeAsLake(pond: LandmarkLake): Lake {
     w: pond.w,
     h: pond.h,
     polys: [],
-    swampPolys: [],
+    marshPolys: [],
     islands: [],
     islandMasses: [],
     archipelagos: [],

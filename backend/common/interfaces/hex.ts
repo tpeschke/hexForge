@@ -53,7 +53,7 @@ export type GroundCover = {
    */
   islandTerrain?: IslandLandCover;
   /**
-   * Per-facing shoreline roughness for plain water / swamp hexes (0=up,
+   * Per-facing shoreline roughness for plain water / marsh hexes (0=up,
    * clockwise). Omitted facings / omitted field → default look (~5).
    */
   coastlineFacings?: CoastlineFacings;

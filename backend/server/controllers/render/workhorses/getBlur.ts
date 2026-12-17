@@ -1,12 +1,12 @@
 import { ColorObject } from "@hexforge/common/interfaces/color";
 import Blur from "@hexforge/common/interfaces/render/blur";
-import { Terrain, SWAMP, FOREST, HILLS, MOUNTAINS } from "@hexforge/common/interfaces/hexInnards/terrain";
+import { Terrain, MARSH, FOREST, HILLS, MOUNTAINS } from "@hexforge/common/interfaces/hexInnards/terrain";
 import colorDictionary from "../colors/colorDictionary";
 import getRandom, { Rng } from "../utils/getRandom";
 
 export default (background: Terrain, colorPalette: ColorObject, rng: Rng) => {
     let blurs: Blur[] = []
-    if (background === SWAMP || background === FOREST || background === HILLS || background === MOUNTAINS) {
+    if (background === MARSH || background === FOREST || background === HILLS || background === MOUNTAINS) {
         blurs = Array.from({ length: getRandom(rng, [1, 2, 2, 2, 2, 3]) }).map((_: any) => populateBlur(rng, colorPalette, background));
     } else {
         blurs = Array.from({ length: getRandom(rng, [0, 0, 0, 0, 0, 0, 0, 1, 1]) }).map((_: any) => populateBlur(rng, colorPalette))
@@ -19,8 +19,8 @@ export default (background: Terrain, colorPalette: ColorObject, rng: Rng) => {
 const colors: string[] = ['black', ...colorDictionary.dirt]
 
 function getColors(rng: Rng, background?: Terrain, colorPalette?: ColorObject) {
-    if (background === SWAMP && colorPalette?.swampColor) {
-        return colorPalette.swampColor
+    if (background === MARSH && colorPalette?.marshColor) {
+        return colorPalette.marshColor
     } else if (background === FOREST) {
         return colorDictionary.plants[0]
     } else if (background === HILLS && colorPalette?.hillColor) {

@@ -41,7 +41,7 @@ function lakeWith(roughness, { island = false } = {}) {
   const islands = island ? [{ center: rel([cx, cy]), roughness }] : [];
   return {
     lake: {
-      id:1, hexIds:[0], x,y,w,h, polys:[relPoly], swampPolys:[],
+      id:1, hexIds:[0], x,y,w,h, polys:[relPoly], marshPolys:[],
       islands, islandMasses:[], archipelagos:[],
       shoreEdges,
       openEdges:[], spines:[],

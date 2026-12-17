@@ -1,4 +1,4 @@
-import { FOREST, HEAVY, HILLS, LIGHT, MOUNTAINS, PLAINS, SWAMP, SubtypeTypes, Terrain, TerrainWithSubtype } from '@hexforge/common/interfaces/hexInnards/terrain'
+import { FOREST, HEAVY, HILLS, LIGHT, MOUNTAINS, PLAINS, MARSH, SubtypeTypes, Terrain, TerrainWithSubtype } from '@hexforge/common/interfaces/hexInnards/terrain'
 
 interface TerrainOption {
   terrain: Terrain;
@@ -18,8 +18,8 @@ export default function TerrainTab({
   const terrainOptions: TerrainOption[][] = [
     [
       {
-        terrain: SWAMP,
-        label: "Swamp",
+        terrain: MARSH,
+        label: "Marsh",
       },
     ],
     [

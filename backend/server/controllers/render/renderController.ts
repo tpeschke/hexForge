@@ -24,12 +24,12 @@ export async function renderMap(request: RequestWithBody, response: Response) {
 
     const rng = createRng(seedToUse)
 
-    const swampColors: [string, string] = [colorDictionary.water[0], colorDictionary.swampWater[getRandom(rng, 0, colorDictionary.swampWater.length - 1)]]
+    const marshColors: [string, string] = [colorDictionary.water[0], colorDictionary.marshWater[getRandom(rng, 0, colorDictionary.marshWater.length - 1)]]
 
     const colorPalette: ColorObject = {
         hillColor: colorDictionary.dirt[getRandom(rng, 0, colorDictionary.dirt.length - 1)],
         mountainColor: colorDictionary.stone[getRandom(rng, 0, colorDictionary.stone.length - 1)],
-        swampColor: swampColors[1]
+        marshColor: marshColors[1]
     }
 
     const mountainPlan = planMountainRidges(hexes, dimensions.hexesPerRow, seedToUse);
@@ -38,7 +38,7 @@ export async function renderMap(request: RequestWithBody, response: Response) {
         name: "Placeholder",
         dimensions,
         seed: seedToUse,
-        swampColors,
+        marshColors,
         mountainColor: colorPalette.mountainColor,
         hexes: hexes.map((hex, hexIndex) => {
             const paths = getPaths(hex, dimensions.hexesPerRow, seedToUse, hexes, mountainPlan[hexIndex]);

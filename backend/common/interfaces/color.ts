@@ -3,5 +3,5 @@ export type colorOptions = 'base' | 'grass' | 'plants' | 'water' | 'dirt' | 'sto
 export interface ColorObject {
     hillColor: string,
     mountainColor: string,
-    swampColor: string
+    marshColor: string
 }

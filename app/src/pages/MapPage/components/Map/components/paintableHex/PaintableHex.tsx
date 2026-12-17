@@ -1,7 +1,7 @@
 import "../Hex.css";
 import "../Hex-Colors.css";
 import baseHex from './terrainImages/baseHex.png'
-import swampDefault from './terrainImages/swamp.png'
+import marshDefault from './terrainImages/marsh.png'
 import forestDefault from "./terrainImages/forest.png";
 import hillsDefault from './terrainImages/hills.png'
 import mountainsDefault from './terrainImages/mountains.png'
@@ -12,7 +12,7 @@ import HexInfo from "@hexforge/common/interfaces/hex";
 import {
   TerrainWithSubtype,
   WATER,
-  SWAMP,
+  MARSH,
   FOREST,
   HILLS,
   MOUNTAINS,
@@ -72,10 +72,10 @@ export default function PaintableHex({
           image: null,
           color: terrainBaseColor(WATER)
         };
-      case SWAMP:
+      case MARSH:
         return {
-          image: swampDefault,
-          color: terrainBaseColor(SWAMP)
+          image: marshDefault,
+          color: terrainBaseColor(MARSH)
         };
       case FOREST:
         return {
@@ -108,9 +108,9 @@ export default function PaintableHex({
   const isLandmarkLake =
     isLakeLandmark(groundCover.landmark) &&
     groundCover.background !== WATER &&
-    groundCover.background !== SWAMP
-  const isPlainWaterOrSwamp =
-    groundCover.background === SWAMP ||
+    groundCover.background !== MARSH
+  const isPlainWaterOrMarsh =
+    groundCover.background === MARSH ||
     (groundCover.background === WATER && !isIslandWater)
   const waterColor = terrainBaseColor(WATER)
   const showBodyCoastline = isIslandWater || isLandmarkLake
@@ -216,9 +216,9 @@ export default function PaintableHex({
         </div>
       )}
       <CoastlineDisplay
-        facings={isPlainWaterOrSwamp ? groundCover.coastlineFacings : undefined}
+        facings={isPlainWaterOrMarsh ? groundCover.coastlineFacings : undefined}
         coastalMask={
-          isPlainWaterOrSwamp
+          isPlainWaterOrMarsh
             ? coastalFacingMask(index, allHexes, hexesPerRow)
             : undefined
         }

@@ -7,7 +7,7 @@ import {
 } from "@hexforge/common/interfaces/hexInnards/coastline";
 import { isLakeLandmark } from "@hexforge/common/interfaces/hexInnards/landmarks";
 import {
-  SWAMP,
+  MARSH,
   WATER,
   isWaterIslandSubtype,
 } from "@hexforge/common/interfaces/hexInnards/terrain";
@@ -16,9 +16,9 @@ import { nearestCoastalFacing } from "./coastalFacings";
 /** Paint level, or clear a coastal modifier. */
 export type CoastlinePaintValue = CoastlineRoughness | "remove";
 
-function isPlainWaterOrSwamp(hex: HexInfo): boolean {
+function isPlainWaterOrMarsh(hex: HexInfo): boolean {
   const { background, subtype } = hex.groundCover;
-  if (background === SWAMP) return true;
+  if (background === MARSH) return true;
   return background === WATER && !isWaterIslandSubtype(subtype);
 }
 
@@ -33,7 +33,7 @@ function isLandmarkLake(hex: HexInfo): boolean {
   return (
     isLakeLandmark(hex.groundCover.landmark) &&
     hex.groundCover.background !== WATER &&
-    hex.groundCover.background !== SWAMP
+    hex.groundCover.background !== MARSH
   );
 }
 
@@ -41,7 +41,7 @@ function isLandmarkLake(hex: HexInfo): boolean {
  * Paint or clear coastline roughness on a hex.
  * - Island / Large Island / Archipelago → whole-island value (or clear)
  * - Landmark Lake / Lakes → whole-feature value (or clear)
- * - Plain water / swamp → nearest land-facing edge to the pointer
+ * - Plain water / marsh → nearest land-facing edge to the pointer
  */
 export default function updateCoastline(
   id: string,
@@ -67,7 +67,7 @@ export default function updateCoastline(
       };
     }
 
-    if (!isPlainWaterOrSwamp(hex)) return hex;
+    if (!isPlainWaterOrMarsh(hex)) return hex;
 
     // Snap to the nearest coastal edge so corner / near-miss pointer hits work.
     const coastal =

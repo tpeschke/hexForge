@@ -1,10 +1,10 @@
-import { DecorItem, Swamp } from "@hexforge/common/interfaces/render/decor";
+import { DecorItem, Marsh } from "@hexforge/common/interfaces/render/decor";
 import colorDictionary from "../../colors/colorDictionary";
 import getRandom, { Rng } from "../../utils/getRandom";
 import { CenteredPlacementOptions, placeDecor } from "./decorPlacement";
 
 export default (rng: Rng, hexIndex: number, placement?: CenteredPlacementOptions) => {
-    return (swamp: DecorItem[], _: any): DecorItem[] => {
+    return (marsh: DecorItem[], _: any): DecorItem[] => {
         const mainClump = getGrassObject(rng, hexIndex, placement)
 
         const otherClump = Array.from({
@@ -15,7 +15,7 @@ export default (rng: Rng, hexIndex: number, placement?: CenteredPlacementOptions
             return getGrassObject(rng, hexIndex, placement, mainClump.top, mainClump.left)
         })
         
-        return [...swamp, mainClump, ...otherClump]
+        return [...marsh, mainClump, ...otherClump]
     }
 }
 
@@ -25,7 +25,7 @@ function getGrassObject(
   placement?: CenteredPlacementOptions,
   parentClumpTop?: number,
   parentClumpLeft?: number
-): Swamp {
+): Marsh {
     const [sizeMin, sizeMax] = placement?.sizeRange ?? [10, 25];
     const size = getRandom(rng, sizeMin, sizeMax);
     let top: number;
@@ -50,7 +50,7 @@ function getGrassObject(
     const color = colorOptions[getRandom(rng, 0, colorOptions.length - 1)];
 
     return {
-        type: 'swamp',
+        type: 'marsh',
         imageIndex,
         hexIndex,
         size,

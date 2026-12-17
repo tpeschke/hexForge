@@ -13,17 +13,17 @@ import {
   LIGHT,
   MOUNTAINS,
   PLAINS,
-  SWAMP,
+  MARSH,
   WATER,
   WaterVariations,
   isWaterIslandSubtype,
 } from "@hexforge/common/interfaces/hexInnards/terrain";
 import getPlainsDecor from "./decor/getPlainsDecor";
-import getSwampDecor from "./decor/getSwampDecor";
 import getForestDecor from "./decor/getForestDecor";
 import getHillsDecor from "./decor/getHillsDecor";
 import getIslandDecor, { IslandDecorShape } from "./decor/getIslandDecor";
 import { CenteredPlacementOptions } from "./decor/decorPlacement";
+import getMarshDecor from "./decor/getMarshDecor";
 
 type IslandShape = WaterVariations;
 
@@ -90,7 +90,7 @@ function decorateIslandLand(
     );
   }
 
-  if (background === SWAMP) {
+  if (background === MARSH) {
     const length =
       shape === ISLANDS
         ? getRandom(rng, [3, 4, 4, 5])
@@ -98,7 +98,7 @@ function decorateIslandLand(
           ? getRandom(rng, [1, 1, 2])
           : getRandom(rng, [2, 2, 3]);
     return Array.from({ length }).reduce(
-      getSwampDecor(rng, hexIndex, placement),
+      getMarshDecor(rng, hexIndex, placement),
       startingDecor
     );
   }
@@ -141,8 +141,8 @@ export default (rng: Rng, groundCover: GroundCover, hexIndex: number, colorPalet
         );
     } else if (background === PLAINS) {
         return Array.from({ length: getRandom(rng, [0, 1, 1, 1, 2]) }).reduce(getPlainsDecor(rng, hexIndex), startingDecor);
-    } else if (background === SWAMP) {
-        return Array.from({ length: getRandom(rng, 8, 12) }).reduce(getSwampDecor(rng, hexIndex), startingDecor);
+    } else if (background === MARSH) {
+        return Array.from({ length: getRandom(rng, 8, 12) }).reduce(getMarshDecor(rng, hexIndex), startingDecor);
     } else if (background === FOREST && subtype === LIGHT) {
         return Array.from({ length: getRandom(rng, 8, 10) }).reduce(getForestDecor(rng, hexIndex, [1, 1, 2, 2, 3, 3, 4]), startingDecor);
     } else if (background === FOREST) {

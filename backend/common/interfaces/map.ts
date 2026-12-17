@@ -16,7 +16,7 @@ export interface RawMap extends ApiMap {
 export interface RenderedMap extends ApiMap {
     hexes: RenderedHex[],
     seed: number,
-    swampColors: [string, string],
+    marshColors: [string, string],
     /** Used to tint mountain decorations along ridge paths. */
     mountainColor: string,
 }

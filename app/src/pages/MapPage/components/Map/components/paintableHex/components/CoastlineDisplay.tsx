@@ -5,7 +5,7 @@ import {
 } from "@hexforge/common/interfaces/hexInnards/coastline";
 
 interface Props {
-  /** Per-facing values for plain water / swamp. */
+  /** Per-facing values for plain water / marsh. */
   facings?: CoastlineFacings;
   /**
    * When set, only facings with `true` are shown (land-facing / map-border).

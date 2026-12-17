@@ -1,6 +1,6 @@
 import HexInfo from "@hexforge/common/interfaces/hex";
 import {
-  SWAMP,
+  MARSH,
   WATER,
 } from "@hexforge/common/interfaces/hexInnards/terrain";
 import { hexEdgeNeighborIndices } from "@hexforge/common/utilities/hexGrid";
@@ -9,15 +9,15 @@ import {
   type CoastlineFacings,
 } from "@hexforge/common/interfaces/hexInnards/coastline";
 
-/** Water / swamp count as lake body — coastline only belongs on land-facing edges. */
+/** Water / marsh count as lake body — coastline only belongs on land-facing edges. */
 export function isLakeBodyHex(hex: HexInfo | undefined | null): boolean {
   if (!hex) return false;
   const bg = hex.groundCover.background;
-  return bg === WATER || bg === SWAMP;
+  return bg === WATER || bg === MARSH;
 }
 
 /**
- * True when facing `facing` (0=up clockwise) does not border another water/swamp
+ * True when facing `facing` (0=up clockwise) does not border another water/marsh
  * hex. Map-border edges (no neighbour) count as coastal.
  */
 export function isCoastalFacing(

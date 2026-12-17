@@ -36,7 +36,7 @@ export default ({
     const childComponents = useMemo(() => {
         if (!renderedMap) return null;
 
-        const { seed, hexes, swampColors } = renderedMap
+        const { seed, hexes, marshColors } = renderedMap
 
         return (
             <>
@@ -78,7 +78,7 @@ export default ({
                     hexes={hexes}
                     hexesPerRow={hexesPerRow}
                     renderSeed={seed}
-                    swampColors={swampColors}
+                    marshColors={marshColors}
                 />
 
                 {

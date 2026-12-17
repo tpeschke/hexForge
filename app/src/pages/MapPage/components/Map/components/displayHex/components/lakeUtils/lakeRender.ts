@@ -28,11 +28,11 @@ export const LAKE_STYLE = {
     strokeMinDist: 3,
     strokeMaxDist: 8,
 
-    // Swamp
-    swampFadeIn: -8,       // field value where the swamp starts to appear
-    swampFadeFull: 10,     // field value where it is fully opaque (bigger gap = longer fade)
-    swampFadeNoise: 6,     // how ragged the fade is
-    swampOpacity: 0.92,    // max opacity of swamp water
+    // Marsh
+    marshFadeIn: -8,       // field value where the marsh starts to appear
+    marshFadeFull: 10,     // field value where it is fully opaque (bigger gap = longer fade)
+    marshFadeNoise: 6,     // how ragged the fade is
+    marshOpacity: 0.92,    // max opacity of marsh water
     blotchScale: 1 / 16,   // lower = bigger color blotches
     blotchDetail: 0.12,    // 0 = smooth blotches, higher = more speckled
     blotchSoftness: 0.5,   // bigger = longer, softer color transitions
@@ -73,14 +73,14 @@ export function paintLake(
     ctx: CanvasRenderingContext2D,
     lake: Lake,
     field: (x: number, y: number) => number,
-    swampMask: (x: number, y: number) => number,
+    marshMask: (x: number, y: number) => number,
     seed: number,
     RES: number,
-    swampColors: [string, string]
+    marshColors: [string, string]
 ) {
     const S = LAKE_STYLE;
-    const swampA = hexToRgb(swampColors[0]);
-    const swampB = hexToRgb(swampColors[1]);
+    const marshA = hexToRgb(marshColors[0]);
+    const marshB = hexToRgb(marshColors[1]);
     const W = lake.w * RES, H = lake.h * RES;
     const img = ctx.createImageData(W, H);
 
@@ -91,7 +91,7 @@ export function paintLake(
             const f = field(x, y);
             if (f === -Infinity) continue;
 
-            const s = swampMask(x, y);   // 0 = water, 1 = swamp
+            const s = marshMask(x, y);   // 0 = water, 1 = marsh
             const w = 1 - s;             // how much "water look" applies here
 
             let r = 0, g = 0, b = 0, A = 0;
@@ -104,7 +104,7 @@ export function paintLake(
                 A = outA;
             };
 
-            // ----- body: water and swamp layers, cross-faded by `s` -----
+            // ----- body: water and marsh layers, cross-faded by `s` -----
             // Water layer
             let waterAlpha = 0;
             let waterCol: RGB = S.shallow;
@@ -115,38 +115,38 @@ export function paintLake(
                 waterAlpha = clamp01(f * RES + 0.5);
             }
 
-            // Swamp layer: no hard edge, it fades out with raggedness
-            let swampAlpha = 0;
-            let swampCol: RGB = swampA;
+            // Marsh layer: no hard edge, it fades out with raggedness
+            let marshAlpha = 0;
+            let marshCol: RGB = marshA;
             if (s > 0) {
                 const n = fbm(x / 10, y / 10, seed + 601);
-                swampAlpha =
+                marshAlpha =
                     smooth(
-                        S.swampFadeIn + n * S.swampFadeNoise,
-                        S.swampFadeFull + n * S.swampFadeNoise,
+                        S.marshFadeIn + n * S.marshFadeNoise,
+                        S.marshFadeFull + n * S.marshFadeNoise,
                         f
-                    ) * S.swampOpacity;
+                    ) * S.marshOpacity;
 
                 const blotch =
                     fbm(x * S.blotchScale, y * S.blotchScale, seed + 501) +
                     fbm(x / 6, y / 6, seed + 502) * S.blotchDetail;
                 const bt = smooth(-S.blotchSoftness, S.blotchSoftness, blotch);
-                swampCol = mix(swampA, swampB, 0.5 + (bt - 0.5) * S.blotchContrast);
+                marshCol = mix(marshA, marshB, 0.5 + (bt - 0.5) * S.blotchContrast);
             }
 
             const wPart = waterAlpha * w;
-            const sPart = swampAlpha * s;
+            const sPart = marshAlpha * s;
             const bodyA = wPart + sPart;
             if (bodyA > 0) {
                 const col: RGB = [
-                    (waterCol[0] * wPart + swampCol[0] * sPart) / bodyA,
-                    (waterCol[1] * wPart + swampCol[1] * sPart) / bodyA,
-                    (waterCol[2] * wPart + swampCol[2] * sPart) / bodyA,
+                    (waterCol[0] * wPart + marshCol[0] * sPart) / bodyA,
+                    (waterCol[1] * wPart + marshCol[1] * sPart) / bodyA,
+                    (waterCol[2] * wPart + marshCol[2] * sPart) / bodyA,
                 ];
                 over(col, clamp01(bodyA));
             }
 
-            // ----- water-only details, faded out as swamp takes over -----
+            // ----- water-only details, faded out as marsh takes over -----
             if (w > 0) {
                 // Beach stretches
                 const beachNoise = fbm(x * S.beachScale, y * S.beachScale, seed + 777);
@@ -184,7 +184,7 @@ export function paintLake(
     }
     ctx.putImageData(img, 0, 0);
 
-    // ---------- wave strokes (shore only, never in swamp) ----------
+    // ---------- wave strokes (shore only, never in marsh) ----------
     const rng = mulberry32(seed * 31 + 5);
     ctx.save();
     ctx.scale(RES, RES);
@@ -211,7 +211,7 @@ export function paintLake(
             y += Math.sin(base + ang) * 2;
             const f = field(x, y);
             if (!(f > S.strokeMinDist && f < S.strokeMaxDist)) break;
-            if (swampMask(x, y) > 0.3) break;
+            if (marshMask(x, y) > 0.3) break;
             pts.push([x, y]);
         }
         if (pts.length < 4) return;
@@ -241,7 +241,7 @@ export function paintLake(
     for (let n = 0; n < area * S.shoreStrokes; n++) {
         const x = rng() * lake.w, y = rng() * lake.h;
         const f = field(x, y);
-        if (f > S.strokeMinDist && f < S.strokeMaxDist && swampMask(x, y) < 0.3) {
+        if (f > S.strokeMinDist && f < S.strokeMaxDist && marshMask(x, y) < 0.3) {
             stroke(x, y, 5 + Math.floor(rng() * 7));
         }
     }

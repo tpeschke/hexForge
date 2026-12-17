@@ -73,7 +73,7 @@ export interface Lake {
     x: number; y: number;
     w: number; h: number;
     polys: Pt[][];
-    swampPolys: Pt[][];
+    marshPolys: Pt[][];
     /** Single-hex islands carved inside water hexes. */
     islands: LakeIsland[];
     /** Path-linked island-chain components (solid filled landmasses). */
@@ -397,7 +397,7 @@ function shoreWaterMetrics(
 }
 
 /**
- * `waterHexes` holds every water AND swamp hex (swamp is detected from the background).
+ * `waterHexes` holds every water AND marsh hex (marsh is detected from the background).
  * `allHexes` is every hex in the map, used to find which edges sit on the map boundary.
  */
 export function buildLakes(
@@ -406,8 +406,8 @@ export function buildLakes(
     offset: CenterOffset,
     allHexes: HexInfo[]
 ): Lake[] {
-    const swampIds = new Set(
-        waterHexes.filter(h => h.groundCover.background === ("swamp" as any)).map(h => h.index)
+    const marshIds = new Set(
+        waterHexes.filter(h => h.groundCover.background === ("marsh" as any)).map(h => h.index)
     );
     const islandIds = new Set(
         waterHexes
@@ -644,7 +644,7 @@ export function buildLakes(
             hexIds: ids,
             x, y, w, h,
             polys: ids.map(i => polys.get(i)!.map(rel)),
-            swampPolys: ids.filter(i => swampIds.has(i)).map(i => polys.get(i)!.map(rel)),
+            marshPolys: ids.filter(i => marshIds.has(i)).map(i => polys.get(i)!.map(rel)),
             islands: ids.filter(i => islandIds.has(i)).map(i => ({
                 center: rel(centers.get(i)!),
                 roughness: islandRoughnessOf(hexByIndex.get(i)),
@@ -1914,13 +1914,13 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
 }
 
 /**
- * 0 = pure water, 1 = pure swamp, smooth in between.
- * Built by blurring a swamp/water map, normalized so hexes outside the lake
+ * 0 = pure water, 1 = pure marsh, smooth in between.
+ * Built by blurring a marsh/water map, normalized so hexes outside the lake
  * don't pull the value around. `radius` sets how wide the transition is.
  */
-export function makeSwampMask(lake: Lake, radius = 12) {
-    if (lake.swampPolys.length === 0) return (_x: number, _y: number) => 0;
-    if (lake.swampPolys.length === lake.polys.length) return (_x: number, _y: number) => 1;
+export function makeMarshMask(lake: Lake, radius = 12) {
+    if (lake.marshPolys.length === 0) return (_x: number, _y: number) => 0;
+    if (lake.marshPolys.length === lake.polys.length) return (_x: number, _y: number) => 1;
 
     const gw = Math.ceil(lake.w) + 1, gh = Math.ceil(lake.h) + 1;
     const ind = new Float32Array(gw * gh);
@@ -1928,7 +1928,7 @@ export function makeSwampMask(lake: Lake, radius = 12) {
     for (let j = 0; j < gh; j++) {
         for (let i = 0; i < gw; i++) {
             const k = j * gw + i;
-            if (lake.swampPolys.some(p => inPoly(i, j, p))) { ind[k] = 1; wgt[k] = 1; }
+            if (lake.marshPolys.some(p => inPoly(i, j, p))) { ind[k] = 1; wgt[k] = 1; }
             else if (lake.polys.some(p => inPoly(i, j, p))) { wgt[k] = 1; }
         }
     }

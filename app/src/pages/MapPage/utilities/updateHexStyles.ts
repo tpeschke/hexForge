@@ -6,7 +6,7 @@ import {
 import {
   IslandLandCover,
   PLAINS,
-  SWAMP,
+  MARSH,
   TerrainWithSubtype,
   WATER,
   isWaterIslandSubtype,
@@ -77,11 +77,11 @@ export default function updateHexStyles(
     const nextIsIsland =
       background.background === WATER &&
       isWaterIslandSubtype(background.subtype);
-    const nextIsWaterOrSwamp =
-      background.background === WATER || background.background === SWAMP;
+    const nextIsWaterOrMarsh =
+      background.background === WATER || background.background === MARSH;
 
-    // Water / swamp replaces landmark lakes; other landmarks may stay.
-    const keptLandmark = nextIsWaterOrSwamp
+    // Water / marsh replaces landmark lakes; other landmarks may stay.
+    const keptLandmark = nextIsWaterOrMarsh
       ? isLakeLandmark(hex.groundCover.landmark)
         ? null
         : background.landmark ?? hex.groundCover.landmark
@@ -101,7 +101,7 @@ export default function updateHexStyles(
         subtype: background.subtype,
         islandTerrain: undefined,
         // Coastline only applies to water bodies / islands / landmark lakes.
-        coastlineFacings: nextIsWaterOrSwamp && !nextIsIsland
+        coastlineFacings: nextIsWaterOrMarsh && !nextIsIsland
           ? hex.groundCover.coastlineFacings
           : undefined,
         islandCoastline: keepBodyCoastline
@@ -134,11 +134,11 @@ export function updateLandmarkHexStyle(
       };
     }
 
-    // Landmark lakes only sit on land — ignore water / swamp hexes.
+    // Landmark lakes only sit on land — ignore water / marsh hexes.
     if (
       isLakeLandmark(landmark) &&
       (hex.groundCover.background === WATER ||
-        hex.groundCover.background === SWAMP)
+        hex.groundCover.background === MARSH)
     ) {
       return hex;
     }

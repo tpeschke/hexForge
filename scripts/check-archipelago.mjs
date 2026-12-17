@@ -74,7 +74,7 @@ function makeSyntheticLake({ landLocked = false, seed = 1 } = {}) {
       w,
       h,
       polys: [relPoly],
-      swampPolys: [],
+      marshPolys: [],
       islands: [],
       islandMasses: [],
       archipelagos: [

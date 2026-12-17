@@ -1,22 +1,22 @@
 import '../Decor.css'
 import { useHexPlacement } from '../../GeoUtils/checkingCollision';
-import { Swamp } from "@hexforge/common/interfaces/render/decor";
+import { Marsh } from "@hexforge/common/interfaces/render/decor";
 import { useTintedImage } from '../utils/tintImage';
-import { swampGrasses } from '../images/swamp/swampPieces';
+import { marshGrasses } from '../images/marsh/marshPieces';
 import { useMapLoadUnit } from '../../../mapLoad';
 
-export default (swamp: Swamp, hexIndex: number, index: number, neighbors: number[]) => {
-    return <SwampComponent key={`hex-${hexIndex}-swamp-${index}`} neighbors={neighbors} {...swamp} />
+export default (marsh: Marsh, hexIndex: number, index: number, neighbors: number[]) => {
+    return <MarshComponent key={`hex-${hexIndex}-marsh-${index}`} neighbors={neighbors} {...marsh} />
 }
 
-interface Props extends Swamp {
+interface Props extends Marsh {
     neighbors: number[]
 }
 
-function SwampComponent({ neighbors, hexIndex, imageIndex, size, top, left, isFlipped, color }: Props): React.JSX.Element {
-    const image = swampGrasses[imageIndex]
+function MarshComponent({ neighbors, hexIndex, imageIndex, size, top, left, isFlipped, color }: Props): React.JSX.Element {
+    const image = marshGrasses[imageIndex]
     const tinted = useTintedImage(`${image}`, color);
-    useMapLoadUnit("decorations", `swamp-${hexIndex}-${imageIndex}-${left}-${top}`, !!tinted);
+    useMapLoadUnit("decorations", `marsh-${hexIndex}-${imageIndex}-${left}-${top}`, !!tinted);
 
     return (
         <div
@@ -39,7 +39,7 @@ function SwampComponent({ neighbors, hexIndex, imageIndex, size, top, left, isFl
                     }}
                 />
             )}
-            <div className={"overlap-area swamp-grass" + ` z-index-check-${hexIndex}`}></div>
+            <div className={"overlap-area marsh-grass" + ` z-index-check-${hexIndex}`}></div>
         </div>
     )
 }
