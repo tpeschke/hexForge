@@ -169,7 +169,12 @@ export default function PaintableHex({
           style={{ background: islandLandColor }}
         />
       )}
-      {groundCover.background === WATER && groundCover.subtype === ISLANDS && (
+      {/* Solo Large Island hex: show the land core. Linked hexes omit it —
+          PathDot strokes already form the mass; stacking a centered oval on
+          every linked hex reads as a circle grid. */}
+      {groundCover.background === WATER &&
+        groundCover.subtype === ISLANDS &&
+        !(groundCover.paths?.islands?.some((facing) => facing > 0)) && (
         <div
           className="island-marker island-chain-marker"
           aria-hidden="true"

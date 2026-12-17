@@ -1247,17 +1247,14 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
 
         // Interior bulges — keep radius under ~apothem so unlinked neighbours
         // don't fuse; warp/lobes on the mass shoreline provide the weirdness.
-        // Floor harmonicScale so smooth coasts aren't a pack of perfect disks
-        // (visible as a circle grid through transparent island punches).
         for (let i = 0; i < mass.centers.length; i++) {
             const [hx, hy] = mass.centers[i];
             const hexCoast = islandCoastParams(mass.roughness[i] ?? meanRough);
             const hs = s + 111 * (i + 1);
             const hn = (k: number) => fbm(hx * 0.08 + k, hy * 0.08, hs + k);
-            const harm = Math.max(0.3, Math.min(1, hexCoast.harmonicScale));
             const bStretchAmt = 0.42 + 0.9 * (hn(4) * 0.5 + 0.5);
-            const bStretch = 1 + (bStretchAmt - 1) * harm;
-            const wander = (landLocked ? 3.2 : 5.5) * harm;
+            const bStretch = 1 + (bStretchAmt - 1) * Math.min(1, hexCoast.harmonicScale);
+            const wander = (landLocked ? 3.2 : 5.5) * Math.min(1, hexCoast.harmonicScale);
             islandBlobs.push({
                 cx: hx + hn(1) * wander,
                 cy: hy + hn(2) * wander,
@@ -1265,16 +1262,13 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                 sx: bStretch,
                 sy: 1 / bStretch,
                 angle: (hn(5) * 0.5 + 0.5) * Math.PI,
-                a1: (0.22 + 0.32 * (hn(6) * 0.5 + 0.5)) * harm,
-                a2: (0.14 + 0.26 * (hn(7) * 0.5 + 0.5)) * harm,
-                a3: (0.08 + 0.18 * (hn(8) * 0.5 + 0.5)) * harm,
+                a1: (0.22 + 0.32 * (hn(6) * 0.5 + 0.5)) * hexCoast.harmonicScale,
+                a2: (0.14 + 0.26 * (hn(7) * 0.5 + 0.5)) * hexCoast.harmonicScale,
+                a3: (0.08 + 0.18 * (hn(8) * 0.5 + 0.5)) * hexCoast.harmonicScale,
                 p1: hn(9) * Math.PI,
                 p2: hn(10) * Math.PI,
                 p3: hn(11) * Math.PI,
-                noiseAmp: (0.16 + 0.18 * (hn(12) * 0.5 + 0.5)) * Math.max(
-                    0.3,
-                    hexCoast.noiseAmpScale
-                ),
+                noiseAmp: (0.16 + 0.18 * (hn(12) * 0.5 + 0.5)) * hexCoast.noiseAmpScale,
                 shore: hexCoast.islandWobble * (1.1 + 0.8 * (hn(13) * 0.5 + 0.5)),
                 seed: hs + 77,
             });
@@ -1491,26 +1485,12 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             }
         }
 
-        // Thin spine along linked hex centres keeps one stroke path-connected
-        // even when fjords/bites dig deep — without stamping a disk in every hex
-        // (those disks read as a circle grid through transparent island punches).
+        // Soft core along hex centers keeps one stroke path-connected even
+        // when fjords/bites dig deep into the silhouette.
         let core = -Infinity;
-        const spineR = HEX_H * 0.22 * (lobes.coreScale ?? 1);
-        const pts = mass.centers;
-        // Flat-top neighbours sit ~62px (diag) or ~108px (row) apart.
-        const linkDist = HEX_W * 3.2;
-        if (pts.length === 1) {
-            const [cx, cy] = pts[0];
-            core = Math.max(core, spineR * 0.85 - Math.hypot(x - cx, y - cy));
-        } else {
-            for (let i = 0; i < pts.length; i++) {
-                for (let j = i + 1; j < pts.length; j++) {
-                    const sep = Math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1]);
-                    if (sep > linkDist) continue;
-                    const sp = distToSeg(x, y, { a: pts[i], b: pts[j] });
-                    core = Math.max(core, spineR - sp);
-                }
-            }
+        const coreR = HEX_H * 0.32 * (lobes.coreScale ?? 1);
+        for (const [cx, cy] of mass.centers) {
+            core = Math.max(core, coreR - Math.hypot(x - cx, y - cy));
         }
 
         // Seal deep interior of the unwarped hex union so domain-warp / fjords

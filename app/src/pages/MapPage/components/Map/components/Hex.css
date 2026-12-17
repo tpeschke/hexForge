@@ -108,11 +108,14 @@
   pointer-events: none;
 }
 
-/* Multi-hex island: larger than a single island, but inset so water reads around it. */
+/* Multi-hex island (unlinked solo hex only): larger than a single island, inset
+   so water reads around it. No dark border — a ring made those cores read as
+   a circle stamp when several Large Island hexes sat next to each other. */
 .container .hex.painting .island-marker.island-chain-marker {
   width: 34px;
   height: 28px;
   border-radius: 48% 52% 45% 55% / 55% 42% 58% 45%;
+  border-color: transparent;
 }
 
 /* Coastline roughness overlays on the paint view. */
