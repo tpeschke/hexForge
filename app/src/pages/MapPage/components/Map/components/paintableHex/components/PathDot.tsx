@@ -85,10 +85,6 @@ export default function PathDot({
     strokeWidth ??
     (pathType === "islands" ? ISLAND_CHAIN_STROKE : STROKE_WIDTH);
   const isIslandChain = pathType === "islands";
-  // Islands: butt caps so linked hexes don't stamp a round hub disk at every
-  // centre (those read as a circle grid on the paint-view mass). Rivers/roads
-  // keep round caps for their thinner strokes.
-  const lineCap = isIslandChain ? "butt" : "round";
   const extent = Math.max(EDGE_LENGTH + width / 2 + 4, VERTEX_LENGTH + 2);
   const color = colorOverride ?? PAINT_PATH_COLORS[pathType];
   const pieceClass = hexIndex ? ` hex-path-${hexIndex}` : "";
@@ -96,6 +92,9 @@ export default function PathDot({
   const vertexFills =
     isIslandChain ? closedIslandVertexPaths(paths, color, pieceClass) : [];
 
+  // Round caps/joins fill outer bends on thick island strokes. A same-colour
+  // hub disk (no CSS marker border) does not read as a circle stamp — that was
+  // the bordered `.island-chain-marker` stacked on every linked hex.
   return (
     <div
       className="path-dot"
@@ -117,19 +116,28 @@ export default function PathDot({
         <g className={`path-type-${pathType}`}>
           {vertexFills}
           {ends.length >= 3 ? (
-            ends.map((end, i) => (
-              <line
-                key={active[i]}
-                className={"path-straight" + pieceClass}
-                x1={0}
-                y1={0}
-                x2={end.x}
-                y2={end.y}
-                stroke={color}
-                strokeWidth={width}
-                strokeLinecap={lineCap}
+            <>
+              {ends.map((end, i) => (
+                <line
+                  key={active[i]}
+                  className={"path-straight" + pieceClass}
+                  x1={0}
+                  y1={0}
+                  x2={end.x}
+                  y2={end.y}
+                  stroke={color}
+                  strokeWidth={width}
+                  strokeLinecap="round"
+                />
+              ))}
+              <circle
+                className={"path-junction" + pieceClass}
+                cx={0}
+                cy={0}
+                r={width * 0.5}
+                fill={color}
               />
-            ))
+            </>
           ) : (
             <path
               className={"path-straight" + pieceClass}
@@ -141,7 +149,7 @@ export default function PathDot({
               fill="none"
               stroke={color}
               strokeWidth={width}
-              strokeLinecap={lineCap}
+              strokeLinecap="round"
               strokeLinejoin="round"
             />
           )}
