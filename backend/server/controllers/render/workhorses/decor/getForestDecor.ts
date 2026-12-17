@@ -4,10 +4,10 @@ import getRandom, { Rng } from "../../utils/getRandom";
 import { CenteredPlacementOptions, placeDecor } from "./decorPlacement";
 
 export default (
-  rng: Rng,
-  hexIndex: number,
-  supportDecor: number[],
-  placement?: CenteredPlacementOptions
+    rng: Rng,
+    hexIndex: number,
+    supportDecor: number[],
+    placement?: CenteredPlacementOptions
 ) => {
     return (bushes: DecorItem[], _: any): DecorItem[] => {
         const mainTree = getTreeObject(rng, hexIndex, placement)
@@ -22,8 +22,8 @@ export default (
         //     return getBouldersObject(rng, hexIndex, mainTree.top, mainTree.left)
         // })
 
-        return [...bushes, 
-            mainTree, 
+        return [...bushes,
+            mainTree,
             // ...otherStuff
         ]
     }
@@ -56,6 +56,7 @@ function getTreeObject(rng: Rng, hexIndex: number, placement?: CenteredPlacement
     }
 }
 
+// @ts-ignore
 function getLongGrassObject(rng: Rng, hexIndex: number, parentTreeTop: number, parentTreeLeft: number): LongGrass {
     const size = getRandom(rng, 15, 20);
     const top = getRandom(rng, parentTreeTop - 7, parentTreeTop + 7);
@@ -77,7 +78,7 @@ function getLongGrassObject(rng: Rng, hexIndex: number, parentTreeTop: number, p
         isFlipped
     }
 }
-
+// @ts-ignore
 function getBigBushesObject(rng: Rng, hexIndex: number, parentTreeTop: number, parentTreeLeft: number): BushBig {
     const size = getRandom(rng, 10, 15);
     const top = getRandom(rng, parentTreeTop - 7, parentTreeLeft + 7);
@@ -99,7 +100,7 @@ function getBigBushesObject(rng: Rng, hexIndex: number, parentTreeTop: number, p
         isFlipped
     }
 }
-
+// @ts-ignore
 function getBouldersObject(rng: Rng, hexIndex: number, parentTreeTop: number, parentTreeLeft: number): Boulder {
     const size = getRandom(rng, 5, 10);
     const top = getRandom(rng, parentTreeTop - 7, parentTreeLeft + 7);
