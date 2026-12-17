@@ -21,6 +21,9 @@ export const MAP_LOAD_STEP_LABELS: Record<MapLoadStepId, string> = {
   decorations: "Placing decorations",
 };
 
+/** How long each frontier step keeps its spinner before a checkmark can appear. */
+export const MAP_LOAD_SPINNER_MIN_MS = 550;
+
 /** How long a completed step keeps its checkmark before the UI advances. */
 export const MAP_LOAD_CHECKMARK_HOLD_MS = 650;
 
