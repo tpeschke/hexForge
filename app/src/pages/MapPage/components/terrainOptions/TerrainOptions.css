@@ -158,6 +158,7 @@
 
 .terrain-palette .tab-to-display>div button {
   margin-right: 10px;
+  margin-bottom: 10px;
   width: 100px;
   color: black;
 }

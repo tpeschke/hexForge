@@ -29,7 +29,7 @@ export function getHillObject(
         leftMax: 38 + size / 2,
     });
 
-    const imageIndex = getRandom(rng, 0, 8);
+    const imageIndex = getRandom(rng, 0, 3);
     const color = shadeColor(hillColor, getRandom(rng, -35, -10))
 
     const isFlipped = getRandom(rng, 0, 1) === 1;

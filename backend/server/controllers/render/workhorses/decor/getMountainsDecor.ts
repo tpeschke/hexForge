@@ -20,7 +20,8 @@ export function getMountainObject(rng: Rng, hexIndex: number, mountainColor: str
 
     const isFlipped = getRandom(rng, 0, 1) === 1;
     
-    const imageIndex = getRandom(rng, 0, 10);
+    const imageIndex = getRandom(rng, 0, 9);
+
     const color = shadeColor(mountainColor, getRandom(rng, -25, 25))
 
     return {

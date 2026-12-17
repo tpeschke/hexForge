@@ -12,17 +12,20 @@ export default (
     return (bushes: DecorItem[], _: any): DecorItem[] => {
         const mainTree = getTreeObject(rng, hexIndex, placement)
 
-        const otherStuff = Array.from({ length: getRandom(rng, supportDecor) }).map((_, index) => {
-            const chance = getRandom(rng, 1, 7)
-            if (chance === 1) {
-                return getBigBushesObject(rng, hexIndex, mainTree.top, mainTree.left)
-            } else if (chance === 2) {
-                return getLongGrassObject(rng, hexIndex, mainTree.top, mainTree.left)
-            }
-            return getBouldersObject(rng, hexIndex, mainTree.top, mainTree.left)
-        })
+        // const otherStuff = Array.from({ length: getRandom(rng, supportDecor) }).map((_, index) => {
+        //     const chance = getRandom(rng, 1, 7)
+        //     if (chance === 1) {
+        //         return getBigBushesObject(rng, hexIndex, mainTree.top, mainTree.left)
+        //     } else if (chance === 2) {
+        //         return getLongGrassObject(rng, hexIndex, mainTree.top, mainTree.left)
+        //     }
+        //     return getBouldersObject(rng, hexIndex, mainTree.top, mainTree.left)
+        // })
 
-        return [...bushes, mainTree, ...otherStuff]
+        return [...bushes, 
+            mainTree, 
+            // ...otherStuff
+        ]
     }
 }
 
@@ -37,7 +40,7 @@ function getTreeObject(rng: Rng, hexIndex: number, placement?: CenteredPlacement
     });
 
     const color = colorDictionary.plants[getRandom(rng, 0, colorDictionary.plants.length - 1)];
-    const imageIndex = getRandom(rng, 0, 13);
+    const imageIndex = getRandom(rng, 0, 3);
 
     const isFlipped = getRandom(rng, 0, 1) === 1;
 
