@@ -59,18 +59,21 @@ export default function LandmarkDisplay({
           className={"icon terrain-image left"}
           style={{
             background: `no-repeat center/100% url("${terrain}")`,
+            opacity: 0.75
           }}
         ></div>
         <div
           className={"icon terrain-image center"}
           style={{
             background: `no-repeat center/150% url("${terrain}")`,
+            opacity: 0.75
           }}
         ></div>
         <div
           className={"icon terrain-image right"}
           style={{
             background: `no-repeat center/100% url("${terrain}")`,
+            opacity: 0.75
           }}
         ></div>
       </>
@@ -81,6 +84,7 @@ export default function LandmarkDisplay({
         className={"icon terrain-image" + (showLandmarkIcon ? ' left' : '')}
         style={{
           background: `no-repeat center/100% url("${terrain}")`,
+          opacity: 0.75
         }}
       ></div>
     )

@@ -13,12 +13,12 @@ import {
  * `backend/server/controllers/render/colors/colorDictionary`.
  */
 const TERRAIN_BASE_COLORS: Record<string, string> = {
-  [WATER]: "#425f73",
-  [MARSH]: "#4f5d3a",
-  [FOREST]: "rgb(72 78 57)",
-  [HILLS]: "#d8d262",
-  [MOUNTAINS]: "#696969",
-  plains: "#7f896a",
+  [WATER]: "#6e93b8",
+  [MARSH]: "#84ce94",
+  [FOREST]: "#4f9e45",
+  [HILLS]: "#e7ce5a",
+  [MOUNTAINS]: "#c68f00",
+  plains: "#a0d76b",
 };
 
 /**
