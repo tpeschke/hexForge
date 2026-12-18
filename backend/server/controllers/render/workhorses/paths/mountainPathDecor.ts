@@ -59,14 +59,14 @@ function toMountain(
   mountainColor: string
 ): Mountain {
   const isSpur = sample.isSpur;
-  const size = isSpur ? getRandom(rng, 35, 45) : getRandom(rng, 60, 70);
+  const size = isSpur ? getRandom(rng, 50, 60) : getRandom(rng, 70, 80);
   // Center the sprite on the path sample (path origin is hex-square centre).
   const left = CENTER_X + sample.x - size / 2;
   const top = CENTER_Y + sample.y - size / 2;
 
   return {
     type: "mountain",
-    imageIndex: getRandom(rng, 0, 10),
+    imageIndex: getRandom(rng, 0, 21),
     hexIndex,
     size,
     top,
