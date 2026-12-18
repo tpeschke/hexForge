@@ -38,7 +38,7 @@ export function MountainComponent({ hexIndex, neighbors, imageIndex, size, top, 
                     draggable={false}
                     style={{
                         display: "block",
-                        height: `${size}px`,
+                        // height: `${size}px`,
                         width: `${size}px`,
                         objectFit: "contain",
                     }}
