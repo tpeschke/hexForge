@@ -7,4 +7,13 @@ import mountain5 from './mountains/mountain5.png'
 import mountain6 from './mountains/mountain6.png'
 import mountain7 from './mountains/mountain7.png'
 
-export default [mountain0, mountain1, mountain2, mountain3, mountain4, mountain5, mountain6, mountain7]
+export default [
+    mountain0, mountain0, mountain0,
+    mountain1, mountain1, mountain1,
+    mountain2, mountain2, mountain2,
+    mountain3, mountain3, mountain3, 
+    mountain4, mountain4, mountain4,
+    mountain5, mountain5, mountain5, 
+    mountain6, mountain6, mountain6,
+    mountain7
+]

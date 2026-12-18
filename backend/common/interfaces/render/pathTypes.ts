@@ -72,8 +72,14 @@ export interface PathGroup<T extends string> {
    * a mountain spine reads as one path with clean side branches.
    */
   spurs?: boolean | "ridge";
-  /** Prefer calmer, less wander-y routes (mountain ridges). */
+  /** Prefer calmer, less wander-y routes. */
   calm?: boolean;
+  /**
+   * Mountain ridge routing: offset the hub off a two-edge chord and prefer
+   * shorter, wandering runs so the spine zigzags even when the hexes line up.
+   * Falls back to calmer tiers if a zigzag route cannot be found.
+   */
+  ridge?: boolean;
 }
 
 interface BaseItem {

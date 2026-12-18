@@ -1,5 +1,5 @@
 /**
- * Turn mountain path geometry into mountain decorations centered on the ridge.
+ * Turn mountain path geometry into mountain decorations placed near the ridge.
  * Spur segments get smaller, removable sprites; the main spine gets larger ones.
  */
 import { Mountain } from "@hexforge/common/interfaces/render/decor";
@@ -19,6 +19,7 @@ const SPACING = UNIT * 2.5;
 interface Sample {
   x: number;
   y: number;
+  angle: number;
   isSpur: boolean;
 }
 
@@ -40,7 +41,7 @@ function samplePieces(pieces: Piece[], isSpur: boolean): Sample[] {
     const steps = Math.max(1, Math.round(len / SPACING));
     for (let i = 0; i < steps; i++) {
       const t = (i + 0.5) / steps;
-      out.push({ ...midOfStraight(piece, t), isSpur });
+      out.push({ ...midOfStraight(piece, t), angle: piece.angle, isSpur });
     }
   }
   return out;
@@ -52,6 +53,17 @@ function tooClose(a: Sample, b: Sample, minDist: number): boolean {
   return dx * dx + dy * dy < minDist * minDist;
 }
 
+/** Nudge a sprite off the exact ridge point so peaks do not sit in one line. */
+function offsetSample(rng: Rng, sample: Sample): { x: number; y: number } {
+  const rad = (sample.angle * Math.PI) / 180;
+  const along = getRandom(rng, -4, 4);
+  const side = getRandom(rng, -9, 9);
+  return {
+    x: sample.x + Math.sin(rad) * along + Math.cos(rad) * side,
+    y: sample.y - Math.cos(rad) * along + Math.sin(rad) * side,
+  };
+}
+
 function toMountain(
   rng: Rng,
   hexIndex: number,
@@ -59,14 +71,15 @@ function toMountain(
   mountainColor: string
 ): Mountain {
   const isSpur = sample.isSpur;
-  const size = isSpur ? getRandom(rng, 35, 50) : getRandom(rng, 60, 70);
-  // Center the sprite on the path sample (path origin is hex-square centre).
-  const left = CENTER_X + sample.x - size / 2;
-  const top = CENTER_Y + sample.y - size / 2;
+  const size = isSpur ? getRandom(rng, 50, 60) : getRandom(rng, 70, 80);
+  const placed = offsetSample(rng, sample);
+  // Center the sprite near the path sample (path origin is hex-square centre).
+  const left = CENTER_X + placed.x - size / 2;
+  const top = CENTER_Y + placed.y - size / 2;
 
   return {
     type: "mountain",
-    imageIndex: getRandom(rng, 0, 7),
+    imageIndex: getRandom(rng, 0, 21),
     hexIndex,
     size,
     top,
@@ -92,7 +105,15 @@ export function mountainsFromPathLayers(
   const samples: Sample[] = [];
 
   for (const layer of layers) {
-    samples.push({ x: layer.hub.x, y: layer.hub.y, isSpur: false });
+    const hubPiece = layer.routes
+      .flat()
+      .find((piece): piece is Extract<Piece, { kind: "straight" }> => piece.kind === "straight");
+    samples.push({
+      x: layer.hub.x,
+      y: layer.hub.y,
+      angle: hubPiece?.angle ?? 0,
+      isSpur: false,
+    });
     for (const route of layer.routes) {
       samples.push(...samplePieces(route, false));
     }
@@ -101,9 +122,10 @@ export function mountainsFromPathLayers(
     }
   }
 
-  // Drop samples that sit almost on top of an earlier one (e.g. route ends at hub).
+  // Drop samples that sit too close to an earlier one. The wider gap keeps
+  // about two thirds of the ridge sprites that the previous spacing produced.
   const kept: Sample[] = [];
-  const minDist = UNIT * 1.6;
+  const minDist = UNIT * 2.55;
   for (const s of samples) {
     if (kept.some((k) => tooClose(k, s, minDist))) {
       // Prefer keeping a main-ridge sample over a spur when they collide.

@@ -16,6 +16,9 @@
  * a bend. A group with spurs and no edges at all still gets one layer, a hub
  * near the middle with 1–3 branches that stop short of the border.
  *
+ * A ridge group offsets a two-edge hub off the chord between its crossings
+ * and prefers shorter runs, so the spine zigzags even when those edges line up.
+ *
  * Layers are built in drawing order, and each one routes around the layers
  * before it. Paths may cross each other, straight through and at an angle,
  * but never share a stretch, a bend or a hub. A path never crosses itself.
@@ -105,8 +108,14 @@ export interface PathGroup<T extends string> {
    * a mountain spine reads as one path with clean side branches.
    */
   spurs?: boolean | "ridge";
-  /** Prefer calmer, less wander-y routes (mountain ridges). */
+  /** Prefer calmer, less wander-y routes. */
   calm?: boolean;
+  /**
+   * Mountain ridge routing: offset the hub off a two-edge chord and prefer
+   * shorter, wandering runs so the spine zigzags even when the hexes line up.
+   * Falls back to calmer tiers if a zigzag route cannot be found.
+   */
+  ridge?: boolean;
 }
 
 /* ---------- lattice maths (axial coordinates on basis e0, e1) ---------- */
@@ -311,6 +320,63 @@ function crossingFor(edge: number, seedKey: string, edgeKey?: string, slot?: num
 
 /* ---------- hub + routing ---------- */
 
+/** Signed distance from `p` to the chord through `a` and `b`, in lattice units. */
+function chordSide(p: Ax, a: Ax, b: Ax): number {
+  const pu = toUnits(p);
+  const au = toUnits(a);
+  const bu = toUnits(b);
+  const dx = bu.x - au.x;
+  const dy = bu.y - au.y;
+  const len = Math.hypot(dx, dy) || 1;
+  return ((pu.x - au.x) * dy - (pu.y - au.y) * dx) / len;
+}
+
+/**
+ * Hub for a two-edge ridge. Sits off the line between the crossings so an
+ * aligned pair of edges still has to kink through the hex. Offset amount and
+ * side vary by hex so neighboring ridges do not lean the same way.
+ */
+function pickRidgeHub(
+  crossings: Crossing[],
+  rand: () => number,
+  free: (p: Ax) => boolean
+): Ax {
+  const a = crossings[0].point;
+  const b = crossings[1].point;
+  const preferred = rand() < 0.5 ? 1 : -1;
+  const wantRoll = rand();
+  const want = wantRoll < 0.3 ? 1 : wantRoll < 0.8 ? 2 : 3;
+  const au = toUnits(a);
+  const bu = toUnits(b);
+  const mid = { x: ((au.x + bu.x) / 2) * 0.25, y: ((au.y + bu.y) / 2) * 0.25 };
+
+  const choose = (side: number): Ax | null => {
+    let best: Ax | null = null;
+    let bestScore = Infinity;
+    for (let q = -HUB_REACH; q <= HUB_REACH; q++) {
+      for (let r = -HUB_REACH; r <= HUB_REACH; r++) {
+        const p = { q, r };
+        if (reach(p) > HUB_REACH || !free(p)) continue;
+        if (dist(p, a) < 2 || dist(p, b) < 2) continue;
+        const lateral = chordSide(p, a, b);
+        if (lateral * side < 0.6) continue;
+        const u = toUnits(p);
+        const score =
+          Math.abs(Math.abs(lateral) - want) * 1.6 +
+          Math.hypot(u.x - mid.x, u.y - mid.y) * 0.4 +
+          rand() * 0.55;
+        if (score < bestScore) {
+          bestScore = score;
+          best = p;
+        }
+      }
+    }
+    return best;
+  };
+
+  return choose(preferred) ?? choose(-preferred) ?? pickHub(crossings, rand, free);
+}
+
 function pickHub(crossings: Crossing[], rand: () => number, free: (p: Ax) => boolean): Ax {
   const pts = crossings.map((c) => toUnits(c.point));
   const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length;
@@ -363,6 +429,10 @@ interface SearchOptions {
   slack: number;
   /** How strongly the route ignores the direct line (bigger = snakier). */
   wander: number;
+  /** Longest straight run. Defaults to `MAX_RUN`. */
+  maxRun?: number;
+  /** Score penalty per step past 2, so ridge routes bend sooner. */
+  shortBias?: number;
   /** If set, the final run must arrive at the hub in one of these directions. */
   arriveDirs?: number[];
 }
@@ -481,11 +551,17 @@ function searchRoute(
     if (dist(pos, hub) > budget - used) return false;
 
     const candidates: { dir: number; len: number; score: number }[] = [];
+    const maxRun = opts.maxRun ?? MAX_RUN;
     for (const turn of [-1, 1]) {
       const nd = mod6(dir + turn);
-      for (let len = 1; len <= MAX_RUN; len++) {
+      for (let len = 1; len <= maxRun; len++) {
         const end = add(pos, DIRS[nd], len);
-        candidates.push({ dir: nd, len, score: dist(end, hub) + rand() * opts.wander });
+        const short = (opts.shortBias ?? 0) * Math.max(0, len - 2);
+        candidates.push({
+          dir: nd,
+          len,
+          score: dist(end, hub) + rand() * opts.wander + short,
+        });
       }
     }
     candidates.sort((a, b) => a.score - b.score);
@@ -548,7 +624,7 @@ const LAYER_ATTEMPTS: [number, boolean][] = [
   [5, true], [5, false], [5, false],
 ];
 
-/** Calmer attempts first — straighter ridges, less scribble. */
+/** Calmer attempts first — straighter routes, less scribble. */
 const LAYER_ATTEMPTS_CALM: [number, boolean][] = [
   [1, true], [1, true], [1, false],
   [2, true], [2, false],
@@ -557,6 +633,42 @@ const LAYER_ATTEMPTS_CALM: [number, boolean][] = [
   [0, true], [0, false],
   [5, true], [5, false],
 ];
+
+type RouteStyle = "default" | "calm" | "ridge";
+
+interface LayerAttempt {
+  tierIndex: number;
+  preferCentre: boolean;
+  maxRun: number;
+  slackBonus: number;
+  wanderBonus: number;
+  shortBias: number;
+}
+
+/** Zigzag first, then calmer retries if the offset hub cannot be reached. */
+const LAYER_ATTEMPTS_RIDGE: LayerAttempt[] = [
+  { tierIndex: 0, preferCentre: false, maxRun: 2, slackBonus: 2, wanderBonus: 0.7, shortBias: 0.35 },
+  { tierIndex: 0, preferCentre: false, maxRun: 2, slackBonus: 3, wanderBonus: 1.0, shortBias: 0.2 },
+  { tierIndex: 0, preferCentre: false, maxRun: 3, slackBonus: 2, wanderBonus: 0.6, shortBias: 0.15 },
+  { tierIndex: 2, preferCentre: false, maxRun: 3, slackBonus: 2, wanderBonus: 0.4, shortBias: 0 },
+  { tierIndex: 1, preferCentre: false, maxRun: MAX_RUN, slackBonus: 1, wanderBonus: 0.2, shortBias: 0 },
+  { tierIndex: 3, preferCentre: false, maxRun: MAX_RUN, slackBonus: 0, wanderBonus: 0, shortBias: 0 },
+  { tierIndex: 4, preferCentre: false, maxRun: MAX_RUN, slackBonus: 0, wanderBonus: 0, shortBias: 0 },
+  { tierIndex: 5, preferCentre: false, maxRun: MAX_RUN, slackBonus: 0, wanderBonus: 0, shortBias: 0 },
+];
+
+function attemptsFor(style: RouteStyle): LayerAttempt[] {
+  if (style === "ridge") return LAYER_ATTEMPTS_RIDGE;
+  const source = style === "calm" ? LAYER_ATTEMPTS_CALM : LAYER_ATTEMPTS;
+  return source.map(([tierIndex, preferCentre]) => ({
+    tierIndex,
+    preferCentre,
+    maxRun: MAX_RUN,
+    slackBonus: 0,
+    wanderBonus: 0,
+    shortBias: 0,
+  }));
+}
 
 /**
  * Last resort: a fixed route that keeps to this edge's own lane and runs
@@ -644,10 +756,10 @@ function routeLayer(
   hexIndex: string | undefined,
   occ: Occupancy,
   reservations: Reservation[],
-  calm = false
+  style: RouteStyle = "default"
 ): { runs: Run[][]; hub: Ax } {
   const rand = mulberry32(hashString(`${hexIndex ?? ""}:${seedKey}`));
-  const attempts = calm ? LAYER_ATTEMPTS_CALM : LAYER_ATTEMPTS;
+  const attempts = attemptsFor(style);
 
   // No edges: just a hub near the middle, for spurs to grow from.
   if (crossings.length === 0) {
@@ -665,7 +777,7 @@ function routeLayer(
   const linked = crossings.length === 2;
 
   for (let attempt = 0; attempt < attempts.length; attempt++) {
-    const [tierIndex, preferCentre] = attempts[attempt];
+    const { tierIndex, preferCentre, maxRun, slackBonus, wanderBonus, shortBias } = attempts[attempt];
     const tier = TIERS[tierIndex];
 
     const taken = withDoorways(occ, reservations, -1, -1);
@@ -673,7 +785,12 @@ function routeLayer(
       if (taken.has(keyOf(p))) return false;
       return !tier.othersClearance || DIRS.every((d) => !taken.has(keyOf(add(p, d))));
     };
-    const hub = preferCentre && free(CENTRE) ? CENTRE : pickHub(crossings, rand, free);
+    const hub =
+      style === "ridge" && linked
+        ? pickRidgeHub(crossings, rand, free)
+        : preferCentre && free(CENTRE)
+          ? CENTRE
+          : pickHub(crossings, rand, free);
 
     // Route in a different order each attempt; whoever goes first has the most room.
     const order = crossings.map((_, i) => i);
@@ -702,7 +819,10 @@ function routeLayer(
       for (let t = 0; t < tier.tries && !found; t++) {
         found = searchRoute(crossings[i], hub, rand, {
           ...tier,
-          slack: tier.slack(rand),
+          wander: tier.wander + wanderBonus,
+          slack: tier.slack(rand) + slackBonus,
+          maxRun,
+          shortBias,
           avoid,
           others: withDoorways(others, linked ? reservations.filter((res) => res.layer !== layer) : reservations, layer, i),
           layer,
@@ -939,7 +1059,7 @@ export function buildHexPaths<T extends string>(
       hexIndex,
       occ,
       reservations,
-      !!group.calm
+      group.ridge ? "ridge" : group.calm ? "calm" : "default"
     );
     const visited = runs.flatMap((r, i) => walkRuns(crossings[i].point, r));
 
