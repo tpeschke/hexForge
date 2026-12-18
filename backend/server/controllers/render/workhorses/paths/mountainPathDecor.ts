@@ -101,9 +101,10 @@ export function mountainsFromPathLayers(
     }
   }
 
-  // Drop samples that sit almost on top of an earlier one (e.g. route ends at hub).
+  // Drop samples that sit too close to an earlier one. The wider gap keeps
+  // about two thirds of the ridge sprites that the previous spacing produced.
   const kept: Sample[] = [];
-  const minDist = UNIT * 1.6;
+  const minDist = UNIT * 2.55;
   for (const s of samples) {
     if (kept.some((k) => tooClose(k, s, minDist))) {
       // Prefer keeping a main-ridge sample over a spur when they collide.
