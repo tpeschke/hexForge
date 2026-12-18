@@ -333,7 +333,8 @@ function chordSide(p: Ax, a: Ax, b: Ax): number {
 
 /**
  * Hub for a two-edge ridge. Sits off the line between the crossings so an
- * aligned pair of edges still has to kink through the hex.
+ * aligned pair of edges still has to kink through the hex. Offset amount and
+ * side vary by hex so neighboring ridges do not lean the same way.
  */
 function pickRidgeHub(
   crossings: Crossing[],
@@ -343,7 +344,8 @@ function pickRidgeHub(
   const a = crossings[0].point;
   const b = crossings[1].point;
   const preferred = rand() < 0.5 ? 1 : -1;
-  const want = rand() < 0.4 ? 2 : 1;
+  const wantRoll = rand();
+  const want = wantRoll < 0.3 ? 1 : wantRoll < 0.8 ? 2 : 3;
   const au = toUnits(a);
   const bu = toUnits(b);
   const mid = { x: ((au.x + bu.x) / 2) * 0.25, y: ((au.y + bu.y) / 2) * 0.25 };
@@ -362,7 +364,7 @@ function pickRidgeHub(
         const score =
           Math.abs(Math.abs(lateral) - want) * 1.6 +
           Math.hypot(u.x - mid.x, u.y - mid.y) * 0.4 +
-          rand() * 0.2;
+          rand() * 0.55;
         if (score < bestScore) {
           bestScore = score;
           best = p;
