@@ -20,19 +20,17 @@ export function getHillObject(
   hillColor: string,
   placement?: CenteredPlacementOptions
 ): Hill {
-    const [sizeMin, sizeMax] = placement?.sizeRange ?? [25, 45];
+    const [sizeMin, sizeMax] = placement?.sizeRange ?? [50, 70];
     const size = getRandom(rng, sizeMin, sizeMax);
     const { top, left } = placeDecor(rng, size, placement, {
         topMin: 34 - size / 2,
         topMax: 52 + size / 2,
-        leftMin: 10 + size / 2,
+        leftMin: 0 + size / 2,
         leftMax: 38 + size / 2,
     });
 
-    const imageIndex = getRandom(rng, 0, 3);
-    const color = shadeColor(hillColor, getRandom(rng, -35, -10))
-
-    const isFlipped = getRandom(rng, 0, 1) === 1;
+    const imageIndex = getRandom(rng, 0, 11);
+    const color = shadeColor(hillColor, getRandom(rng, -10, -10))
 
     return {
         type: 'hill',
@@ -41,7 +39,7 @@ export function getHillObject(
         size,
         top,
         left,
-        isFlipped,
+        isFlipped: false,
         color
     }
 }
