@@ -6,6 +6,7 @@ import { Mountain } from "@hexforge/common/interfaces/render/decor";
 import { Layer, Piece, STRAIGHT_LENGTH, UNIT } from "@hexforge/common/interfaces/render/pathTypes";
 import shadeColor from "../../colors/shadeColor";
 import getRandom, { Rng } from "../../utils/getRandom";
+import colorDictionary from "../../colors/colorDictionary";
 
 /** Hex square size used by DisplayPath / DisplayHexDecoration. */
 const HEX_SQUARE_W = 140;
@@ -64,14 +65,17 @@ function toMountain(
   const left = CENTER_X + sample.x - size / 2;
   const top = CENTER_Y + sample.y - size / 2;
 
+  const groundColor = colorDictionary.plants[getRandom(rng, 0, colorDictionary.plants.length - 1)]
+
   return {
     type: "mountain",
-    imageIndex: getRandom(rng, 0, 7),
+    imageIndex: getRandom(rng, 0, 2),
     hexIndex,
     size,
     top,
     left,
     color: shadeColor(mountainColor, getRandom(rng, -25, 25)),
+    groundColor: groundColor,
     isFlipped: getRandom(rng, 0, 1) === 1,
     isRemovable: isSpur,
   };

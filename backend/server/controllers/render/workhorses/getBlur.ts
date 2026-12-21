@@ -7,7 +7,7 @@ import getRandom, { Rng } from "../utils/getRandom";
 export default async (background: Terrain, colorPalette: ColorObject, rng: Rng): Promise<Blur[]> => {
     return new Promise(resolve => {
         let blurs: Blur[] = []
-        if (background === MARSH || background === FOREST || background === HILLS || background === MOUNTAINS) {
+        if (background === MARSH || background === FOREST || background === HILLS) {
             blurs = Array.from({ length: getRandom(rng, [1, 2, 2, 2, 2, 3]) }).map((_: any) => populateBlur(rng, colorPalette, background));
         } else {
             blurs = Array.from({ length: getRandom(rng, [0, 0, 0, 0, 0, 0, 0, 1, 1]) }).map((_: any) => populateBlur(rng, colorPalette))

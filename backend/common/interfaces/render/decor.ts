@@ -66,6 +66,7 @@ export interface Mountain extends DecorItem {
     top: number,
     left: number,
     color: string,
+    groundColor: string,
     isRemovable: boolean
 }
 

@@ -52,8 +52,17 @@
 
 .overlap-area.mountain {
     width: 100%;
-    height: 35%;
+    height: 25%;
     border-radius: 100%;
     left: 0;
-    bottom: 10px;
+    bottom: 0px;
+}
+
+.stacked-decor {
+    position: relative;
+}
+
+.stacked-decor > *:not(:first-child) {
+    position: absolute;
+    top: 0
 }
