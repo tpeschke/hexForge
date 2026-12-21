@@ -32,7 +32,7 @@ export default function TerrainOptions({
   setCoastlineToPaint,
   addLabel,
 }: Props) {
-  const [tab, setTab] = useState<0 | 1 | 2 | 3>(0);
+  const [tab, setTab] = useState<0 | 1 | 2 | 3>(1);
 
   const toggleTerrain = (terrain: Terrain, subtype?: SubtypeTypes) => {
     setIsPaintingPath(null);

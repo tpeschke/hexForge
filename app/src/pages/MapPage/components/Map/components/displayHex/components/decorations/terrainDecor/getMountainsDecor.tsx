@@ -13,14 +13,15 @@ interface Props extends Mountain {
     neighbors: number[];
 }
 
-export function MountainComponent({ hexIndex, neighbors, imageIndex, size, top, left, color, isFlipped, isRemovable }: Props): React.JSX.Element {
+export function MountainComponent({ hexIndex, neighbors, imageIndex, size, top, left, color, groundColor, isFlipped, isRemovable }: Props): React.JSX.Element {
     const { ref, left: x, top: y, visible, ready } = useHexPlacement<HTMLDivElement>(
         hexIndex, neighbors, { left, top }
     )
-
-    const mountain = mountains[imageIndex]
-    const tinted = useTintedImage(`${mountain}`, color);
-    useMapLoadUnit("paths", `mountain-${hexIndex}-${imageIndex}-${left}-${top}`, !!tinted && ready);
+    console.log(mountains)
+    const [foot, peak] = mountains[imageIndex]
+    const tintedFoot = useTintedImage(`${foot}`, groundColor);
+    const tintedPeak = useTintedImage(`${peak}`, color);
+    useMapLoadUnit("paths", `mountain-${hexIndex}-${imageIndex}-${left}-${top}`, !!tintedPeak && ready);
 
     return (
         <div
@@ -31,17 +32,29 @@ export function MountainComponent({ hexIndex, neighbors, imageIndex, size, top, 
                 position: "absolute",
                 transform: isFlipped ? "scaleX(-1)" : "none",
             }}>
-            {tinted && (
-                <img
-                    src={tinted}
-                    alt="mountains"
-                    draggable={false}
-                    style={{
-                        display: "block",
-                        width: `${size}px`,
-                        objectFit: "contain",
-                    }}
-                />
+            {(tintedPeak && tintedFoot) && (
+                <div className='stacked-decor'>
+                    <img
+                        src={tintedPeak}
+                        alt="mountains"
+                        draggable={false}
+                        style={{
+                            display: "block",
+                            width: `${size}px`,
+                            objectFit: "contain",
+                        }}
+                    />
+                    <img
+                        src={tintedFoot}
+                        alt="mountains"
+                        draggable={false}
+                        style={{
+                            display: "block",
+                            width: `${size}px`,
+                            objectFit: "contain",
+                        }}
+                    />
+                </div>
             )}
             <div ref={ref} className={"overlap-area mountain" + ` z-index-check-${hexIndex}`}></div>
         </div>
