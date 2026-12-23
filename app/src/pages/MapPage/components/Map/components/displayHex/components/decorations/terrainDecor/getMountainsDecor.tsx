@@ -42,9 +42,10 @@ export function MountainComponent({ hexIndex, neighbors, imageIndex, size, top, 
                             display: "block",
                             width: `${size}px`,
                             objectFit: "contain",
+                            maskImage: `url(${tintedFoot})`
                         }}
                     />
-                    <img
+                    {/* <img
                         src={tintedFoot}
                         alt="mountains"
                         draggable={false}
@@ -53,7 +54,7 @@ export function MountainComponent({ hexIndex, neighbors, imageIndex, size, top, 
                             width: `${size}px`,
                             objectFit: "contain",
                         }}
-                    />
+                    /> */}
                 </div>
             )}
             <div ref={ref} className={"overlap-area mountain" + ` z-index-check-${hexIndex}`}></div>
