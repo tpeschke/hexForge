@@ -31,7 +31,7 @@ function loadImage(src: string) {
     return pending;
 }
 
-/** Hide the peak wherever the foot is drawn, so the foot sits on the background. */
+/** Fade the peak out with the foot's alpha so the foot gradient stays intact. */
 function cutPeakWithFoot(peakSrc: string, footSrc: string) {
     const key = `${peakSrc}|${footSrc}`;
     let pending = cutPeaks.get(key);
@@ -42,21 +42,8 @@ function cutPeakWithFoot(peakSrc: string, footSrc: string) {
             canvas.height = peak.naturalHeight;
             const ctx = canvas.getContext('2d')!;
             ctx.drawImage(peak, 0, 0);
-
-            // The foot is only partly opaque, so turn its coverage into a solid cutout.
-            const mask = document.createElement('canvas');
-            mask.width = canvas.width;
-            mask.height = canvas.height;
-            const maskCtx = mask.getContext('2d')!;
-            maskCtx.drawImage(foot, 0, 0, mask.width, mask.height);
-            const pixels = maskCtx.getImageData(0, 0, mask.width, mask.height);
-            for (let i = 0; i < pixels.data.length; i += 4) {
-                pixels.data[i + 3] = pixels.data[i + 3] > 8 ? 255 : 0;
-            }
-            maskCtx.putImageData(pixels, 0, 0);
-
             ctx.globalCompositeOperation = 'destination-out';
-            ctx.drawImage(mask, 0, 0);
+            ctx.drawImage(foot, 0, 0, canvas.width, canvas.height);
             return canvas.toDataURL();
         });
         cutPeaks.set(key, pending);
