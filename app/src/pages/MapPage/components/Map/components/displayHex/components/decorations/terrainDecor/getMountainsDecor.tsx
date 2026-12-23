@@ -31,7 +31,7 @@ function loadImage(src: string) {
     return pending;
 }
 
-/** Fade the peak out with the foot's alpha so the foot gradient stays intact. */
+/** Cut the peak with a stronger foot mask so the terrain shows through the fade. */
 function cutPeakWithFoot(peakSrc: string, footSrc: string) {
     const key = `${peakSrc}|${footSrc}`;
     let pending = cutPeaks.get(key);
@@ -42,8 +42,21 @@ function cutPeakWithFoot(peakSrc: string, footSrc: string) {
             canvas.height = peak.naturalHeight;
             const ctx = canvas.getContext('2d')!;
             ctx.drawImage(peak, 0, 0);
+
+            // Foot alpha is low, so raise it for the cut and leave the fade in place.
+            const mask = document.createElement('canvas');
+            mask.width = canvas.width;
+            mask.height = canvas.height;
+            const maskCtx = mask.getContext('2d')!;
+            maskCtx.drawImage(foot, 0, 0, mask.width, mask.height);
+            const pixels = maskCtx.getImageData(0, 0, mask.width, mask.height);
+            for (let i = 3; i < pixels.data.length; i += 4) {
+                pixels.data[i] = Math.min(255, pixels.data[i] * 2);
+            }
+            maskCtx.putImageData(pixels, 0, 0);
+
             ctx.globalCompositeOperation = 'destination-out';
-            ctx.drawImage(foot, 0, 0, canvas.width, canvas.height);
+            ctx.drawImage(mask, 0, 0);
             return canvas.toDataURL();
         });
         cutPeaks.set(key, pending);
