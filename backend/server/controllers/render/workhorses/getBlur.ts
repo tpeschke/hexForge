@@ -64,7 +64,7 @@ function populateBlur(rng: Rng, colorPalette: ColorObject, background?: Terrain,
         left: background ? '15px' : getRandom(rng, -24, 24 - size) + 'px',
         opacity: getOpacity(background, weakBlur),
         color: getColors(rng, background, colorPalette),
-        blur: background ? 1 : Math.random() * (1 - 0.2) + 0.2,
+        blur: getBlur(background, weakBlur),
         isFlipped: getRandom(rng, 0, 1) === 1,
         rotate: getRandom(rng, 0, 360),
     }
@@ -77,4 +77,13 @@ function getOpacity(background?: Terrain, weakBlur?: boolean) {
         return Math.random() * (1 - 0.75) + 0.75
     }
     return Math.random() * (0.3 - 0.1) + 0.1
+}
+
+function getBlur(background?: Terrain, weakBlur?: boolean) {
+    if (weakBlur) {
+        return Math.random() * (1 - 0.9) + 0.9
+    } else if (background) {
+        return 1
+    }
+    return Math.random() * (1 - 0.2) + 0.2
 }

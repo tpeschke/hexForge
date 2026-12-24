@@ -20,7 +20,7 @@ export function getHillObject(
   hillColor: string,
   placement?: CenteredPlacementOptions
 ): Hill {
-    const [sizeMin, sizeMax] = placement?.sizeRange ?? [50, 70];
+    const [sizeMin, sizeMax] = placement?.sizeRange ?? [35, 80];
     const size = getRandom(rng, sizeMin, sizeMax);
     const { top, left } = placeDecor(rng, size, placement, {
         topMin: 34 - size / 2,
@@ -29,7 +29,7 @@ export function getHillObject(
         leftMax: 38 + size / 2,
     });
 
-    const imageIndex = getRandom(rng, 0, 4);
+    const imageIndex = getRandom(rng, 0, 6);
     const color = shadeColor(hillColor, getRandom(rng, -10, -10))
 
     return {

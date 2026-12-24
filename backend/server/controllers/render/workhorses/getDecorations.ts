@@ -149,7 +149,7 @@ export default async (rng: Rng, groundCover: GroundCover, hexIndex: number, colo
     } else if (background === FOREST) {
       resolve(Array.from({ length: getRandom(rng, 30, 35) }).reduce(getForestDecor(rng, hexIndex, [0, 1, 1, 2]), startingDecor));
     } else if (background === HILLS) {
-      resolve(Array.from({ length: getRandom(rng, 3, 5) }).reduce(getHillsDecor(rng, hexIndex, hillColor), startingDecor));
+      resolve(Array.from({ length: getRandom(rng, 4, 8) }).reduce(getHillsDecor(rng, hexIndex, hillColor), startingDecor));
     } else if (background === MOUNTAINS) {
       // Mountain ridges are drawn as paths, not decorations.
       resolve(startingDecor);
