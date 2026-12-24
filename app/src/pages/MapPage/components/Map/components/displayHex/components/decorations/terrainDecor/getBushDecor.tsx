@@ -30,7 +30,6 @@ export function BushComponent({ opacity, neighbors, hexIndex, size, top, left, c
                 left: `${x ?? left}px`,
                 position: "absolute",
                 transform: isFlipped ? "scaleX(-1)" : "none",
-                zIndex: 1
             }}>
             {tinted && (
                 <img
@@ -46,7 +45,7 @@ export function BushComponent({ opacity, neighbors, hexIndex, size, top, left, c
                     }}
                 />
             )}
-            <div ref={ref} className={"overlap-area bush"} style={{
+            <div ref={ref} className={"overlap-area bush z-index-check"} style={{
                 height: `${size}px`,
                 width: `${size}px`,
             }}></div>

@@ -62,7 +62,7 @@ function LandmarkImg({ hexIndex, image, colorInfo, isBase, imgIndex }: ImgProps)
             {tinted && (
                 <img
                     src={tinted}
-                    className={isBase ? `hex-${hexIndex}-landmark z-index-check-${hexIndex}` : ''}
+                    className={isBase ? `hex-${hexIndex}-landmark z-index-check` : ''}
                     alt="landmark"
                     draggable={false}
                     style={{

@@ -29,7 +29,6 @@ export function LongGrassComponent({ neighbors, hexIndex, size, top, left, color
                 left: `${x ?? left}px`,
                 position: "absolute",
                 transform: isFlipped ? "scaleX(-1)" : "none",
-                zIndex: 1
             }}>
             {tinted && (
                 <img
@@ -44,7 +43,7 @@ export function LongGrassComponent({ neighbors, hexIndex, size, top, left, color
                     }}
                 />
             )}
-            <div ref={ref} className={"overlap-area" + ` z-index-check-${hexIndex}`}></div>
+            <div ref={ref} className={"overlap-area z-index-check"}></div>
         </div>
     )
 }
