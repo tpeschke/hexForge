@@ -30,7 +30,6 @@ export function BigBushComponent({ neighbors, hexIndex, size, top, left, color, 
                 left: `${x ?? left}px`,
                 position: "absolute",
                 transform: isFlipped ? "scaleX(-1)" : "none",
-                zIndex: 1
             }}>
             {tinted && (
                 <img
