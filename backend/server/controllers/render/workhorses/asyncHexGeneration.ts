@@ -45,7 +45,8 @@ export default async function asyncHexGeneration(
                     paths?.mountains,
                     hexIndex,
                     createRng(seed * 10007 + hexIndex),
-                    colorPalette.mountainColor
+                    colorPalette.mountainColor,
+                    colorPalette.baseGroundColor
                 )
                 : [];
 

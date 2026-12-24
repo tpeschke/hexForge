@@ -20,6 +20,7 @@ export async function renderMap(request: RequestWithBody, response: Response) {
     const marshColors: [string, string] = [colorDictionary.water[0], colorDictionary.marshWater[getRandom(rng, 0, colorDictionary.marshWater.length - 1)]]
 
     const colorPalette: ColorObject = {
+        baseGroundColor: colorDictionary.grass[0],
         hillColor: colorDictionary.dirt[getRandom(rng, 0, colorDictionary.dirt.length - 1)],
         mountainColor: colorDictionary.stone[getRandom(rng, 0, colorDictionary.stone.length - 1)],
         marshColor: marshColors[1]

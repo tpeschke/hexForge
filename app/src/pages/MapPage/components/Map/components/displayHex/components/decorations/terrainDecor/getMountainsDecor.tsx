@@ -17,7 +17,7 @@ export function MountainComponent({ hexIndex, neighbors, imageIndex, size, top, 
     const { ref, left: x, top: y, visible, ready } = useHexPlacement<HTMLDivElement>(
         hexIndex, neighbors, { left, top }
     )
-    console.log(mountains)
+
     const [foot, peak] = mountains[imageIndex]
     const tintedFoot = useTintedImage(`${foot}`, groundColor);
     const tintedPeak = useTintedImage(`${peak}`, color);
@@ -35,17 +35,6 @@ export function MountainComponent({ hexIndex, neighbors, imageIndex, size, top, 
             {(tintedPeak && tintedFoot) && (
                 <div className='stacked-decor'>
                     <img
-                        src={tintedPeak}
-                        alt="mountains"
-                        draggable={false}
-                        style={{
-                            display: "block",
-                            width: `${size}px`,
-                            objectFit: "contain",
-                            maskImage: `url(${tintedFoot})`
-                        }}
-                    />
-                    {/* <img
                         src={tintedFoot}
                         alt="mountains"
                         draggable={false}
@@ -54,7 +43,17 @@ export function MountainComponent({ hexIndex, neighbors, imageIndex, size, top, 
                             width: `${size}px`,
                             objectFit: "contain",
                         }}
-                    /> */}
+                    />
+                    <img
+                        src={tintedPeak}
+                        alt="mountains"
+                        draggable={false}
+                        style={{
+                            display: "block",
+                            width: `${size}px`,
+                            objectFit: "contain",
+                        }}
+                    />
                 </div>
             )}
             <div ref={ref} className={"overlap-area mountain" + ` z-index-check-${hexIndex}`}></div>
