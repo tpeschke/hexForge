@@ -39,7 +39,7 @@ function MarshComponent({ neighbors, hexIndex, imageIndex, size, top, left, isFl
                     }}
                 />
             )}
-            <div className={"overlap-area marsh-grass z-index-check"}></div>
+            <div className={"overlap-area marsh-grass" + ` z-index-check-${hexIndex}`}></div>
         </div>
     )
 }

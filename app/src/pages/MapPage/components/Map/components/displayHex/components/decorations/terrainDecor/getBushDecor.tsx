@@ -45,7 +45,7 @@ export function BushComponent({ opacity, neighbors, hexIndex, size, top, left, c
                     }}
                 />
             )}
-            <div ref={ref} className={"overlap-area bush z-index-check"} style={{
+            <div ref={ref} className={"overlap-area bush" + ` z-index-check-${hexIndex}`} style={{
                 height: `${size}px`,
                 width: `${size}px`,
             }}></div>

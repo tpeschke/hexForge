@@ -44,7 +44,7 @@ export function BigBushComponent({ neighbors, hexIndex, size, top, left, color, 
                     }}
                 />
             )}
-            <div ref={ref} className={"overlap-area z-index-check"}></div>
+            <div ref={ref} className={"overlap-area" + ` z-index-check-${hexIndex}`}></div>
         </div>
     )
 }

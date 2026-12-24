@@ -8,7 +8,6 @@ import DisplayPath from "./components/path/DisplayPath";
 import DisplayWater from "./components/DisplayWater";
 import { getMapSize } from "../utils/multiplicationAmounts";
 import DisplayHexBorders from "./components/DisplayHexBorders";
-import { useDepthZIndex } from "./components/GeoUtils/depthSwap";
 import { RenderedMap } from "@hexforge/common/interfaces/map";
 import {
   SealClientSteps,
@@ -33,10 +32,6 @@ export default ({
     showHexOnDisplay
 }: Props) => {
     const { isMapReady } = useMapLoad();
-
-    // One pass for the whole map so trees, mountains, and other sprites share a
-    // stacking order based on their overlap-area feet, including across hexes.
-    useDepthZIndex(renderedMap?.hexes.length ?? 0, ["z-index-check"], { root: "#map" });
 
     const childComponents = useMemo(() => {
         if (!renderedMap) return null;

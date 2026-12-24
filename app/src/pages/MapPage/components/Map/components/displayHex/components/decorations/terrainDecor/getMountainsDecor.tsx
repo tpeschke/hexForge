@@ -56,7 +56,7 @@ export function MountainComponent({ hexIndex, neighbors, imageIndex, size, top, 
                     />
                 </div>
             )}
-            <div ref={ref} className={"overlap-area mountain z-index-check"}></div>
+            <div ref={ref} className={"overlap-area mountain" + ` z-index-check-${hexIndex}`}></div>
         </div>
     )
 }

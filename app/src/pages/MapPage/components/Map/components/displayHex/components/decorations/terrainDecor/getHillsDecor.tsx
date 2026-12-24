@@ -44,7 +44,7 @@ export function HillComponent({ neighbors, hexIndex, imageIndex, size, top, left
                     }}
                 />
             )}
-            <div ref={ref} className={"overlap-area hill z-index-check"}></div>
+            <div ref={ref} className={"overlap-area hill" + ` z-index-check-${hexIndex}`}></div>
         </div>
     )
 }
