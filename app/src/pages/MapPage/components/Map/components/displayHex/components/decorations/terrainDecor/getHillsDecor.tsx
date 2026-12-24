@@ -38,7 +38,6 @@ export function HillComponent({ neighbors, hexIndex, imageIndex, size, top, left
                     draggable={false}
                     style={{
                         display: "block",
-                        height: `${size}px`,
                         width: `${size}px`,
                         objectFit: "contain",
                     }}
