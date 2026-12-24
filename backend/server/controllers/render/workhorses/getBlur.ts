@@ -7,10 +7,8 @@ import getRandom, { Rng } from "../utils/getRandom";
 export default async (background: Terrain, colorPalette: ColorObject, rng: Rng): Promise<Blur[]> => {
     return new Promise(resolve => {
         let blurs: Blur[] = []
-        if (background === MARSH || background === FOREST) {
+        if (background === MARSH || background === FOREST || background === HILLS) {
             blurs = Array.from({ length: getRandom(rng, [1, 2, 2, 2, 2, 3]) }).map((_: any) => populateBlur(rng, colorPalette, background));
-        } else if (background === HILLS) {
-            blurs = Array.from({ length: getRandom(rng, [1, 2, 2, 2, 2, 3]) }).map((_: any) => populateBlur(rng, colorPalette, background, true));
         } else {
             blurs = Array.from({ length: getRandom(rng, [0, 0, 0, 0, 0, 0, 0, 1, 1]) }).map((_: any) => populateBlur(rng, colorPalette))
         }
@@ -53,7 +51,7 @@ function populateTexture(rng: Rng): Blur {
     }
 }
 
-function populateBlur(rng: Rng, colorPalette: ColorObject, background?: Terrain, weakBlur?: boolean): Blur {
+function populateBlur(rng: Rng, colorPalette: ColorObject, background?: Terrain): Blur {
     const size = background ? getRandom(rng, 90, 110) : getRandom(rng, 350, 500)
 
     return {
@@ -62,27 +60,23 @@ function populateBlur(rng: Rng, colorPalette: ColorObject, background?: Terrain,
         size,
         top: background ? '15px' : getRandom(rng, -24, 24 - size) + 'px',
         left: background ? '15px' : getRandom(rng, -24, 24 - size) + 'px',
-        opacity: getOpacity(background, weakBlur),
+        opacity: getOpacity(background),
         color: getColors(rng, background, colorPalette),
-        blur: getBlur(background, weakBlur),
+        blur: getBlur(background),
         isFlipped: getRandom(rng, 0, 1) === 1,
         rotate: getRandom(rng, 0, 360),
     }
 }
 
-function getOpacity(background?: Terrain, weakBlur?: boolean) {
-    if (weakBlur) {
-        return Math.random() * (.75 - 0.5) + 0.5
-    } else if (background) {
+function getOpacity(background?: Terrain) {
+    if (background) {
         return Math.random() * (1 - 0.75) + 0.75
     }
     return Math.random() * (0.3 - 0.1) + 0.1
 }
 
-function getBlur(background?: Terrain, weakBlur?: boolean) {
-    if (weakBlur) {
-        return Math.random() * (1 - 0.9) + 0.9
-    } else if (background) {
+function getBlur(background?: Terrain) {
+    if (background) {
         return 1
     }
     return Math.random() * (1 - 0.2) + 0.2
