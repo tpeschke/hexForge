@@ -143,7 +143,7 @@ export default async (rng: Rng, groundCover: GroundCover, hexIndex: number, colo
     } else if (background === PLAINS) {
       resolve(Array.from({ length: getRandom(rng, [0, 1, 1, 1, 2]) }).reduce(getPlainsDecor(rng, hexIndex), startingDecor));
     } else if (background === MARSH) {
-      resolve(Array.from({ length: getRandom(rng, 8, 12) }).reduce(getMarshDecor(rng, hexIndex), startingDecor));
+      resolve(Array.from({ length: getRandom(rng, 8, 10) }).reduce(getMarshDecor(rng, hexIndex), startingDecor));
     } else if (background === FOREST && subtype === LIGHT) {
       resolve(Array.from({ length: getRandom(rng, 8, 10) }).reduce(getForestDecor(rng, hexIndex, [1, 1, 2, 2, 3, 3, 4]), startingDecor));
     } else if (background === FOREST) {

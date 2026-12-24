@@ -5,44 +5,28 @@ import { CenteredPlacementOptions, placeDecor } from "./decorPlacement";
 
 export default (rng: Rng, hexIndex: number, placement?: CenteredPlacementOptions) => {
     return (marsh: DecorItem[], _: any): DecorItem[] => {
-        const mainClump = getGrassObject(rng, hexIndex, placement)
-
-        const otherClump = Array.from({
-          length: placement?.maxRadius != null
-            ? getRandom(rng, [0, 1, 1, 2])
-            : getRandom(rng, [1, 2, 2, 3]),
-        }).map((_, index) => {
-            return getGrassObject(rng, hexIndex, placement, mainClump.top, mainClump.left)
-        })
-        
-        return [...marsh, mainClump, ...otherClump]
+        return [...marsh, getGrassObject(rng, hexIndex, placement)]
     }
 }
 
 function getGrassObject(
-  rng: Rng,
-  hexIndex: number,
-  placement?: CenteredPlacementOptions,
-  parentClumpTop?: number,
-  parentClumpLeft?: number
+    rng: Rng,
+    hexIndex: number,
+    placement?: CenteredPlacementOptions,
 ): Marsh {
-    const [sizeMin, sizeMax] = placement?.sizeRange ?? [10, 25];
+    const [sizeMin, sizeMax] = placement?.sizeRange ?? [10, 15];
     const size = getRandom(rng, sizeMin, sizeMax);
     let top: number;
     let left: number;
-    if (parentClumpTop != null && parentClumpLeft != null) {
-        top = getRandom(rng, parentClumpTop - 7, parentClumpTop + 7);
-        left = getRandom(rng, parentClumpLeft - 7, parentClumpLeft + 7);
-    } else {
-        ({ top, left } = placeDecor(rng, size, placement, {
-            topMin: 32 - size / 2,
-            topMax: 70 + size / 2,
-            leftMin: 32 + size / 2,
-            leftMax: 70 + size / 2,
-        }));
-    }
 
-    const imageIndex = getRandom(rng, 0, 13);
+    ({ top, left } = placeDecor(rng, size, placement, {
+        topMin: 32 - size,
+        topMax: 70,
+        leftMin: 34,
+        leftMax: 70 + size,
+    }));
+
+    const imageIndex = getRandom(rng, 0, 3);
 
     const isFlipped = getRandom(rng, 0, 1) === 1;
 

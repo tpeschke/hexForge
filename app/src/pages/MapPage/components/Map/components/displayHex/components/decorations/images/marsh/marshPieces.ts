@@ -1,16 +1,6 @@
+import marshGrass0 from './marshGrass0.png'
 import marshGrass1 from './marshGrass1.png'
 import marshGrass2 from './marshGrass2.png'
 import marshGrass3 from './marshGrass3.png'
-import marshGrass4 from './marshGrass4.png'
-import marshGrass5 from './marshGrass5.png'
-import marshGrass6 from './marshGrass6.png'
-import marshGrass7 from './marshGrass7.png'
-import marshGrass8 from './marshGrass8.png'
-import marshGrass9 from './marshGrass9.png'
-import marshGrass10 from './marshGrass10.png'
-import marshGrass11 from './marshGrass11.png'
-import marshGrass12 from './marshGrass12.png'
-import marshGrass13 from './marshGrass13.png'
-import marshGrass14 from './marshGrass14.png'
 
-export const marshGrasses = [marshGrass1, marshGrass2, marshGrass3, marshGrass4, marshGrass5, marshGrass6, marshGrass7, marshGrass8, marshGrass9, marshGrass10, marshGrass11, marshGrass12, marshGrass13, marshGrass14]
+export const marshGrasses = [marshGrass0, marshGrass1, marshGrass2, marshGrass3]

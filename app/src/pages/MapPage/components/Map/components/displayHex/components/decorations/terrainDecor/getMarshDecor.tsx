@@ -33,7 +33,6 @@ function MarshComponent({ neighbors, hexIndex, imageIndex, size, top, left, isFl
                     draggable={false}
                     style={{
                         display: "block",
-                        width: `auto`,
                         height: `${size}px`,
                         objectFit: "contain",
                     }}
