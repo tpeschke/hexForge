@@ -25,7 +25,7 @@ export default function DisplayHexBorders({
 
     return (
         <div
-            className="hex painting"
+            className="hex display-hex-border"
             style={{
                 left: `${left}px`,
                 top: `${top}px`,
