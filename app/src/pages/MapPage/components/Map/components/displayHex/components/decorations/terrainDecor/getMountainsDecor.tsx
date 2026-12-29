@@ -23,7 +23,7 @@ interface Props extends Mountain {
 export function MountainComponent({ hexIndex, neighbors, imageIndex, size, top, left, color, groundColor, isFlipped, isRemovable }: Props): React.JSX.Element {
     const [scale, setScale] = useState(1);
 
-    // Paths must clear the painted foot. Peaks may cover a road or river.
+    // The overlap area is the foot. Peaks may cover a road or river.
     const { ref, left: x, top: y, visible, ready, offset } = useHexPlacement<HTMLDivElement>(
         hexIndex, neighbors, {
             left,

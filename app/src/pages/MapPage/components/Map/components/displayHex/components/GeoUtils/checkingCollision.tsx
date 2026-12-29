@@ -310,102 +310,6 @@ function spriteHitsSvgShape(
   );
 }
 
-function isMountainFoot(sprite: Element): boolean {
-  return sprite.classList.contains("overlap-area") && sprite.classList.contains("mountain");
-}
-
-function mountainImages(sprite: Element): HTMLImageElement[] {
-  return Array.from(sprite.parentElement?.querySelectorAll("img") ?? [])
-    .filter((img): img is HTMLImageElement => img instanceof HTMLImageElement);
-}
-
-const opaqueSampleCache = new WeakMap<AlphaMask, Point[]>();
-
-// Mask-pixel samples of opaque art. Mountain masks are much larger than the
-// sprite on screen, so stride follows the mask size instead of every pixel.
-function opaqueSamples(mask: AlphaMask): Point[] {
-  const cached = opaqueSampleCache.get(mask);
-  if (cached) return cached;
-  const samples: Point[] = [];
-  const stride = Math.max(2, Math.round(Math.max(mask.w, mask.h) / 48));
-  for (let y = 0; y < mask.h; y += stride) {
-    for (let x = 0; x < mask.w; x += stride) {
-      if (mask.data[y * mask.w + x] >= ALPHA_THRESHOLD) samples.push({ x, y });
-    }
-  }
-  opaqueSampleCache.set(mask, samples);
-  return samples;
-}
-
-type MountainPaint = { img: HTMLImageElement; mask: AlphaMask | null };
-
-// The foot is the first stacked image. Peaks may cover a path; only the foot has to clear it.
-// undefined = the foot image or its pixels are not ready yet
-function mountainFootPaintOf(sprite: Element): MountainPaint | undefined {
-  const img = mountainImages(sprite)[0];
-  if (!img) return undefined;
-  const mask = maskOf(img);
-  if (mask === undefined) return undefined;
-  return { img, mask };
-}
-
-function shiftedRectOf(el: Element, shift: Point): ScreenRect {
-  const r = el.getBoundingClientRect();
-  return {
-    left: r.left + shift.x,
-    top: r.top + shift.y,
-    right: r.right + shift.x,
-    bottom: r.bottom + shift.y,
-  };
-}
-
-function rectsSeparated(box: ScreenRect, other: DOMRect, pad: number): boolean {
-  return box.right <= other.left - pad
-    || box.left >= other.right + pad
-    || box.bottom <= other.top - pad
-    || box.top >= other.bottom + pad;
-}
-
-function mountainHitsSvg(
-  paint: MountainPaint,
-  shape: SVGGeometryElement,
-  shift: Point,
-  hit: SvgHitShape,
-): boolean {
-  const { img, mask } = paint;
-  const shapeBox = shape.getBoundingClientRect();
-  const box = shiftedRectOf(img, shift);
-  if (rectsSeparated(box, shapeBox, hit.radius || 1)) return false;
-  if (!mask) {
-    // Pixels unreadable: keep the foot image box off the stroke.
-    return hit.segs.some(seg => segmentRectDistance(seg, box) <= (hit.radius || 1));
-  }
-  const frame = getFrame(img);
-  frame.cx += shift.x;
-  frame.cy += shift.y;
-  if (!frame.w || !frame.h) return false;
-  // Samples are spaced across the mask. A thin foot can cross a stroke between
-  // two samples, so the hit radius includes that gap.
-  const stride = Math.max(2, Math.round(Math.max(mask.w, mask.h) / 48));
-  const spacing = Math.hypot((stride / mask.w) * frame.w, (stride / mask.h) * frame.h);
-  const reach = hit.radius + spacing;
-  for (const sample of opaqueSamples(mask)) {
-    const p = toScreen(frame, ((sample.x + 0.5) / mask.w) * frame.w, ((sample.y + 0.5) / mask.h) * frame.h);
-    if (hit.segs.some(seg => pointSegmentDistance(p.x, p.y, seg) <= reach)) return true;
-    if (
-      hit.fill && hit.inv &&
-      p.x >= shapeBox.left && p.x <= shapeBox.right &&
-      p.y >= shapeBox.top && p.y <= shapeBox.bottom &&
-      shape.isPointInFill(new DOMPoint(p.x, p.y).matrixTransform(hit.inv))
-    ) return true;
-  }
-  return false;
-}
-
-function mountainHitsBridge(paint: MountainPaint, bridge: Element, shift: Point): boolean {
-  return !rectsSeparated(shiftedRectOf(paint.img, shift), bridge.getBoundingClientRect(), 1);
-}
-
 /**
  * Cheap reject before the stroke test. A line or polyline bbox often excludes
  * the stroke, so a foot sitting on the painted road can miss a raw box overlap.
@@ -644,29 +548,14 @@ export function useOverlapsClasses<T extends HTMLElement = HTMLDivElement>(
       // true / false, or undefined while a needed image is still loading
       const collidesAt = (shift: Point): boolean | undefined => {
         let loading = false;
-        const mountain = isMountainFoot(node);
-        const paint = mountain ? mountainFootPaintOf(node) : null;
-        if (mountain && paint === undefined && targets.some(el =>
-          el instanceof SVGGeometryElement || el.classList.contains("path-bridge")
-        )) return undefined;
-
         for (const el of targets) {
-          if (mountain && paint && el.classList.contains("path-bridge")) {
-            if (mountainHitsBridge(paint, el, shift)) return true;
-            continue;
-          }
           if (el instanceof SVGGeometryElement) {
             let hit = svgCache.get(el);
             if (hit === undefined) {
               hit = svgHitShape(el);
               svgCache.set(el, hit);
             }
-            if (!hit) continue;
-            if (mountain && paint) {
-              if (mountainHitsSvg(paint, el, shift, hit)) return true;
-              continue;
-            }
-            if (!svgMayOverlap(node, el, shift, hit)) continue;
+            if (!hit || !svgMayOverlap(node, el, shift, hit)) continue;
             if (spriteHitsSvgShape(node, el, shift, hit)) return true;
             continue;
           }
