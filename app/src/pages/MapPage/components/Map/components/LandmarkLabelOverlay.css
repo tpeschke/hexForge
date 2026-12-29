@@ -1,0 +1,29 @@
+.landmark-label-overlay {
+  position: absolute;
+  width: var(--s);
+  aspect-ratio: 1 / cos(30deg);
+  z-index: 20;
+  pointer-events: none;
+}
+
+.landmark-label-overlay input {
+  pointer-events: auto;
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  transform: translateX(-50%);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: unset;
+  border-radius: 0;
+  background: transparent;
+  color: white;
+  text-align: center;
+  text-shadow: 0px 0px 4px #000, 0px 0px 4px #000;
+  outline: none;
+}
+
+.landmark-label-overlay input:hover {
+  border-bottom: 1px solid white
+}

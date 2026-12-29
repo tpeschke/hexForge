@@ -96,6 +96,9 @@ export default function updateHexStyles(
         ...hex.groundCover,
         background: background.background,
         landmark: keptLandmark,
+        // Water / marsh over a lake drops the landmark and its name. City /
+        // Ruins (and their names) stay when terrain is painted over them.
+        landmarkLabel: keptLandmark ? hex.groundCover.landmarkLabel : undefined,
         // Always replace subtype — painting plain Water / Plains must clear
         // Island / Large Island / Archipelago, not leave the old one behind.
         subtype: background.subtype,
@@ -125,6 +128,7 @@ export function updateLandmarkHexStyle(
         groundCover: {
           ...hex.groundCover,
           landmark: null,
+          landmarkLabel: undefined,
           // Drop lake coastline with the landmark; island coastline stays on
           // water-island hexes that never used this field for ponds.
           islandCoastline: isLakeLandmark(hex.groundCover.landmark)
@@ -151,6 +155,9 @@ export function updateLandmarkHexStyle(
       groundCover: {
         ...hex.groundCover,
         landmark,
+        // First paint starts with an empty name. Switching City / Ruins /
+        // Lake / Lakes on the same hex keeps the existing name.
+        landmarkLabel: hex.groundCover.landmarkLabel ?? "",
         // Switching away from a lake landmark clears its coastline value.
         // Lake → Lakes (or vice versa) keeps the painted roughness.
         islandCoastline:
@@ -159,6 +166,22 @@ export function updateLandmarkHexStyle(
             : wasLake
               ? undefined
               : hex.groundCover.islandCoastline,
+      },
+    };
+  };
+}
+
+/** Set a landmark's name without going through paint-on-hover terrain updates. */
+export function updateLandmarkLabel(id: string, landmarkLabel: string) {
+  return (hex: HexInfo): HexInfo => {
+    if (hex.id !== id) return hex;
+    if (!hex.groundCover.landmark) return hex;
+
+    return {
+      ...hex,
+      groundCover: {
+        ...hex.groundCover,
+        landmarkLabel,
       },
     };
   };

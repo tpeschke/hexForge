@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createInitialHexes } from "../utilities/createInitialHexes";
 import updateHexStyles, {
   updateLandmarkHexStyle,
+  updateLandmarkLabel as applyLandmarkLabel,
 } from "../utilities/updateHexStyles";
 import addPaths from "../utilities/updatePaths/addPaths";
 import deletePaths from "../utilities/updatePaths/deletePaths";
@@ -44,7 +45,7 @@ function sanitizeCoastalFacings(
 }
 
 type HookReturn = [
-  [HexInfo[], Function],
+  [HexInfo[], Function, Function],
   [
     boolean,
     Function,
@@ -198,8 +199,12 @@ export default function hexHooks(
     }
   };
 
+  const updateLandmarkLabel = (id: string, landmarkLabel: string) => {
+    setRawHexes((hexes) => hexes.map(applyLandmarkLabel(id, landmarkLabel)));
+  };
+
   return [
-    [rawHexes, updateHex],
+    [rawHexes, updateHex, updateLandmarkLabel],
     [
       isPainting,
       setIsPainting,

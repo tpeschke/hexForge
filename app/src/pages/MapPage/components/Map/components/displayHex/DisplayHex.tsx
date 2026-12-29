@@ -103,6 +103,32 @@ export default ({
                         />
                     ))
                 }
+                {
+                    hexes.map((hex) => {
+                        const name = hex.groundCover.landmarkLabel?.trim() ?? ""
+                        if (!hex.groundCover.landmark || !name) return null
+
+                        // Same display square origin as DisplayHexDecoration
+                        // (108 / 31 stagger, 140×133). Center the name under
+                        // the landmark, below the city/ruins sprite or lake.
+                        const isOddRow = Math.ceil((hex.index + 1) / hexesPerRow) % 2
+                        const squareLeft = (hex.index % hexesPerRow) * 108 + (!isOddRow ? 13 : -41)
+                        const squareTop = Math.floor(hex.index / hexesPerRow) * 31 - 35
+
+                        return (
+                            <h3
+                                key={`${hex.id}-landmark-label`}
+                                className="landmark-label white"
+                                style={{
+                                    left: `${squareLeft + 70}px`,
+                                    top: `${squareTop + 100}px`,
+                                }}
+                            >
+                                {name}
+                            </h3>
+                        )
+                    })
+                }
                 <SealClientSteps renderKey={seed} />
             </>
         )
