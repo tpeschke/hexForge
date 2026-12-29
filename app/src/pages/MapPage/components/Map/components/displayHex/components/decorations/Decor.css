@@ -50,7 +50,7 @@
     bottom: 0px;
 }
 
-/* Foot art covers about the bottom 40–66% of the sprite. Water and landmark checks use this foot. */
+/* Foot art covers about the bottom 40–66% of the sprite. Path, water, and landmark checks use this foot. */
 .overlap-area.mountain {
     width: 100%;
     height: 66%;

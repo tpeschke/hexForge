@@ -23,7 +23,7 @@ interface Props extends Mountain {
 export function MountainComponent({ hexIndex, neighbors, imageIndex, size, top, left, color, groundColor, isFlipped, isRemovable }: Props): React.JSX.Element {
     const [scale, setScale] = useState(1);
 
-    // Paths must clear the painted mountain. The foot box still handles water and landmarks.
+    // Paths must clear the painted foot. Peaks may cover a road or river.
     const { ref, left: x, top: y, visible, ready, offset } = useHexPlacement<HTMLDivElement>(
         hexIndex, neighbors, {
             left,
@@ -38,7 +38,7 @@ export function MountainComponent({ hexIndex, neighbors, imageIndex, size, top, 
         setScale(1);
     }, [hexIndex, imageIndex, left, top, size]);
 
-    // Move first. If the painted mountain still has nowhere to go, shrink toward the base and search again.
+    // Move first. If the foot still has nowhere to go, shrink toward the base and search again.
     useEffect(() => {
         if (!ready || offset !== null || scale <= MIN_MOUNTAIN_SCALE) return;
         setScale(current => Math.max(MIN_MOUNTAIN_SCALE, Math.round((current - 0.1) * 10) / 10));

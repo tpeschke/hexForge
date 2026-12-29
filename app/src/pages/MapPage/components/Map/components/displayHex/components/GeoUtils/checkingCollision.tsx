@@ -339,17 +339,14 @@ function opaqueSamples(mask: AlphaMask): Point[] {
 
 type MountainPaint = { img: HTMLImageElement; mask: AlphaMask | null };
 
-// undefined = images or pixels not ready yet
-function mountainPaintOf(sprite: Element): MountainPaint[] | undefined {
-  const images = mountainImages(sprite);
-  if (images.length < 2) return undefined;
-  const paint: MountainPaint[] = [];
-  for (const img of images) {
-    const mask = maskOf(img);
-    if (mask === undefined) return undefined;
-    paint.push({ img, mask });
-  }
-  return paint;
+// The foot is the first stacked image. Peaks may cover a path; only the foot has to clear it.
+// undefined = the foot image or its pixels are not ready yet
+function mountainFootPaintOf(sprite: Element): MountainPaint | undefined {
+  const img = mountainImages(sprite)[0];
+  if (!img) return undefined;
+  const mask = maskOf(img);
+  if (mask === undefined) return undefined;
+  return { img, mask };
 }
 
 function shiftedRectOf(el: Element, shift: Point): ScreenRect {
@@ -370,41 +367,43 @@ function rectsSeparated(box: ScreenRect, other: DOMRect, pad: number): boolean {
 }
 
 function mountainHitsSvg(
-  paint: MountainPaint[],
+  paint: MountainPaint,
   shape: SVGGeometryElement,
   shift: Point,
   hit: SvgHitShape,
 ): boolean {
+  const { img, mask } = paint;
   const shapeBox = shape.getBoundingClientRect();
-  for (const { img, mask } of paint) {
-    const box = shiftedRectOf(img, shift);
-    if (rectsSeparated(box, shapeBox, hit.radius || 1)) continue;
-    if (!mask) {
-      // Pixels unreadable: keep the painted image box off the stroke.
-      if (hit.segs.some(seg => segmentRectDistance(seg, box) <= (hit.radius || 1))) return true;
-      continue;
-    }
-    const frame = getFrame(img);
-    frame.cx += shift.x;
-    frame.cy += shift.y;
-    if (!frame.w || !frame.h) continue;
-    for (const sample of opaqueSamples(mask)) {
-      const p = toScreen(frame, ((sample.x + 0.5) / mask.w) * frame.w, ((sample.y + 0.5) / mask.h) * frame.h);
-      if (hit.segs.some(seg => pointSegmentDistance(p.x, p.y, seg) <= hit.radius)) return true;
-      if (
-        hit.fill && hit.inv &&
-        p.x >= shapeBox.left && p.x <= shapeBox.right &&
-        p.y >= shapeBox.top && p.y <= shapeBox.bottom &&
-        shape.isPointInFill(new DOMPoint(p.x, p.y).matrixTransform(hit.inv))
-      ) return true;
-    }
+  const box = shiftedRectOf(img, shift);
+  if (rectsSeparated(box, shapeBox, hit.radius || 1)) return false;
+  if (!mask) {
+    // Pixels unreadable: keep the foot image box off the stroke.
+    return hit.segs.some(seg => segmentRectDistance(seg, box) <= (hit.radius || 1));
+  }
+  const frame = getFrame(img);
+  frame.cx += shift.x;
+  frame.cy += shift.y;
+  if (!frame.w || !frame.h) return false;
+  // Samples are spaced across the mask. A thin foot can cross a stroke between
+  // two samples, so the hit radius includes that gap.
+  const stride = Math.max(2, Math.round(Math.max(mask.w, mask.h) / 48));
+  const spacing = Math.hypot((stride / mask.w) * frame.w, (stride / mask.h) * frame.h);
+  const reach = hit.radius + spacing;
+  for (const sample of opaqueSamples(mask)) {
+    const p = toScreen(frame, ((sample.x + 0.5) / mask.w) * frame.w, ((sample.y + 0.5) / mask.h) * frame.h);
+    if (hit.segs.some(seg => pointSegmentDistance(p.x, p.y, seg) <= reach)) return true;
+    if (
+      hit.fill && hit.inv &&
+      p.x >= shapeBox.left && p.x <= shapeBox.right &&
+      p.y >= shapeBox.top && p.y <= shapeBox.bottom &&
+      shape.isPointInFill(new DOMPoint(p.x, p.y).matrixTransform(hit.inv))
+    ) return true;
   }
   return false;
 }
 
-function mountainHitsBridge(paint: MountainPaint[], bridge: Element, shift: Point): boolean {
-  const bridgeBox = bridge.getBoundingClientRect();
-  return paint.some(({ img }) => !rectsSeparated(shiftedRectOf(img, shift), bridgeBox, 1));
+function mountainHitsBridge(paint: MountainPaint, bridge: Element, shift: Point): boolean {
+  return !rectsSeparated(shiftedRectOf(paint.img, shift), bridge.getBoundingClientRect(), 1);
 }
 
 /**
@@ -646,7 +645,7 @@ export function useOverlapsClasses<T extends HTMLElement = HTMLDivElement>(
       const collidesAt = (shift: Point): boolean | undefined => {
         let loading = false;
         const mountain = isMountainFoot(node);
-        const paint = mountain ? mountainPaintOf(node) : null;
+        const paint = mountain ? mountainFootPaintOf(node) : null;
         if (mountain && paint === undefined && targets.some(el =>
           el instanceof SVGGeometryElement || el.classList.contains("path-bridge")
         )) return undefined;
