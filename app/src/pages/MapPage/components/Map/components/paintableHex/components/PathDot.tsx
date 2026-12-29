@@ -1,5 +1,9 @@
 import { PathFacingOptions, PathTypeObject } from "@hexforge/common/interfaces/hex";
-import { PAINT_PATH_COLORS } from "@hexforge/common/utilities/path/pathScene";
+import {
+  PAINT_PATH_COLORS,
+  PAINT_ROAD_STROKE_WIDTH,
+  ROAD_DASHARRAY,
+} from "@hexforge/common/utilities/path/pathScene";
 
 interface Props {
   paths: PathFacingOptions[] | undefined;
@@ -83,8 +87,14 @@ export default function PathDot({
 
   const width =
     strokeWidth ??
-    (pathType === "islands" ? ISLAND_CHAIN_STROKE : STROKE_WIDTH);
+    (pathType === "islands"
+      ? ISLAND_CHAIN_STROKE
+      : pathType === "roads"
+        ? PAINT_ROAD_STROKE_WIDTH
+        : STROKE_WIDTH);
   const isIslandChain = pathType === "islands";
+  const isRoad = pathType === "roads";
+  const dasharray = isRoad ? ROAD_DASHARRAY : undefined;
   const extent = Math.max(EDGE_LENGTH + width / 2 + 4, VERTEX_LENGTH + 2);
   const color = colorOverride ?? PAINT_PATH_COLORS[pathType];
   const pieceClass = hexIndex ? ` hex-path-${hexIndex}` : "";
@@ -128,15 +138,18 @@ export default function PathDot({
                   stroke={color}
                   strokeWidth={width}
                   strokeLinecap="round"
+                  strokeDasharray={dasharray}
                 />
               ))}
-              <circle
-                className={"path-junction" + pieceClass}
-                cx={0}
-                cy={0}
-                r={width * 0.5}
-                fill={color}
-              />
+              {!isRoad && (
+                <circle
+                  className={"path-junction" + pieceClass}
+                  cx={0}
+                  cy={0}
+                  r={width * 0.5}
+                  fill={color}
+                />
+              )}
             </>
           ) : (
             <path
@@ -151,6 +164,7 @@ export default function PathDot({
               strokeWidth={width}
               strokeLinecap="round"
               strokeLinejoin="round"
+              strokeDasharray={dasharray}
             />
           )}
         </g>
