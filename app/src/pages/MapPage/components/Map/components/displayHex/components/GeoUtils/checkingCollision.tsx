@@ -14,8 +14,31 @@ const listeners = new Set<() => void>();
 let observer: MutationObserver | null = null;
 let pendingFrame = 0;
 
+function styleWithout(style: string, props: string[]): string {
+  return style
+    .split(";")
+    .map(part => part.trim())
+    .filter(part => part && !props.some(prop => part.toLowerCase().startsWith(prop + ":")))
+    .sort()
+    .join(";");
+}
+
+/** Depth writes z-index, and zoom only scales an ancestor. Neither should move sprites. */
+function isIgnorableMutation(record: MutationRecord): boolean {
+  if (record.type !== "attributes" || record.attributeName !== "style") return false;
+  const el = record.target as HTMLElement;
+  const next = el.getAttribute("style") ?? "";
+  const prev = record.oldValue ?? "";
+  if (styleWithout(prev, ["z-index"]) === styleWithout(next, ["z-index"])) return true;
+  const map = document.getElementById("map");
+  return !!map
+    && el.contains(map)
+    && styleWithout(prev, ["transform", "transform-origin"]) === styleWithout(next, ["transform", "transform-origin"]);
+}
+
 /** Schedules every subscribed check to re-run on the next animation frame. */
-function notify() {
+function notify(records?: MutationRecord[]) {
+  if (records?.length && records.every(isIgnorableMutation)) return;
   if (pendingFrame) return;
   pendingFrame = requestAnimationFrame(() => {
     pendingFrame = 0;
@@ -31,6 +54,7 @@ function subscribe(fn: () => void) {
       childList: true,
       subtree: true,
       attributes: true,
+      attributeOldValue: true,
       attributeFilter: ["style", "class", "src"],
     });
   }
@@ -158,13 +182,249 @@ function anySpritePoint(sprite: Frame, test: (screenPoint: Point) => boolean, st
   return false;
 }
 
-function spriteHitsSvgShape(sprite: Element, shape: SVGGeometryElement, shift: Point): boolean {
+type ScreenRect = { left: number; top: number; right: number; bottom: number };
+type ScreenSeg = { ax: number; ay: number; bx: number; by: number };
+type SvgHitShape = { fill: boolean; inv: DOMMatrix | null; segs: ScreenSeg[]; radius: number };
+
+const STROKE_CLEARANCE = 1.5; // map px of gap kept between a sprite and a path stroke
+
+function shiftedRect(el: Element, shift: Point): ScreenRect {
+  const r = el.getBoundingClientRect();
+  return {
+    left: r.left + shift.x,
+    top: r.top + shift.y,
+    right: r.right + shift.x,
+    bottom: r.bottom + shift.y,
+  };
+}
+
+function pointRectDistance(px: number, py: number, r: ScreenRect): number {
+  const dx = px < r.left ? r.left - px : px > r.right ? px - r.right : 0;
+  const dy = py < r.top ? r.top - py : py > r.bottom ? py - r.bottom : 0;
+  return Math.hypot(dx, dy);
+}
+
+function pointSegmentDistance(px: number, py: number, s: ScreenSeg): number {
+  const dx = s.bx - s.ax;
+  const dy = s.by - s.ay;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - s.ax) * dx + (py - s.ay) * dy) / len2));
+  return Math.hypot(px - (s.ax + dx * t), py - (s.ay + dy * t));
+}
+
+function segmentsIntersect(a: ScreenSeg, b: ScreenSeg): boolean {
+  const cross = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number) =>
+    (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+  const d1 = cross(a.ax, a.ay, a.bx, a.by, b.ax, b.ay);
+  const d2 = cross(a.ax, a.ay, a.bx, a.by, b.bx, b.by);
+  const d3 = cross(b.ax, b.ay, b.bx, b.by, a.ax, a.ay);
+  const d4 = cross(b.ax, b.ay, b.bx, b.by, a.bx, a.by);
+  return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+}
+
+function segmentHitsRect(s: ScreenSeg, r: ScreenRect): boolean {
+  const inside = (x: number, y: number) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  if (inside(s.ax, s.ay) || inside(s.bx, s.by)) return true;
+  const edges: ScreenSeg[] = [
+    { ax: r.left, ay: r.top, bx: r.right, by: r.top },
+    { ax: r.right, ay: r.top, bx: r.right, by: r.bottom },
+    { ax: r.right, ay: r.bottom, bx: r.left, by: r.bottom },
+    { ax: r.left, ay: r.bottom, bx: r.left, by: r.top },
+  ];
+  return edges.some(edge => segmentsIntersect(s, edge));
+}
+
+function segmentRectDistance(s: ScreenSeg, r: ScreenRect): number {
+  if (segmentHitsRect(s, r)) return 0;
+  return Math.min(
+    pointRectDistance(s.ax, s.ay, r),
+    pointRectDistance(s.bx, s.by, r),
+    pointSegmentDistance(r.left, r.top, s),
+    pointSegmentDistance(r.right, r.top, s),
+    pointSegmentDistance(r.right, r.bottom, s),
+    pointSegmentDistance(r.left, r.bottom, s),
+  );
+}
+
+function screenPoint(ctm: DOMMatrix, x: number, y: number): Point {
+  const p = new DOMPoint(x, y).matrixTransform(ctm);
+  return { x: p.x, y: p.y };
+}
+
+// Path geometry in screen space. Dash gaps are ignored so a road is a solid corridor.
+function strokeSegments(shape: SVGGeometryElement, ctm: DOMMatrix): ScreenSeg[] {
+  const points: Point[] = [];
+  if (shape instanceof SVGLineElement) {
+    points.push(screenPoint(ctm, shape.x1.baseVal.value, shape.y1.baseVal.value));
+    points.push(screenPoint(ctm, shape.x2.baseVal.value, shape.y2.baseVal.value));
+  } else if (shape instanceof SVGPolylineElement || shape instanceof SVGPolygonElement) {
+    for (const p of Array.from(shape.points)) points.push(screenPoint(ctm, p.x, p.y));
+  } else {
+    const length = shape.getTotalLength();
+    const steps = Math.max(2, Math.ceil(length / 2));
+    for (let i = 0; i <= steps; i++) {
+      const p = shape.getPointAtLength((i / steps) * length);
+      points.push(screenPoint(ctm, p.x, p.y));
+    }
+  }
+  const segs: ScreenSeg[] = [];
+  for (let i = 1; i < points.length; i++) {
+    segs.push({ ax: points[i - 1].x, ay: points[i - 1].y, bx: points[i].x, by: points[i].y });
+  }
+  return segs;
+}
+
+function svgHitShape(shape: SVGGeometryElement): SvgHitShape | null {
   const ctm = shape.getScreenCTM();
-  if (!ctm) return false;
-  const inv = ctm.inverse();
+  if (!ctm) return null;
+  const style = getComputedStyle(shape);
+  const strokeWidth = parseFloat(style.strokeWidth) || 0;
+  const scale = Math.hypot(ctm.a, ctm.b) || 1;
+  const stroked = style.stroke !== "none" && strokeWidth > 0;
+  const strokeOnly = shape instanceof SVGLineElement || shape instanceof SVGPolylineElement;
+  const filled = !strokeOnly && style.fill !== "none";
+  return {
+    fill: filled,
+    inv: filled ? ctm.inverse() : null,
+    segs: stroked ? strokeSegments(shape, ctm) : [],
+    radius: stroked ? (strokeWidth / 2 + STROKE_CLEARANCE) * scale : 0,
+  };
+}
+
+function spriteHitsSvgShape(
+  sprite: Element,
+  shape: SVGGeometryElement,
+  shift: Point,
+  cached?: SvgHitShape | null,
+): boolean {
+  const hit = cached === undefined ? svgHitShape(shape) : cached;
+  if (!hit) return false;
+  if (hit.segs.length) {
+    const box = shiftedRect(sprite, shift);
+    if (hit.segs.some(seg => segmentRectDistance(seg, box) <= hit.radius)) return true;
+  }
+  if (!hit.fill || !hit.inv) return false;
+  const inv = hit.inv;
   return anySpritePoint(getFrame(sprite), p =>
     shape.isPointInFill(new DOMPoint(p.x + shift.x, p.y + shift.y).matrixTransform(inv))
   );
+}
+
+function isMountainFoot(sprite: Element): boolean {
+  return sprite.classList.contains("overlap-area") && sprite.classList.contains("mountain");
+}
+
+function mountainImages(sprite: Element): HTMLImageElement[] {
+  return Array.from(sprite.parentElement?.querySelectorAll("img") ?? [])
+    .filter((img): img is HTMLImageElement => img instanceof HTMLImageElement);
+}
+
+const opaqueSampleCache = new WeakMap<AlphaMask, Point[]>();
+
+// Mask-pixel samples of opaque art. Mountain masks are much larger than the
+// sprite on screen, so stride follows the mask size instead of every pixel.
+function opaqueSamples(mask: AlphaMask): Point[] {
+  const cached = opaqueSampleCache.get(mask);
+  if (cached) return cached;
+  const samples: Point[] = [];
+  const stride = Math.max(2, Math.round(Math.max(mask.w, mask.h) / 48));
+  for (let y = 0; y < mask.h; y += stride) {
+    for (let x = 0; x < mask.w; x += stride) {
+      if (mask.data[y * mask.w + x] >= ALPHA_THRESHOLD) samples.push({ x, y });
+    }
+  }
+  opaqueSampleCache.set(mask, samples);
+  return samples;
+}
+
+type MountainPaint = { img: HTMLImageElement; mask: AlphaMask | null };
+
+// undefined = images or pixels not ready yet
+function mountainPaintOf(sprite: Element): MountainPaint[] | undefined {
+  const images = mountainImages(sprite);
+  if (images.length < 2) return undefined;
+  const paint: MountainPaint[] = [];
+  for (const img of images) {
+    const mask = maskOf(img);
+    if (mask === undefined) return undefined;
+    paint.push({ img, mask });
+  }
+  return paint;
+}
+
+function shiftedRectOf(el: Element, shift: Point): ScreenRect {
+  const r = el.getBoundingClientRect();
+  return {
+    left: r.left + shift.x,
+    top: r.top + shift.y,
+    right: r.right + shift.x,
+    bottom: r.bottom + shift.y,
+  };
+}
+
+function rectsSeparated(box: ScreenRect, other: DOMRect, pad: number): boolean {
+  return box.right <= other.left - pad
+    || box.left >= other.right + pad
+    || box.bottom <= other.top - pad
+    || box.top >= other.bottom + pad;
+}
+
+function mountainHitsSvg(
+  paint: MountainPaint[],
+  shape: SVGGeometryElement,
+  shift: Point,
+  hit: SvgHitShape,
+): boolean {
+  const shapeBox = shape.getBoundingClientRect();
+  for (const { img, mask } of paint) {
+    const box = shiftedRectOf(img, shift);
+    if (rectsSeparated(box, shapeBox, hit.radius || 1)) continue;
+    if (!mask) {
+      // Pixels unreadable: keep the painted image box off the stroke.
+      if (hit.segs.some(seg => segmentRectDistance(seg, box) <= (hit.radius || 1))) return true;
+      continue;
+    }
+    const frame = getFrame(img);
+    frame.cx += shift.x;
+    frame.cy += shift.y;
+    if (!frame.w || !frame.h) continue;
+    for (const sample of opaqueSamples(mask)) {
+      const p = toScreen(frame, ((sample.x + 0.5) / mask.w) * frame.w, ((sample.y + 0.5) / mask.h) * frame.h);
+      if (hit.segs.some(seg => pointSegmentDistance(p.x, p.y, seg) <= hit.radius)) return true;
+      if (
+        hit.fill && hit.inv &&
+        p.x >= shapeBox.left && p.x <= shapeBox.right &&
+        p.y >= shapeBox.top && p.y <= shapeBox.bottom &&
+        shape.isPointInFill(new DOMPoint(p.x, p.y).matrixTransform(hit.inv))
+      ) return true;
+    }
+  }
+  return false;
+}
+
+function mountainHitsBridge(paint: MountainPaint[], bridge: Element, shift: Point): boolean {
+  const bridgeBox = bridge.getBoundingClientRect();
+  return paint.some(({ img }) => !rectsSeparated(shiftedRectOf(img, shift), bridgeBox, 1));
+}
+
+/**
+ * Cheap reject before the stroke test. A line or polyline bbox often excludes
+ * the stroke, so a foot sitting on the painted road can miss a raw box overlap.
+ */
+function svgMayOverlap(sprite: Element, shape: SVGGeometryElement, shift: Point, hit: SvgHitShape): boolean {
+  if (hit.segs.length) {
+    const box = shiftedRect(sprite, shift);
+    const shapeBox = shape.getBoundingClientRect();
+    const pad = hit.radius;
+    const separated =
+      box.right <= shapeBox.left - pad ||
+      box.left >= shapeBox.right + pad ||
+      box.bottom <= shapeBox.top - pad ||
+      box.top >= shapeBox.bottom + pad;
+    if (!separated) return true;
+    if (!hit.fill) return false;
+  }
+  return elementsOverlap(sprite, shape, shift);
 }
 
 // `shift` tests `a` as if it were moved by that many screen px
@@ -299,9 +559,9 @@ export type OffsetOptions = {
    * Defaults to the ref element's parent.
    */
   moveTarget?: (node: HTMLElement) => HTMLElement | null;
-  /** Farthest to search, in screen px. Default 60. */
+  /** Farthest to search, in the moved element's parent px. Default 60. */
   maxDistance?: number;
-  /** Search resolution in screen px. Default 2. */
+  /** Search resolution in the moved element's parent px. Default 2. */
   step?: number;
 };
 
@@ -314,12 +574,6 @@ const SEARCH_DIRECTIONS: Point[] = Array.from({ length: 16 }, (_, i) => {
 // The matrix of the space `el`'s left/top live in (its parent's)
 const parentMatrix = (el: HTMLElement): DOMMatrix | null =>
   el.parentElement ? combinedTransform(el.parentElement) : null;
-
-// Screen-space delta -> `el`'s left/top space
-function screenDeltaToParentSpace(el: HTMLElement, dx: number, dy: number): Point {
-  const m = parentMatrix(el);
-  return m ? applyInverseLinear(m, dx, dy) : { x: dx, y: dy };
-}
 
 // `el`'s left/top space -> screen-space delta
 function parentSpaceToScreenDelta(el: HTMLElement, lx: number, ly: number): Point {
@@ -381,6 +635,7 @@ export function useOverlapsClasses<T extends HTMLElement = HTMLDivElement>(
     const check = () => {
       const targets = elementsWithAnyClass(names).filter(el => el !== node && !el.contains(node));
       const mover = findOffset ? (moveTargetRef.current?.(node) ?? node.parentElement) : null;
+      const svgCache = new Map<SVGGeometryElement, SvgHitShape | null>();
 
       // Where the offset we returned earlier has the object sitting now
       const applied = mover
@@ -390,12 +645,33 @@ export function useOverlapsClasses<T extends HTMLElement = HTMLDivElement>(
       // true / false, or undefined while a needed image is still loading
       const collidesAt = (shift: Point): boolean | undefined => {
         let loading = false;
+        const mountain = isMountainFoot(node);
+        const paint = mountain ? mountainPaintOf(node) : null;
+        if (mountain && paint === undefined && targets.some(el =>
+          el instanceof SVGGeometryElement || el.classList.contains("path-bridge")
+        )) return undefined;
+
         for (const el of targets) {
-          if (!elementsOverlap(node, el, shift)) continue;
-          if (el instanceof SVGGeometryElement) {
-            if (spriteHitsSvgShape(node, el, shift)) return true;
+          if (mountain && paint && el.classList.contains("path-bridge")) {
+            if (mountainHitsBridge(paint, el, shift)) return true;
             continue;
           }
+          if (el instanceof SVGGeometryElement) {
+            let hit = svgCache.get(el);
+            if (hit === undefined) {
+              hit = svgHitShape(el);
+              svgCache.set(el, hit);
+            }
+            if (!hit) continue;
+            if (mountain && paint) {
+              if (mountainHitsSvg(paint, el, shift, hit)) return true;
+              continue;
+            }
+            if (!svgMayOverlap(node, el, shift, hit)) continue;
+            if (spriteHitsSvgShape(node, el, shift, hit)) return true;
+            continue;
+          }
+          if (!elementsOverlap(node, el, shift)) continue;
           const mask = maskOf(el);
           if (mask === undefined) { loading = true; continue; } // notify() re-runs us
           if (mask === null || spriteOnOpaquePixels(node, el, mask, shift)) return true; // null: box test is all we have
@@ -403,16 +679,16 @@ export function useOverlapsClasses<T extends HTMLElement = HTMLDivElement>(
         return loading ? undefined : false;
       };
 
-      // Nearest collision-free offset from the natural spot, or null if none (or images still loading)
-      const searchFreeOffset = (movable: HTMLElement): Point | null => {
+      // Nearest collision-free offset from the natural spot, or null if none (or images still loading).
+      // Search in parent px so zooming the map does not change how far a sprite may move.
+      const searchFreeOffset = (movable: HTMLElement): Point | null | undefined => {
         for (let r = step; r <= maxDistance; r += step) {
           for (const dir of SEARCH_DIRECTIONS) {
-            const ox = dir.x * r;
-            const oy = dir.y * r;
-            const free = collidesAt({ x: ox - applied.x, y: oy - applied.y });
-            if (free === undefined) return null;
+            const local = { x: dir.x * r, y: dir.y * r };
+            const screen = parentSpaceToScreenDelta(movable, local.x, local.y);
+            const free = collidesAt({ x: screen.x - applied.x, y: screen.y - applied.y });
+            if (free === undefined) return undefined;
             if (free) continue;
-            const local = screenDeltaToParentSpace(movable, ox, oy);
             return { x: round2(local.x), y: round2(local.y) };
           }
         }
@@ -422,8 +698,9 @@ export function useOverlapsClasses<T extends HTMLElement = HTMLDivElement>(
       // Test the object where it would naturally be, without our own offset
       const atNatural = collidesAt({ x: -applied.x, y: -applied.y });
       const overlaps = atNatural === true;
-      const ready = atNatural !== undefined;
-      const offset = overlaps && mover ? searchFreeOffset(mover) : ZERO;
+      const searched = overlaps && mover ? searchFreeOffset(mover) : ZERO;
+      const ready = atNatural !== undefined && searched !== undefined;
+      const offset = searched === undefined ? ZERO : searched;
 
       setState(s =>
         s.overlaps === overlaps && s.ready === ready && samePoint(s.offset, offset)
@@ -479,7 +756,7 @@ export function usePlacement<T extends HTMLElement = HTMLDivElement>(
   const y = top + (offset?.y ?? 0);
   const visible = ready && offset !== null && inRange(x, bounds.x) && inRange(y, bounds.y);
 
-  return { ref, left: x, top: y, visible, overlaps, ready };
+  return { ref, left: x, top: y, visible, overlaps, ready, offset };
 }
 
 /**
@@ -493,12 +770,19 @@ export function usePlacement<T extends HTMLElement = HTMLDivElement>(
 export function useHexPlacement<T extends HTMLElement = HTMLDivElement>(
   hexIndex: number,
   neighbors: number[],
-  options: PlacementOptions
+  options: PlacementOptions & {
+    /** Mountains are wide enough to cover a path outside the neighboring hexes. */
+    allPaths?: boolean;
+  }
 ) {
+  const { allPaths, ...placement } = options;
   const landmarkClasses = [
-    ...[hexIndex, ...neighbors].flatMap(h => [`hex-${h}-landmark`, `hex-path-${h}`]),
+    ...[hexIndex, ...neighbors].map(h => `hex-${h}-landmark`),
+    ...(allPaths
+      ? ["path-straight", "path-polyline", "path-hinge", "path-junction", "path-bridge"]
+      : [hexIndex, ...neighbors].map(h => `hex-path-${h}`)),
   ];
-  const amongDecor = usePlacement<T>(landmarkClasses, options);
+  const amongDecor = usePlacement<T>(landmarkClasses, placement);
   // Hide-only water test (maxDistance 0): no shore-nudging back into clumps.
   const [waterRef, waterOverlaps, waterReady, waterOffset] = useOverlapsClasses<T>(
     ["hex-water"],
@@ -523,6 +807,7 @@ export function useHexPlacement<T extends HTMLElement = HTMLDivElement>(
     visible: amongDecor.visible && clearOfWater,
     overlaps: amongDecor.overlaps || waterOverlaps,
     ready: amongDecor.ready && waterReady,
+    offset: amongDecor.offset,
   };
 }
 
