@@ -151,8 +151,8 @@ export default function MapPage({ }: Props) {
             <p>Wheel: Scroll Vertically</p>
           </div>
           <div>
-            <p>- : Zoom In</p>
-            <p>+ or = : Zoom Out</p>
+            <p>+ or = : Zoom In</p>
+            <p>- or _ : Zoom Out</p>
             <p>~ or ` : Reset Zoom</p>
           </div>
           <div>
