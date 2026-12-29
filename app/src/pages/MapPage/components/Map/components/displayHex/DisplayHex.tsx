@@ -70,6 +70,7 @@ export default ({
                             key={`${hex.id}-path`}
                             hex={hex}
                             hexesPerRow={hexesPerRow}
+                            pass="belowWater"
                         />
                     ))
                 }
@@ -80,6 +81,18 @@ export default ({
                     renderSeed={seed}
                     marshColors={marshColors}
                 />
+
+                {
+                    // Roads sit above lakes and marshes; rivers stay under the water.
+                    hexes.map((hex) => (
+                        <DisplayPath
+                            key={`${hex.id}-road`}
+                            hex={hex}
+                            hexesPerRow={hexesPerRow}
+                            pass="roads"
+                        />
+                    ))
+                }
 
                 {
                     hexes.map((hex) => (
