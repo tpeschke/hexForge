@@ -7,6 +7,7 @@ import hillsDefault from './terrainImages/hills.png'
 import mountainsDefault from './terrainImages/mountains.png'
 import LandmarkDisplay from "./components/LandmarkDisplay";
 import PathDot from "./components/PathDot";
+import { ROAD_PAINT_OFFSET } from "@hexforge/common/utilities/path/pathScene";
 import CoastlineDisplay from "./components/CoastlineDisplay";
 import HexInfo from "@hexforge/common/interfaces/hex";
 import {
@@ -258,7 +259,7 @@ export default function PaintableHex({
           hexes don't change alignment and both stay visible side-by-side.
           Island-chain links use the land colour so they read as joined landmasses. */}
       <PathDot paths={groundCover.paths?.rivers} pathType="rivers" />
-      <PathDot paths={groundCover.paths?.roads} pathType="roads" offset={8} />
+      <PathDot paths={groundCover.paths?.roads} pathType="roads" offset={ROAD_PAINT_OFFSET} />
       {/* Only Large Island draws thick land links — leftover island paths on
           plain Water / Archipelago must not show as a green sausage stroke. */}
       {groundCover.background === WATER && groundCover.subtype === ISLANDS && (

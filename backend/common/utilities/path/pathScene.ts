@@ -1,5 +1,5 @@
 import { PathTypes } from "../../interfaces/hex";
-import { Piece, Point, SceneItem, ScenePolyline, Layer, SceneKind, PathLayers, PlanOptions, PathScene, SceneType, SceneBridge, HEX_APOTHEM, STRAIGHT_LENGTH } from "../../interfaces/render/pathTypes";
+import { Piece, SceneItem, Layer, SceneKind, PathLayers, PlanOptions, PathScene, SceneType, SceneBridge, HEX_APOTHEM } from "../../interfaces/render/pathTypes";
 
 export const PATH_COLORS: Record<PathTypes, string> = {
   // Mountains are drawn as decorations, not strokes — color kept for completeness.
@@ -19,15 +19,17 @@ export const PAINT_PATH_COLORS: Record<"rivers" | "roads" | "islands", string> =
 /** Stroke path types only; mountain ridges render as decorations along the path. */
 export const DEFAULT_PATH_ORDER: PathTypes[] = ["rivers", "roads"];
 export const DEFAULT_STROKE_WIDTH = 6;
+/** Shared road stroke for paint and display so both views match. */
+export const ROAD_STROKE_WIDTH = 4;
 export const PATH_STROKE_WIDTH: Record<PathTypes, number> = {
   mountains: 9,
   rivers: DEFAULT_STROKE_WIDTH,
-  roads: 5,
+  roads: ROAD_STROKE_WIDTH,
 };
-/** Paint-view road stroke; a little thinner than the river overlay. */
-export const PAINT_ROAD_STROKE_WIDTH = 4;
 /** Dash/gap lengths for road strokes, in px. Gap stays wider than the stroke so round caps do not merge. */
 export const ROAD_DASHARRAY = "8 7";
+/** Same lane shift paint view uses so roads stay beside rivers. */
+export const ROAD_PAINT_OFFSET = 8;
 const BORDER_OVERLAP = 3;
 const EXTENT_PADDING = 10;
 
@@ -45,71 +47,7 @@ function planPiece(piece: Piece, key: string, color: string, width: number, atBo
   };
 }
 
-function directionFromAngle(angle: number): Point {
-  const rad = (angle * Math.PI) / 180;
-  return { x: Math.sin(rad), y: -Math.cos(rad) };
-}
-
-/** Walk a route's straights into one polyline so a dash pattern can run the full length. */
-function routePolyline(route: Piece[], extendStart: number): Point[] {
-  const points: Point[] = [];
-
-  for (const piece of route) {
-    if (piece.kind !== "straight") {
-      continue;
-    }
-
-    const dir = directionFromAngle(piece.angle);
-    if (points.length === 0) {
-      points.push({
-        x: piece.x - dir.x * extendStart,
-        y: piece.y - dir.y * extendStart,
-      });
-    }
-
-    const length = STRAIGHT_LENGTH[piece.size];
-    points.push({
-      x: piece.x + dir.x * length,
-      y: piece.y + dir.y * length,
-    });
-  }
-
-  return points;
-}
-
-function planDashedKind(
-  layer: Layer,
-  color: string,
-  width: number,
-  dasharray: string
-): SceneKind {
-  const { kind, edges, routes, spurs = [] } = layer;
-
-  const polylines: ScenePolyline[] = [
-    ...routes.map((route, r) => ({
-      key: `${edges[r]}-poly`,
-      points: routePolyline(route, BORDER_OVERLAP),
-      color,
-      width,
-      dasharray,
-    })),
-    ...spurs.map((route, r) => ({
-      key: `spur-${r}-poly`,
-      points: routePolyline(route, 0),
-      color,
-      width,
-      dasharray,
-    })),
-  ].filter((line) => line.points.length >= 2);
-
-  return { kind, items: [], polylines };
-}
-
-function planKind(layer: Layer, color: string, width: number, dasharray?: string): SceneKind {
-  if (dasharray) {
-    return planDashedKind(layer, color, width, dasharray);
-  }
-
+function planKind(layer: Layer, color: string, width: number): SceneKind {
   const { kind, edges, routes, spurs = [], hub, hubIsJunction } = layer;
 
   const items: SceneItem[] = routes.flatMap((route, r) =>
@@ -146,14 +84,7 @@ export function planPathScene(layers: PathLayers, options: PlanOptions = {}): Pa
 
   const types: SceneType[] = drawn.map((type) => ({
     type,
-    kinds: layers[type]!.map((layer) =>
-      planKind(
-        layer,
-        PATH_COLORS[type],
-        widthFor(type),
-        type === "roads" ? ROAD_DASHARRAY : undefined
-      )
-    ),
+    kinds: layers[type]!.map((layer) => planKind(layer, PATH_COLORS[type], widthFor(type))),
   }));
 
   const bridges: SceneBridge[] = drawn.flatMap((type) =>

@@ -1,8 +1,8 @@
 import { PathFacingOptions, PathTypeObject } from "@hexforge/common/interfaces/hex";
 import {
   PAINT_PATH_COLORS,
-  PAINT_ROAD_STROKE_WIDTH,
   ROAD_DASHARRAY,
+  ROAD_STROKE_WIDTH,
 } from "@hexforge/common/utilities/path/pathScene";
 
 interface Props {
@@ -90,7 +90,7 @@ export default function PathDot({
     (pathType === "islands"
       ? ISLAND_CHAIN_STROKE
       : pathType === "roads"
-        ? PAINT_ROAD_STROKE_WIDTH
+        ? ROAD_STROKE_WIDTH
         : STROKE_WIDTH);
   const isIslandChain = pathType === "islands";
   const isRoad = pathType === "roads";
