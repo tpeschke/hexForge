@@ -5,7 +5,7 @@ import HexInfo from "@hexforge/common/interfaces/hex";
 interface Props {
   hex: HexInfo;
   hexesPerRow: number;
-  updateLandmarkLabel: Function;
+  updateLandmarkLabel: (id: string, landmarkLabel: string) => void;
 }
 
 const MAX_LANDMARK_LABEL_LENGTH = 24;
