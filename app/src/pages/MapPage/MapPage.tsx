@@ -15,7 +15,7 @@ export default function MapPage({ }: Props) {
   const hexesPerRow = 7
 
   const [
-    [rawHexes, updateHex],
+    [rawHexes, updateHex, updateLandmarkLabel],
     [
       isPainting,
       setIsPainting,
@@ -114,6 +114,7 @@ export default function MapPage({ }: Props) {
           hexesPerRow={hexesPerRow}
           setIsPainting={setIsPainting}
           updateHex={updateHex}
+          updateLandmarkLabel={updateLandmarkLabel}
           editLabel={editLabel}
           deleteLabel={deleteLabel}
           showHexOnDisplay={showHexOnDisplay}

@@ -69,7 +69,8 @@ button.h2,
 
 h3,
 button.h3,
-.label input.h3 {
+.label input.h3,
+.landmark-label-overlay input.h3 {
   font-family: var(--secondary-font);
   font-weight: unset;
   font-size: 14px;
