@@ -25,7 +25,7 @@ interface Props {
   hexesPerRow: number;
   setIsPainting: Function;
   updateHex: Function;
-  updateLandmarkLabel: Function;
+  updateLandmarkLabel: (id: string, landmarkLabel: string) => void;
   editLabel: Function;
   deleteLabel: Function;
   showHexOnDisplay: boolean

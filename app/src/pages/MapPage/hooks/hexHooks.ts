@@ -45,7 +45,7 @@ function sanitizeCoastalFacings(
 }
 
 type HookReturn = [
-  [HexInfo[], Function, Function],
+  [HexInfo[], Function, (id: string, landmarkLabel: string) => void],
   [
     boolean,
     Function,
