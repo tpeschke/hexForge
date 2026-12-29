@@ -39,7 +39,6 @@ export default function LandmarkLabelOverlay({
       <input
         className="h3"
         value={groundCover.landmarkLabel ?? ""}
-        placeholder="Name"
         maxLength={MAX_LANDMARK_LABEL_LENGTH}
         onChange={(event) => updateLandmarkLabel(id, event.target.value)}
       />

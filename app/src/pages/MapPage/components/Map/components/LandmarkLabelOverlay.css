@@ -12,7 +12,7 @@
   left: 50%;
   bottom: -8px;
   transform: translateX(-50%);
-  width: 24ch;
+  width: 100%;
   margin: 0;
   padding: 0;
   border: unset;
@@ -24,8 +24,6 @@
   outline: none;
 }
 
-.landmark-label-overlay input::placeholder {
-  color: white;
-  opacity: 0.85;
-  text-shadow: 0px 0px 4px #000, 0px 0px 4px #000;
+.landmark-label-overlay input:hover {
+  border-bottom: 1px solid white
 }

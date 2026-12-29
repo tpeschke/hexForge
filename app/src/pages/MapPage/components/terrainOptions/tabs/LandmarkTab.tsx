@@ -80,6 +80,9 @@ export default function LandmarkTab({
         </button>
       </div>
       <p className="landmark-lake-tip">
+        Hover over the bottom of a landmark to reveal the name input.
+      </p>
+      <p className="landmark-lake-tip">
         Lake / Lakes sit on land hexes. Use the Water tab's Coastline tool to set how ragged their shores are.
       </p>
     </div>
