@@ -3,6 +3,7 @@ import type { PathTypes } from "@hexforge/common/interfaces/hex";
 import Bridge from "./components/Bridge";
 import Hinge from "./components/Hinge";
 import Junction from "./components/Junction";
+import Polyline from "./components/Polyline";
 import { StraightShort, StraightMedium, StraightLong } from "./components/Straight";
 import { PathLayers, SceneItem } from "@hexforge/common/interfaces/render/pathTypes";
 import { planPathScene } from "@hexforge/common/utilities/path/pathScene";
@@ -61,10 +62,20 @@ export default function RenderPath({ layers, order, hexIndex, strokeWidth }: Pro
       >
         {types.map(({ type, kinds }) => (
           <g key={type} className={`path-type-${type}`}>
-            {kinds.map(({ kind, items }) => (
+            {kinds.map(({ kind, items, polylines }) => (
               <g key={kind} className={`path-kind-${kind}`}>
                 {items.map((item) => (
                   <PathItem key={item.key} item={item} className={pieceClass} />
+                ))}
+                {polylines?.map((line) => (
+                  <Polyline
+                    key={line.key}
+                    points={line.points}
+                    color={line.color}
+                    width={line.width}
+                    dasharray={line.dasharray}
+                    className={pieceClass}
+                  />
                 ))}
               </g>
             ))}

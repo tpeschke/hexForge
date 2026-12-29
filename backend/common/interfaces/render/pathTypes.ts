@@ -97,9 +97,20 @@ export interface SceneBridge {
   width: number;
 }
 
+/** A continuous stroke along one route or spur, used when the path is dashed. */
+export interface ScenePolyline {
+  key: string;
+  points: Point[];
+  color: string;
+  width: number;
+  dasharray: string;
+}
+
 export interface SceneKind {
   kind: number;
   items: SceneItem[];
+  /** Present for dashed path types so the dash pattern runs along the whole route. */
+  polylines?: ScenePolyline[];
 }
 
 export interface SceneType {
