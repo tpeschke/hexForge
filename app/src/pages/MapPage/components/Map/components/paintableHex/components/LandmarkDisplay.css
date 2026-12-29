@@ -1,6 +1,6 @@
 .landmark-display {
     --landmark-size: 35px;
-    --terrain-size: 40px;
+    --terrain-size: 50px;
 
     position: relative;
 }

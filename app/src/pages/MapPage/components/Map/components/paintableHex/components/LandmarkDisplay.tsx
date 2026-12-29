@@ -83,7 +83,7 @@ export default function LandmarkDisplay({
       <div
         className={"icon terrain-image" + (showLandmarkIcon ? ' left' : '')}
         style={{
-          background: `no-repeat center/100% url("${terrain}")`,
+          background: `no-repeat center/125% url("${terrain}")`,
           opacity: 0.75
         }}
       ></div>

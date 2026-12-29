@@ -2,9 +2,9 @@ import "../Hex.css";
 import "../Hex-Colors.css";
 import baseHex from './terrainImages/baseHex.png'
 import marshDefault from './terrainImages/marsh.png'
-import forestDefault from "./terrainImages/forest.png";
-import hillsDefault from './terrainImages/hills.png'
-import mountainsDefault from './terrainImages/mountains.png'
+import forestDefault from "./terrainImages/forest-glyph.png";
+import hillsDefault from './terrainImages/hills-glyph.png'
+import mountainsDefault from './terrainImages/mountains-glyph.png'
 import LandmarkDisplay from "./components/LandmarkDisplay";
 import PathDot from "./components/PathDot";
 import CoastlineDisplay from "./components/CoastlineDisplay";
