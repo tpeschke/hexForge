@@ -93,17 +93,6 @@
   display: block;
 }
 
-/* Display roads reuse the paint overlay; pin it to the same hex centre as river strokes. */
-.container .square.path .display-road-overlay {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 5px;
-  height: 5px;
-  margin-left: -2.5px;
-  margin-top: -2.5px;
-}
-
 /* Nested island land glyphs: under Island / Archipelago markers. */
 .container .hex.painting .landmark-display.behind-island-marker .icon.terrain-image {
   z-index: 0;
