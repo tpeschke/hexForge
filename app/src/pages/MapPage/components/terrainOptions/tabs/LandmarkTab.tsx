@@ -80,8 +80,7 @@ export default function LandmarkTab({
         </button>
       </div>
       <p className="landmark-lake-tip">
-        Lake / Lakes sit on land hexes. Use the Water tab&apos;s Coastline tool
-        (1 smooth → 10 jagged) to set how ragged their shores are.
+        Lake / Lakes sit on land hexes. Use the Water tab's Coastline tool to set how ragged their shores are.
       </p>
     </div>
   );
