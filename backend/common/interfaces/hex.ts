@@ -45,6 +45,8 @@ export type PathTypeObject = {
 export type GroundCover = {
   background: Terrain;
   landmark?: LandmarkBackgrounds | null;
+  /** Editable name shown under a landmark. Cleared when the landmark is removed. */
+  landmarkLabel?: string;
   subtype?: SubtypeTypes;
   paths?: PathTypeObject;
   /**
