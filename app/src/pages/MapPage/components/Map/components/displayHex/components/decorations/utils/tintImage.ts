@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 const cache = new Map<string, Promise<string>>();
+const resolved = new Map<string, string>();
 
 export function tintImage(src: string, color: string): Promise<string> {
   const key = `${src}|${color}`;
@@ -22,7 +23,9 @@ export function tintImage(src: string, color: string): Promise<string> {
         ctx.globalCompositeOperation = "destination-in"; // same job as the mask:
         ctx.drawImage(img, 0, 0);                        // keep only the image's shape
 
-        resolve(canvas.toDataURL());
+        const url = canvas.toDataURL();
+        resolved.set(key, url);
+        resolve(url);
       };
       img.onerror = reject;
       img.src = src;
@@ -33,8 +36,14 @@ export function tintImage(src: string, color: string): Promise<string> {
 }
 
 export function useTintedImage(src: string, color: string) {
-  const [url, setUrl] = useState<string | null>(null);
+  const key = `${src}|${color}`;
+  const [url, setUrl] = useState<string | null>(() => resolved.get(key) ?? null);
   useEffect(() => {
+    const cached = resolved.get(key);
+    if (cached) {
+      setUrl(cached);
+      return;
+    }
     let live = true;
     tintImage(src, color)
       .then((u) => live && setUrl(u))
@@ -44,6 +53,6 @@ export function useTintedImage(src: string, color: string) {
         if (live) setUrl(src);
       });
     return () => { live = false; };
-  }, [src, color]);
+  }, [src, color, key]);
   return url;
 }
