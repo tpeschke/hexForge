@@ -2,6 +2,7 @@ import "./Map.css";
 import PaintableHex from "./components/paintableHex/PaintableHex";
 import type Label from "../../interfaces/LabelInfo";
 import EditableLabel from "./components/EditableLabel";
+import LandmarkLabelOverlay from "./components/LandmarkLabelOverlay";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import DisplayHex from "./components/displayHex/DisplayHex";
 import { getMapSize } from "./components/utils/multiplicationAmounts";
@@ -24,6 +25,7 @@ interface Props {
   hexesPerRow: number;
   setIsPainting: Function;
   updateHex: Function;
+  updateLandmarkLabel: Function;
   editLabel: Function;
   deleteLabel: Function;
   showHexOnDisplay: boolean
@@ -39,6 +41,7 @@ export default function Map({
   rows,
   hexesPerRow,
   updateHex,
+  updateLandmarkLabel,
   setIsPainting,
   editLabel,
   deleteLabel,
@@ -164,6 +167,16 @@ export default function Map({
               showHexPosition={showHexPosition}
             />
           ))}
+          {rawHexes
+            .filter((hex) => hex.groundCover.landmark)
+            .map((hex) => (
+              <LandmarkLabelOverlay
+                key={`${hex.id}-landmark-label`}
+                hex={hex}
+                hexesPerRow={hexesPerRow}
+                updateLandmarkLabel={updateLandmarkLabel}
+              />
+            ))}
         </>
       </div>
     </>
