@@ -1,4 +1,4 @@
-import { FOREST, HEAVY, HILLS, LIGHT, MOUNTAINS, PLAINS, MARSH, SubtypeTypes, Terrain, TerrainWithSubtype, EVERGREEN } from '@hexforge/common/interfaces/hexInnards/terrain'
+import { FOREST, HEAVY, HILLS, LIGHT, MOUNTAINS, PLAINS, MARSH, SubtypeTypes, Terrain, TerrainWithSubtype, EVERGREEN, MIXED } from '@hexforge/common/interfaces/hexInnards/terrain'
 
 interface Option {
   type: 'button' | 'heading'
@@ -75,6 +75,18 @@ export default function TerrainTab({
       {
         type: "heading",
         label: 'Mixed'
+      },
+            {
+        type: 'button',
+        terrain: MIXED,
+        subtype: LIGHT,
+        label: "Light Forest",
+      },
+      {
+        type: 'button',
+        terrain: MIXED,
+        subtype: HEAVY,
+        label: "Heavy Forest",
       },
     ],
     [

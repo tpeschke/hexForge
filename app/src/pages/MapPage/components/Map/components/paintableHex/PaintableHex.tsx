@@ -4,6 +4,7 @@ import baseHex from './terrainImages/baseHex.png'
 import marshDefault from './terrainImages/marsh.png'
 import forestDefault from "./terrainImages/forests/forest-glyph.png";
 import evergreenDefault from "./terrainImages/forests/evergreen-glyph.png";
+import mixedDefault from "./terrainImages/forests/mixed-glyph.png";
 import hillsDefault from './terrainImages/hills/hills-glyph.png'
 import hillsForestedDefault from './terrainImages/hills/hills-forested-glyph.png'
 import hillsEvergreenDefault from './terrainImages/hills/hills-evergreen-glyph.png'
@@ -24,6 +25,7 @@ import {
   ARCHIPELAGO,
   isWaterIslandSubtype,
   EVERGREEN,
+  MIXED,
 } from "@hexforge/common/interfaces/hexInnards/terrain";
 import {
   LAKE,
@@ -89,6 +91,11 @@ export default function PaintableHex({
     } else if (background === EVERGREEN) {
       return {
         image: evergreenDefault,
+        color: terrainBaseColor(FOREST, subtype)
+      };
+    } else if (background === MIXED) {
+      return {
+        image: mixedDefault,
         color: terrainBaseColor(FOREST, subtype)
       };
     } else if (background === HILLS) {

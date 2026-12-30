@@ -18,6 +18,7 @@ import {
   WaterVariations,
   isWaterIslandSubtype,
   EVERGREEN,
+  MIXED,
 } from "@hexforge/common/interfaces/hexInnards/terrain";
 import getPlainsDecor from "./decor/getPlainsDecor";
 import getForestDecor from "./decor/forests/getForestDecor";
@@ -154,6 +155,10 @@ export default async (rng: Rng, groundCover: GroundCover, hexIndex: number, colo
       resolve(Array.from({ length: getRandom(rng, 8, 10) }).reduce(getForestDecor(rng, hexIndex, [1, 1, 2, 2, 3, 3, 4], EVERGREEN), startingDecor));
     } else if (background === EVERGREEN) {
       resolve(Array.from({ length: getRandom(rng, 30, 35) }).reduce(getForestDecor(rng, hexIndex, [0, 1, 1, 2], EVERGREEN), startingDecor));
+    } else if (background === MIXED && subtype === LIGHT) {
+      resolve(Array.from({ length: getRandom(rng, 8, 10) }).reduce(getForestDecor(rng, hexIndex, [1, 1, 2, 2, 3, 3, 4], MIXED), startingDecor));
+    } else if (background === MIXED) {
+      resolve(Array.from({ length: getRandom(rng, 30, 35) }).reduce(getForestDecor(rng, hexIndex, [0, 1, 1, 2], MIXED), startingDecor));
     } else if (background === HILLS) {
       if (subtype && subtype === FOREST) {
         resolve(Array.from({ length: getRandom(rng, 6, 10) }).reduce(getHillsForestedDecor(rng, hexIndex, hillColor, FOREST), startingDecor));

@@ -2,32 +2,47 @@ import { Boulder, BushBig, DecorItem, LongGrass, Tree } from "@hexforge/common/i
 import colorDictionary from "../../../colors/colorDictionary";
 import getRandom, { Rng } from "../../../utils/getRandom";
 import { CenteredPlacementOptions, placeDecor } from "../decorPlacement";
-import { EVERGREEN, Evergreen, Forest } from "@hexforge/common/interfaces/hexInnards/terrain";
+import { EVERGREEN, Evergreen, FOREST, Forest, Mixed } from "@hexforge/common/interfaces/hexInnards/terrain";
 
 export default (
     rng: Rng,
     hexIndex: number,
     supportDecor: number[],
-    treeType: Forest | Evergreen,
+    treeType: Forest | Evergreen | Mixed,
     placement?: CenteredPlacementOptions
 ) => {
     return (bushes: DecorItem[], _: any): DecorItem[] => {
-        const mainTree = getTreeObject(rng, hexIndex, treeType, placement)
+        if (treeType === 'mixed') {
+            const random = getRandom(rng, 0, 1)
 
-        // const otherStuff = Array.from({ length: getRandom(rng, supportDecor) }).map((_, index) => {
-        //     const chance = getRandom(rng, 1, 7)
-        //     if (chance === 1) {
-        //         return getBigBushesObject(rng, hexIndex, mainTree.top, mainTree.left)
-        //     } else if (chance === 2) {
-        //         return getLongGrassObject(rng, hexIndex, mainTree.top, mainTree.left)
-        //     }
-        //     return getBouldersObject(rng, hexIndex, mainTree.top, mainTree.left)
-        // })
+            if (random === 0) {
+                return [
+                    ...bushes,
+                    getTreeObject(rng, hexIndex, FOREST, placement)
+                ]
+            }
+            return [
+                ...bushes,
+                getTreeObject(rng, hexIndex, EVERGREEN, placement)
+            ]
+        } else {
+            const mainTree = getTreeObject(rng, hexIndex, treeType, placement)
+            // const otherStuff = Array.from({ length: getRandom(rng, supportDecor) }).map((_, index) => {
+            //     const chance = getRandom(rng, 1, 7)
+            //     if (chance === 1) {
+            //         return getBigBushesObject(rng, hexIndex, mainTree.top, mainTree.left)
+            //     } else if (chance === 2) {
+            //         return getLongGrassObject(rng, hexIndex, mainTree.top, mainTree.left)
+            //     }
+            //     return getBouldersObject(rng, hexIndex, mainTree.top, mainTree.left)
+            // })
 
-        return [...bushes,
-            mainTree,
-            // ...otherStuff
-        ]
+            return [...bushes,
+                mainTree,
+                // ...otherStuff
+            ]
+        }
+
     }
 }
 
