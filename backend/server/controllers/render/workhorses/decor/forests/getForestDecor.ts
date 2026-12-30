@@ -1,16 +1,18 @@
 import { Boulder, BushBig, DecorItem, LongGrass, Tree } from "@hexforge/common/interfaces/render/decor";
-import colorDictionary from "../../colors/colorDictionary";
-import getRandom, { Rng } from "../../utils/getRandom";
-import { CenteredPlacementOptions, placeDecor } from "./decorPlacement";
+import colorDictionary from "../../../colors/colorDictionary";
+import getRandom, { Rng } from "../../../utils/getRandom";
+import { CenteredPlacementOptions, placeDecor } from "../decorPlacement";
+import { EVERGREEN, Evergreen, Forest } from "@hexforge/common/interfaces/hexInnards/terrain";
 
 export default (
     rng: Rng,
     hexIndex: number,
     supportDecor: number[],
+    treeType: Forest | Evergreen,
     placement?: CenteredPlacementOptions
 ) => {
     return (bushes: DecorItem[], _: any): DecorItem[] => {
-        const mainTree = getTreeObject(rng, hexIndex, placement)
+        const mainTree = getTreeObject(rng, hexIndex, treeType, placement)
 
         // const otherStuff = Array.from({ length: getRandom(rng, supportDecor) }).map((_, index) => {
         //     const chance = getRandom(rng, 1, 7)
@@ -29,7 +31,7 @@ export default (
     }
 }
 
-export function getTreeObject(rng: Rng, hexIndex: number, placement?: CenteredPlacementOptions): Tree {
+export function getTreeObject(rng: Rng, hexIndex: number, treeType: Forest | Evergreen, placement?: CenteredPlacementOptions): Tree {
     const [sizeMin, sizeMax] = placement?.sizeRange ?? [20, 35];
     const size = getRandom(rng, sizeMin, sizeMax);
     const { top, left } = placeDecor(rng, size, placement, {
@@ -40,12 +42,15 @@ export function getTreeObject(rng: Rng, hexIndex: number, placement?: CenteredPl
     });
 
     const color = colorDictionary.plants[getRandom(rng, 0, colorDictionary.plants.length - 1)];
-    const imageIndex = getRandom(rng, 0, 3);
+
+    const maxForestIndex = treeType === EVERGREEN ? 2 : 3
+    const imageIndex = getRandom(rng, 0, maxForestIndex);
 
     const isFlipped = getRandom(rng, 0, 1) === 1;
 
     return {
         type: 'tree',
+        subtype: treeType,
         imageIndex,
         hexIndex,
         size,

@@ -17,9 +17,10 @@ import {
   WATER,
   WaterVariations,
   isWaterIslandSubtype,
+  EVERGREEN,
 } from "@hexforge/common/interfaces/hexInnards/terrain";
 import getPlainsDecor from "./decor/getPlainsDecor";
-import getForestDecor from "./decor/getForestDecor";
+import getForestDecor from "./decor/forests/getForestDecor";
 import getHillsDecor from "./decor/hills/getHillsDecor";
 import getIslandDecor, { IslandDecorShape } from "./decor/getIslandDecor";
 import { CenteredPlacementOptions } from "./decor/decorPlacement";
@@ -70,7 +71,7 @@ function decorateIslandLand(
           : getRandom(rng, forestLight ? [1, 1, 2] : [1, 2, 2, 3]);
     const support = forestLight ? [1, 1, 2] : [0, 1, 1, 2];
     return Array.from({ length }).reduce(
-      getForestDecor(rng, hexIndex, support, placement),
+      getForestDecor(rng, hexIndex, support, FOREST, placement),
       startingDecor
     );
   }
@@ -146,12 +147,16 @@ export default async (rng: Rng, groundCover: GroundCover, hexIndex: number, colo
     } else if (background === MARSH) {
       resolve(Array.from({ length: getRandom(rng, 8, 10) }).reduce(getMarshDecor(rng, hexIndex), startingDecor));
     } else if (background === FOREST && subtype === LIGHT) {
-      resolve(Array.from({ length: getRandom(rng, 8, 10) }).reduce(getForestDecor(rng, hexIndex, [1, 1, 2, 2, 3, 3, 4]), startingDecor));
+      resolve(Array.from({ length: getRandom(rng, 8, 10) }).reduce(getForestDecor(rng, hexIndex, [1, 1, 2, 2, 3, 3, 4], FOREST), startingDecor));
     } else if (background === FOREST) {
-      resolve(Array.from({ length: getRandom(rng, 30, 35) }).reduce(getForestDecor(rng, hexIndex, [0, 1, 1, 2]), startingDecor));
+      resolve(Array.from({ length: getRandom(rng, 30, 35) }).reduce(getForestDecor(rng, hexIndex, [0, 1, 1, 2], FOREST), startingDecor));
+    } else if (background === EVERGREEN && subtype === LIGHT) {
+      resolve(Array.from({ length: getRandom(rng, 8, 10) }).reduce(getForestDecor(rng, hexIndex, [1, 1, 2, 2, 3, 3, 4], EVERGREEN), startingDecor));
+    } else if (background === EVERGREEN) {
+      resolve(Array.from({ length: getRandom(rng, 30, 35) }).reduce(getForestDecor(rng, hexIndex, [0, 1, 1, 2], EVERGREEN), startingDecor));
     } else if (background === HILLS) {
       if (subtype && subtype === FOREST) {
-        resolve(Array.from({ length: getRandom(rng, 6, 10) }).reduce(getHillsForestedDecor(rng, hexIndex, hillColor), startingDecor));
+        resolve(Array.from({ length: getRandom(rng, 6, 10) }).reduce(getHillsForestedDecor(rng, hexIndex, hillColor, FOREST), startingDecor));
       }
 
       resolve(Array.from({ length: getRandom(rng, 4, 8) }).reduce(getHillsDecor(rng, hexIndex, hillColor), startingDecor));

@@ -1,4 +1,5 @@
 import { LandmarkBackgrounds, LandmarkColor } from "../hexInnards/landmarks"
+import { Evergreen, Forest } from "../hexInnards/terrain"
 
 export interface DecorItem {
     type: 'landmark' | 'bush' | 'bigBush' | 'marsh' | 'boulder' | 'tree' | 'hill' | 'mountain' | 'longGrass',
@@ -43,6 +44,7 @@ export interface Marsh extends DecorItem {
 
 export interface Tree extends DecorItem {
     type: 'tree',
+    subtype: Forest | Evergreen,
     imageIndex: number,
     size: number,
     top: number,

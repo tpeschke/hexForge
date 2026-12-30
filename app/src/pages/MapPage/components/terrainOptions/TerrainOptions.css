@@ -156,6 +156,16 @@
   color: var(--basic);
 }
 
+.terrain-palette .tab-to-display>div label {
+  margin-right: 10px;
+  margin-bottom: 10px;
+  width: 100px;
+  letter-spacing: 1px;
+  font-family: var(--secondary-font);
+  font-weight: unset;
+  font-size: 14px;
+}
+
 .terrain-palette .tab-to-display>div button {
   margin-right: 10px;
   margin-bottom: 10px;
