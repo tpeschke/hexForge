@@ -32,7 +32,7 @@ export type SubtypeTypes = ForestVariations | HillVariations | WaterVariations |
 export type SubtypesTypesWithoutUndefined = Exclude<SubtypeTypes, undefined>;
 
 export type ForestVariations = Heavy | Light;
-export type HillVariations = Forest | Evergreen
+export type HillVariations = Forest | Evergreen | Mixed
 
 export type Heavy = "heavy";
 export const HEAVY: Heavy = "heavy";

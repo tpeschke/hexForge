@@ -164,6 +164,7 @@
   font-family: var(--secondary-font);
   font-weight: unset;
   font-size: 14px;
+  height: 21.2px;
 }
 
 .terrain-palette .tab-to-display>div button {

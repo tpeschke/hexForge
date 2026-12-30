@@ -10,6 +10,7 @@ import {
   HEAVY,
   SubtypeTypes,
   EVERGREEN,
+  MIXED,
 } from "../interfaces/hexInnards/terrain";
 
 const PLAINS_COLOR = "#9aca67"
@@ -28,7 +29,8 @@ const TERRAIN_BASE_COLORS: Record<string, string | Record<string, string>> = {
   [HILLS]: {
     default: "#c7a754",
     [FOREST]: "#88c754",
-    [EVERGREEN]: "#88c754"
+    [EVERGREEN]: "#88c754",
+    [MIXED]: "#88c754"
   },
   [MOUNTAINS]: "#b4924b",
   plains: PLAINS_COLOR,

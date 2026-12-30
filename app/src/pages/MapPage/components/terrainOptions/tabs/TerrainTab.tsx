@@ -119,6 +119,12 @@ export default function TerrainTab({
         type: "heading",
         label: 'Mixed'
       },
+      {
+        type: 'button',
+        terrain: HILLS,
+        subtype: MIXED,
+        label: "Hills, Forested",
+      },
     ],
     [
       {

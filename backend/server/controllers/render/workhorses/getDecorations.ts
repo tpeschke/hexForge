@@ -160,10 +160,8 @@ export default async (rng: Rng, groundCover: GroundCover, hexIndex: number, colo
     } else if (background === MIXED) {
       resolve(Array.from({ length: getRandom(rng, 30, 35) }).reduce(getForestDecor(rng, hexIndex, [0, 1, 1, 2], MIXED), startingDecor));
     } else if (background === HILLS) {
-      if (subtype && subtype === FOREST) {
-        resolve(Array.from({ length: getRandom(rng, 6, 10) }).reduce(getHillsForestedDecor(rng, hexIndex, hillColor, FOREST), startingDecor));
-      } else if (subtype && subtype === EVERGREEN) {
-        resolve(Array.from({ length: getRandom(rng, 6, 10) }).reduce(getHillsForestedDecor(rng, hexIndex, hillColor, EVERGREEN), startingDecor));
+      if (subtype && (subtype === FOREST || subtype === EVERGREEN || subtype === MIXED)) {
+        resolve(Array.from({ length: getRandom(rng, 6, 10) }).reduce(getHillsForestedDecor(rng, hexIndex, hillColor, subtype), startingDecor));
       }
 
       resolve(Array.from({ length: getRandom(rng, 4, 8) }).reduce(getHillsDecor(rng, hexIndex, hillColor), startingDecor));

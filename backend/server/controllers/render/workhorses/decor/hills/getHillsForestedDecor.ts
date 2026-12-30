@@ -3,14 +3,14 @@ import { CenteredPlacementOptions } from "../decorPlacement";
 import { getHillObject } from "./getHillsDecor";
 import getRandom, { Rng } from "../../../utils/getRandom";
 import { getTreeObject } from "../forests/getForestDecor";
-import { Forest, Evergreen } from "@hexforge/common/interfaces/hexInnards/terrain";
+import { Forest, Evergreen, Mixed, MIXED, FOREST, EVERGREEN } from "@hexforge/common/interfaces/hexInnards/terrain";
 
 export default (
-  rng: Rng,
-  hexIndex: number,
-  hillColor: string,
-  treeType: Forest | Evergreen,
-  placement?: CenteredPlacementOptions
+    rng: Rng,
+    hexIndex: number,
+    hillColor: string,
+    treeType: Forest | Evergreen | Mixed,
+    placement?: CenteredPlacementOptions
 ) => {
     return (hills: DecorItem[], _: any): DecorItem[] => {
         const random = getRandom(rng, 0, 2)
@@ -19,7 +19,16 @@ export default (
         if (hills.length === 0 || random === 0) {
             decorItems.push(getHillObject(rng, hexIndex, hillColor, placement))
         } else if (hills.length === 1 || random >= 1) {
-            decorItems.push(getTreeObject(rng, hexIndex, treeType))
+            if (treeType === MIXED) {
+                const treeRandom = getRandom(rng, 0, 1)
+                if (treeRandom === 0) {
+                    decorItems.push(getTreeObject(rng, hexIndex, FOREST))
+                } else {
+                    decorItems.push(getTreeObject(rng, hexIndex, EVERGREEN))
+                }
+            } else {
+                decorItems.push(getTreeObject(rng, hexIndex, treeType))
+            }
         }
 
         return [...hills, ...decorItems]
