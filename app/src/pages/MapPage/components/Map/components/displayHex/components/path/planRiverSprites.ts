@@ -1,7 +1,6 @@
 import type { Layer, Piece, Point } from "@hexforge/common/interfaces/render/pathTypes";
 import { STRAIGHT_LENGTH } from "@hexforge/common/interfaces/render/pathTypes";
 import {
-  FORK_SPRITE,
   HINGE_SPRITES,
   RIVER_SCALE,
   STRAIGHT_SPRITES,

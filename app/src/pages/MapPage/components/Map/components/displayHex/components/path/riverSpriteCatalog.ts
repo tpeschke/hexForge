@@ -7,7 +7,6 @@ import straight5 from "./images/straights/straight5.svg";
 import hinge0 from "./images/hinges/hinge0.svg";
 import hinge1 from "./images/hinges/hinge1.svg";
 import hinge2 from "./images/hinges/hinge2.svg";
-import fork3way0 from "./images/forks/fork3way0.svg";
 
 export interface SpritePort {
   x: number;
@@ -100,23 +99,9 @@ export const HINGE_SPRITES: HingeSprite[] = [
   },
 ];
 
-export const FORK_SPRITE: ForkSprite = {
-  id: "fork3way0",
-  src: fork3way0,
-  width: 154,
-  height: 115,
-  junction: { x: 73.6, y: 84.1 },
-  ports: [
-    { x: 73.3, y: 7.2, out: 0 },
-    { x: 146.8, y: 103.8, out: 105 },
-    { x: 7.8, y: 108.9, out: 249 },
-  ],
-};
-
 export const RIVER_SPRITE_SOURCES = [
   ...STRAIGHT_SPRITES.map((sprite) => sprite.src),
   ...HINGE_SPRITES.map((sprite) => sprite.src),
-  FORK_SPRITE.src,
 ];
 
 export function straightLength(sprite: StraightSprite): number {
