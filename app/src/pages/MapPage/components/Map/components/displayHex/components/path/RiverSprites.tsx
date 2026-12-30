@@ -4,15 +4,14 @@ import { PATH_COLORS } from "@hexforge/common/utilities/path/pathScene";
 import { invalidateCanvasMask } from "../GeoUtils/checkingCollision";
 import type { Point } from "@hexforge/common/interfaces/render/pathTypes";
 import { planRiverSprites, riverMouths, riverRuns, type RiverMouth, type RiverSpriteDraw } from "./planRiverSprites";
-import { FORK_SPRITE, HINGE_SPRITES, STRAIGHT_SPRITES } from "./riverSpriteCatalog";
 import { RIVER_SPRITE_SOURCES } from "./riverSpriteCatalog";
 
 const imageCache = new Map<string, Promise<HTMLImageElement>>();
 
-/** Water outline ink, from the lake shore stroke. */
-const RIVER_OUTLINE = "#696969";
-/** Map pixels. Matches the lake outline closely enough to read as the same shore line. */
-const OUTLINE_RADIUS = 1.25;
+/** Dark earth brown drawn behind the river in place of a shore outline. */
+const RIVER_BLUR = "#3d2a1c";
+/** Map pixels. The blur fades out this far past the bank. */
+const BLUR_SPREAD = 2;
 /** Solid channel only. The SVG's 40% shadow would otherwise thicken the rim. */
 const BODY_ALPHA = 160;
 const EXTENT = 84;
@@ -60,45 +59,6 @@ function clipRiver(ctx: CanvasRenderingContext2D, draw: RiverSpriteDraw) {
   ctx.clip();
 }
 
-/** Zhang-Suen thinning. Leaves a one-pixel centerline of the channel. */
-function thin(body: Uint8Array, size: number): Uint8Array {
-  const skel = new Uint8Array(body);
-  const at = (x: number, y: number) => (x < 0 || y < 0 || x >= size || y >= size ? 0 : skel[y * size + x]);
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const step of [0, 1]) {
-      const remove: number[] = [];
-      for (let y = 1; y < size - 1; y++) {
-        for (let x = 1; x < size - 1; x++) {
-          if (!skel[y * size + x]) continue;
-          const p2 = at(x, y - 1);
-          const p3 = at(x + 1, y - 1);
-          const p4 = at(x + 1, y);
-          const p5 = at(x + 1, y + 1);
-          const p6 = at(x, y + 1);
-          const p7 = at(x - 1, y + 1);
-          const p8 = at(x - 1, y);
-          const p9 = at(x - 1, y - 1);
-          const neighbors = p2 + p3 + p4 + p5 + p6 + p7 + p8 + p9;
-          if (neighbors < 2 || neighbors > 6) continue;
-          const ring = [p2, p3, p4, p5, p6, p7, p8, p9, p2];
-          let transitions = 0;
-          for (let i = 0; i < 8; i++) if (ring[i] === 0 && ring[i + 1] === 1) transitions++;
-          if (transitions !== 1) continue;
-          if (step === 0) {
-            if (p2 * p4 * p6 !== 0 || p4 * p6 * p8 !== 0) continue;
-          } else if (p2 * p4 * p8 !== 0 || p2 * p6 * p8 !== 0) continue;
-          remove.push(y * size + x);
-        }
-      }
-      if (remove.length) changed = true;
-      for (const index of remove) skel[index] = 0;
-    }
-  }
-  return skel;
-}
-
 function fillHoles(body: Uint8Array, size: number) {
   const outside = new Uint8Array(body.length);
   const stack: number[] = [];
@@ -132,48 +92,8 @@ function fillHoles(body: Uint8Array, size: number) {
   }
 }
 
-/**
- * Replace a curled mouth with a short straight stub along the edge heading.
- * The stub ends square so the neighbour can join without a hooked tip.
- */
 function canvasPoint(point: Point): Point {
   return { x: point.x + EXTENT, y: point.y + EXTENT };
-}
-
-function nearestSkeletonWithin(
-  skel: Uint8Array,
-  size: number,
-  point: Point,
-  reach: number
-): number {
-  let best = -1;
-  let bestDist = reach;
-  const px = point.x;
-  const py = point.y;
-  const minX = Math.max(0, Math.floor(px - reach));
-  const maxX = Math.min(size - 1, Math.ceil(px + reach));
-  const minY = Math.max(0, Math.floor(py - reach));
-  const maxY = Math.min(size - 1, Math.ceil(py + reach));
-  for (let y = minY; y <= maxY; y++) {
-    for (let x = minX; x <= maxX; x++) {
-      if (!skel[y * size + x]) continue;
-      const dist = Math.hypot(x + 0.5 - px, y + 0.5 - py);
-      if (dist < bestDist) {
-        bestDist = dist;
-        best = y * size + x;
-      }
-    }
-  }
-  return best;
-}
-
-function mapHalfWidths(points: { x: number; y: number }[], field: Float32Array, size: number): number[] {
-  return points.map((point) => {
-    const x = Math.max(0, Math.min(size - 1, Math.round(point.x)));
-    const y = Math.max(0, Math.min(size - 1, Math.round(point.y)));
-    const measured = field[y * size + x];
-    return Math.max(2.6, Math.min(3.3, measured > 0 && measured < 20 ? measured : 3));
-  });
 }
 
 /**
@@ -236,7 +156,7 @@ function openMapHooks(points: { x: number; y: number }[]): { x: number; y: numbe
       const heading = headingBetween(before, next[i]);
       for (let j = i + 6; j < next.length - 2; j++) {
         const gap = Math.hypot(next[j].x - next[i].x, next[j].y - next[i].y);
-        if (gap > 22) continue;
+        if (gap > 36) continue;
         let travel = 0;
         let bow = 0;
         let net = 0;
@@ -493,285 +413,103 @@ function aimRunEnds(
     : straightenEnd(aimedStart, canvasPoint(to), 8, false);
 }
 
-/**
- * Placed sprites can overlap into a loop even after each sprite is cleaned.
- * Keep one centerline per run and restamp the channel from that line.
- */
-function rebuildPlacedChannel(
-  body: Uint8Array,
-  size: number,
-  runs: { from: Point; to: Point }[],
-  mouths: RiverMouth[]
-): { x: number; y: number }[][] {
-  if (!runs.length) return [];
-  const skel = thin(body, size);
-  const field = distanceField(body, size, size);
-  const opened: { x: number; y: number }[][] = [];
-
-  for (const run of runs) {
-    const from = nearestSkeletonWithin(skel, size, canvasPoint(run.from), 12);
-    const to = nearestSkeletonWithin(skel, size, canvasPoint(run.to), 12);
-    if (from < 0 || to < 0 || from === to) continue;
-    const path = skeletonPath(skel, size, size, from, to);
-    if (!path || path.length < 3) continue;
-    // skeletonPath walks from the hub back to the outer end. Aiming needs the outer end first.
-    const raw = pathPoints(path, size).reverse();
-    const cleared = openMapHooks(raw);
-    const aimedOnce = aimRunEnds(cleared, run.from, run.to, mouths);
-    let aimed = openSteps(dropReversals(openMapHooks(aimedOnce)));
-    for (let pass = 0; pass < 4; pass++) {
-      const prev = aimed.map((point) => ({ ...point }));
-      for (let i = 2; i < aimed.length - 2; i++) {
-        // Keep the mouth approach straight. Smoothing would bow it back into the curl.
-        const nearStart = Math.hypot(aimed[i].x - aimed[0].x, aimed[i].y - aimed[0].y) < 16;
-        const nearEnd = Math.hypot(aimed[i].x - aimed[aimed.length - 1].x, aimed[i].y - aimed[aimed.length - 1].y) < 16;
-        if (nearStart || nearEnd) continue;
-        aimed[i].x = (prev[i - 1].x + prev[i].x * 2 + prev[i + 1].x) / 4;
-        aimed[i].y = (prev[i - 1].y + prev[i].y * 2 + prev[i + 1].y) / 4;
-      }
-    }
-    opened.push(openSteps(dropReversals(aimed)));
-  }
-  if (!opened.length) return [];
-
-  const widths = opened.map((run) => {
-    const measured = mapHalfWidths(run, field, size);
-    // Neighbours meet with the same width, so the join does not step.
-    return measured.map((half, index) => {
-      const point = run[index];
-      const nearMouth = mouths.some((mouth) => Math.hypot(point.x - (mouth.x + EXTENT), point.y - (mouth.y + EXTENT)) < 14);
-      return nearMouth ? 3 : half;
-    });
-  });
-  const rebuilt = new Uint8Array(body.length);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const px = x + 0.5;
-      const py = y + 0.5;
-      for (let r = 0; r < opened.length; r++) {
-        const hit = nearestOnPath(px, py, opened[r], widths[r]);
-        if (hit.dist <= hit.half + 0.35) {
-          rebuilt[y * size + x] = 1;
-          break;
-        }
-      }
-    }
-  }
-
-  let kept = 0;
-  for (let i = 0; i < rebuilt.length; i++) kept += rebuilt[i];
-  if (kept > 30) body.set(rebuilt);
-  return opened;
-}
-
-/** Drop a curl that still sticks out past the mouth after the channel is restamped. */
-function clipPastMouths(body: Uint8Array, size: number, mouths: RiverMouth[]) {
-  for (const mouth of mouths) {
-    const rad = (mouth.heading * Math.PI) / 180;
-    const outward = { x: Math.sin(rad), y: -Math.cos(rad) };
-    const mx = mouth.x + EXTENT;
-    const my = mouth.y + EXTENT;
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const index = y * size + x;
-        if (!body[index]) continue;
-        const dx = x + 0.5 - mx;
-        const dy = y + 0.5 - my;
-        const along = dx * outward.x + dy * outward.y;
-        const side = Math.abs(-dx * outward.y + dy * outward.x);
-        if (along > 0.8 && side < 8) body[index] = 0;
-      }
-    }
-  }
-}
-
-/** If the channel stops just short of a mouth, carry it through so the neighbour can join. */
-function reachMouths(body: Uint8Array, size: number, mouths: RiverMouth[]) {
-  for (const mouth of mouths) {
-    const rad = (mouth.heading * Math.PI) / 180;
-    const dir = { x: Math.sin(rad), y: -Math.cos(rad) };
-    const mx = mouth.x + EXTENT;
-    const my = mouth.y + EXTENT;
-    let nearest = Infinity;
-    let nx = mx;
-    let ny = my;
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        if (!body[y * size + x]) continue;
-        const dist = Math.hypot(x + 0.5 - mx, y + 0.5 - my);
-        if (dist < nearest) {
-          nearest = dist;
-          nx = x + 0.5;
-          ny = y + 0.5;
-        }
-      }
-    }
-    // A channel that already reaches the mouth stays as it is. Stamping it again fattens the end.
-    if (!Number.isFinite(nearest) || nearest <= 1.4 || nearest > 10) continue;
-
-    const half = 3;
-    const endX = mx + dir.x * 1.6;
-    const endY = my + dir.y * 1.6;
-    const steps = Math.max(2, Math.ceil(Math.hypot(endX - nx, endY - ny) * 2));
-    for (let step = 0; step <= steps; step++) {
-      const t = step / steps;
-      const cx = nx + (endX - nx) * t;
-      const cy = ny + (endY - ny) * t;
-      const reach = Math.ceil(half);
-      for (let dy = -reach; dy <= reach; dy++) {
-        for (let dx = -reach; dx <= reach; dx++) {
-          if (dx * dx + dy * dy > half * half) continue;
-          const x = Math.round(cx + dx);
-          const y = Math.round(cy + dy);
-          if (x < 0 || y < 0 || x >= size || y >= size) continue;
-          body[y * size + x] = 1;
-        }
-      }
-    }
-  }
-}
-
-/**
- * Outline pixels that cap an open river mouth. Side banks stay outlined;
- * the end face stays open so a neighbour's channel can join without a gray bar.
- */
-function mouthCaps(size: number, mouths: RiverMouth[]): Uint8Array {
-  const caps = new Uint8Array(size * size);
-  for (const mouth of mouths) {
-    const rad = (mouth.heading * Math.PI) / 180;
-    const dir = { x: Math.sin(rad), y: -Math.cos(rad) };
-    const mx = mouth.x + EXTENT;
-    const my = mouth.y + EXTENT;
-    // Open the end face and the short overlap past the border. Side banks stay outlined inland.
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const dx = x + 0.5 - mx;
-        const dy = y + 0.5 - my;
-        const along = dx * dir.x + dy * dir.y;
-        const side = Math.abs(-dx * dir.y + dy * dir.x);
-        if (along < -7.5 || along > 3.2) continue;
-        if (side > 6.2) continue;
-        caps[y * size + x] = 1;
-      }
-    }
-  }
-  return caps;
-}
-
-const cleanedSprites = new Map<string, HTMLCanvasElement>();
-
-function fillHolesRect(body: Uint8Array, width: number, height: number) {
-  const outside = new Uint8Array(body.length);
-  const stack: number[] = [];
-  const push = (x: number, y: number) => {
-    if (x < 0 || y < 0 || x >= width || y >= height) return;
-    const index = y * width + x;
-    if (body[index] || outside[index]) return;
-    outside[index] = 1;
-    stack.push(index);
-  };
-  for (let x = 0; x < width; x++) {
-    push(x, 0);
-    push(x, height - 1);
-  }
-  for (let y = 0; y < height; y++) {
-    push(0, y);
-    push(width - 1, y);
-  }
-  while (stack.length) {
-    const index = stack.pop()!;
-    const x = index % width;
-    const y = (index - x) / width;
-    push(x + 1, y);
-    push(x - 1, y);
-    push(x, y + 1);
-    push(x, y - 1);
-  }
-  for (let i = 0; i < body.length; i++) if (!body[i] && !outside[i]) body[i] = 1;
-}
-
-function thinRect(body: Uint8Array, width: number, height: number): Uint8Array {
-  const skel = new Uint8Array(body);
-  const at = (x: number, y: number) => (x < 0 || y < 0 || x >= width || y >= height ? 0 : skel[y * width + x]);
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const step of [0, 1]) {
-      const remove: number[] = [];
-      for (let y = 1; y < height - 1; y++) {
-        for (let x = 1; x < width - 1; x++) {
-          if (!skel[y * width + x]) continue;
-          const p2 = at(x, y - 1);
-          const p3 = at(x + 1, y - 1);
-          const p4 = at(x + 1, y);
-          const p5 = at(x + 1, y + 1);
-          const p6 = at(x, y + 1);
-          const p7 = at(x - 1, y + 1);
-          const p8 = at(x - 1, y);
-          const p9 = at(x - 1, y - 1);
-          const neighbors = p2 + p3 + p4 + p5 + p6 + p7 + p8 + p9;
-          if (neighbors < 2 || neighbors > 6) continue;
-          const ring = [p2, p3, p4, p5, p6, p7, p8, p9, p2];
-          let transitions = 0;
-          for (let i = 0; i < 8; i++) if (ring[i] === 0 && ring[i + 1] === 1) transitions++;
-          if (transitions !== 1) continue;
-          if (step === 0) {
-            if (p2 * p4 * p6 !== 0 || p4 * p6 * p8 !== 0) continue;
-          } else if (p2 * p4 * p8 !== 0 || p2 * p6 * p8 !== 0) continue;
-          remove.push(y * width + x);
-        }
-      }
-      if (remove.length) changed = true;
-      for (const index of remove) skel[index] = 0;
-    }
-  }
-  return skel;
-}
-
-function spritePorts(src: string): Point[] {
-  const straight = STRAIGHT_SPRITES.find((sprite) => sprite.src === src);
-  if (straight) return [straight.start, straight.end];
-  const hinge = HINGE_SPRITES.find((sprite) => sprite.src === src);
-  if (hinge) return hinge.ports;
-  if (src === FORK_SPRITE.src) return FORK_SPRITE.ports;
-  return [];
-}
-
-function nearestSkeleton(skel: Uint8Array, width: number, height: number, point: Point): number {
+function nearestBodyWithin(body: Uint8Array, size: number, point: Point, reach: number): number {
   let best = -1;
-  let bestDist = Infinity;
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      if (!skel[y * width + x]) continue;
+  let bestDist = reach;
+  const minX = Math.max(0, Math.floor(point.x - reach));
+  const maxX = Math.min(size - 1, Math.ceil(point.x + reach));
+  const minY = Math.max(0, Math.floor(point.y - reach));
+  const maxY = Math.min(size - 1, Math.ceil(point.y + reach));
+  for (let y = minY; y <= maxY; y++) {
+    for (let x = minX; x <= maxX; x++) {
+      if (!body[y * size + x]) continue;
       const dist = Math.hypot(x + 0.5 - point.x, y + 0.5 - point.y);
       if (dist < bestDist) {
         bestDist = dist;
-        best = y * width + x;
+        best = y * size + x;
       }
     }
   }
   return best;
 }
 
-function skeletonPath(skel: Uint8Array, width: number, height: number, from: number, to: number): number[] | null {
-  const parent = new Int32Array(skel.length).fill(-1);
-  const queue = [from];
+/**
+ * Shortest route through the channel that stays near the middle.
+ * A side loop is longer, so the route keeps the main bank and leaves the loop outside.
+ */
+function medialPath(
+  body: Uint8Array,
+  field: Float32Array,
+  size: number,
+  from: number,
+  to: number
+): number[] | null {
+  const cost = new Float32Array(body.length).fill(Infinity);
+  const parent = new Int32Array(body.length).fill(-1);
+  const heap: number[] = [from];
+  const heapCost: number[] = [0];
+  cost[from] = 0;
   parent[from] = from;
-  for (let q = 0; q < queue.length; q++) {
-    const index = queue[q];
+
+  const swap = (i: number, j: number) => {
+    const hi = heap[i];
+    heap[i] = heap[j];
+    heap[j] = hi;
+    const hc = heapCost[i];
+    heapCost[i] = heapCost[j];
+    heapCost[j] = hc;
+  };
+  const push = (index: number, value: number) => {
+    heap.push(index);
+    heapCost.push(value);
+    let i = heap.length - 1;
+    while (i > 0) {
+      const parentIndex = (i - 1) >> 1;
+      if (heapCost[parentIndex] <= heapCost[i]) break;
+      swap(parentIndex, i);
+      i = parentIndex;
+    }
+  };
+  const pop = () => {
+    const index = heap[0];
+    const last = heap.length - 1;
+    heap[0] = heap[last];
+    heapCost[0] = heapCost[last];
+    heap.pop();
+    heapCost.pop();
+    let i = 0;
+    while (true) {
+      const left = i * 2 + 1;
+      const right = left + 1;
+      let smallest = i;
+      if (left < heap.length && heapCost[left] < heapCost[smallest]) smallest = left;
+      if (right < heap.length && heapCost[right] < heapCost[smallest]) smallest = right;
+      if (smallest === i) break;
+      swap(i, smallest);
+      i = smallest;
+    }
+    return index;
+  };
+
+  while (heap.length) {
+    const index = pop();
     if (index === to) break;
-    const x = index % width;
-    const y = (index - x) / width;
+    const x = index % size;
+    const y = (index - x) / size;
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         if (!dx && !dy) continue;
         const xx = x + dx;
         const yy = y + dy;
-        if (xx < 0 || yy < 0 || xx >= width || yy >= height) continue;
-        const next = yy * width + xx;
-        if (!skel[next] || parent[next] >= 0) continue;
+        if (xx < 0 || yy < 0 || xx >= size || yy >= size) continue;
+        const next = yy * size + xx;
+        if (!body[next]) continue;
+        const step = (dx && dy ? 1.4 : 1) / (field[next] + 0.35);
+        const nextCost = cost[index] + step;
+        if (nextCost >= cost[next]) continue;
+        cost[next] = nextCost;
         parent[next] = index;
-        queue.push(next);
+        push(next, nextCost);
       }
     }
   }
@@ -786,26 +524,78 @@ function skeletonPath(skel: Uint8Array, width: number, height: number, from: num
   return path;
 }
 
-/**
- * Keep the channel that runs between the sprite ports.
- * Side hooks and the far side of a loop are dropped.
- */
+function floodBody(body: Uint8Array, size: number, start: number): number[] {
+  const seen = new Uint8Array(body.length);
+  const queue = [start];
+  seen[start] = 1;
+  for (let q = 0; q < queue.length; q++) {
+    const index = queue[q];
+    const x = index % size;
+    const y = (index - x) / size;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        const xx = x + dx;
+        const yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= size || yy >= size) continue;
+        const next = yy * size + xx;
+        if (!body[next] || seen[next]) continue;
+        seen[next] = 1;
+        queue.push(next);
+      }
+    }
+  }
+  return queue;
+}
+
+/** Clip can leave a mouth stub a few pixels off the inland channel. Join that short break for tracing. */
+function bridgeTraceGap(body: Uint8Array, size: number, from: number, to: number): Uint8Array | null {
+  const source = floodBody(body, size, from);
+  const seen = new Uint8Array(body.length);
+  for (const index of source) seen[index] = 1;
+  if (seen[to]) return null;
+
+  const target = floodBody(body, size, to);
+  let best = Infinity;
+  let ax = 0;
+  let ay = 0;
+  let bx = 0;
+  let by = 0;
+  for (const index of source) {
+    const x = index % size;
+    const y = (index - x) / size;
+    for (const other of target) {
+      const ox = other % size;
+      const oy = (other - ox) / size;
+      const dist = Math.hypot(x - ox, y - oy);
+      if (dist < best) {
+        best = dist;
+        ax = x;
+        ay = y;
+        bx = ox;
+        by = oy;
+      }
+    }
+  }
+  if (!Number.isFinite(best) || best > 16) return null;
+
+  const next = new Uint8Array(body);
+  const steps = Math.max(1, Math.ceil(best));
+  for (let step = 0; step <= steps; step++) {
+    const t = step / steps;
+    const x = Math.round(ax + (bx - ax) * t);
+    const y = Math.round(ay + (by - ay) * t);
+    if (x < 0 || y < 0 || x >= size || y >= size) continue;
+    next[y * size + x] = 1;
+  }
+  return next;
+}
+
 function pathPoints(path: number[], width: number): { x: number; y: number }[] {
   return path.map((index) => {
     const x = index % width;
     return { x: x + 0.5, y: (index - x) / width + 0.5 };
   });
-}
-
-function turnDegrees(a: { x: number; y: number }, b: { x: number; y: number }, c: { x: number; y: number }): number {
-  const v1x = b.x - a.x;
-  const v1y = b.y - a.y;
-  const v2x = c.x - b.x;
-  const v2y = c.y - b.y;
-  const n1 = Math.hypot(v1x, v1y) || 1;
-  const n2 = Math.hypot(v2x, v2y) || 1;
-  const dot = Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / (n1 * n2)));
-  return (Math.acos(dot) * 180) / Math.PI;
 }
 
 function headingBetween(a: { x: number; y: number }, b: { x: number; y: number }): number {
@@ -819,43 +609,6 @@ function headingDelta(a: number, b: number): number {
   return delta > 180 ? 360 - delta : delta;
 }
 
-/**
- * A hook doubles back: points far apart along the channel sit close together
- * and face opposite ways. Replace that stretch with the chord between its ends.
- */
-function unfoldHooks(points: { x: number; y: number }[]): { x: number; y: number }[] {
-  let next = points.map((point) => ({ ...point }));
-  for (let guard = 0; guard < 8; guard++) {
-    let found = false;
-    outer: for (let i = 2; i < next.length - 2; i++) {
-      const before = next[Math.max(0, i - 3)];
-      const heading = headingBetween(before, next[i]);
-      for (let j = i + 16; j < next.length - 2; j++) {
-        const gap = Math.hypot(next[j].x - next[i].x, next[j].y - next[i].y);
-        if (gap > 13.4) continue;
-        const after = next[Math.min(next.length - 1, j + 3)];
-        const turn = headingDelta(heading, headingBetween(next[j], after));
-        // Banks touch near 12px. A reversal above that is still a hook.
-        if (gap > 12 && turn < 100) continue;
-        const bridge: { x: number; y: number }[] = [];
-        const steps = Math.max(2, Math.round(gap));
-        for (let step = 0; step <= steps; step++) {
-          const t = step / steps;
-          bridge.push({
-            x: next[i].x + (next[j].x - next[i].x) * t,
-            y: next[i].y + (next[j].y - next[i].y) * t,
-          });
-        }
-        next = [...next.slice(0, i), ...bridge, ...next.slice(j + 1)];
-        found = true;
-        break outer;
-      }
-    }
-    if (!found) break;
-  }
-  return next;
-}
-
 function signedTurn(points: { x: number; y: number }[], index: number): number {
   const a = points[index - 1];
   const b = points[index];
@@ -866,57 +619,61 @@ function signedTurn(points: { x: number; y: number }[], index: number): number {
 }
 
 /**
- * A curl keeps turning the same way until the channel faces back on itself.
- * A meander turns one way and then the other, so its net turn stays small.
+ * Placed sprites can overlap into a loop. Trace one midline per run.
+ * The SVG banks stay; the midline only decides which pixels belong to the channel.
  */
-function unfoldCurls(points: { x: number; y: number }[]): { x: number; y: number }[] {
-  let next = points.map((point) => ({ ...point }));
-  for (let guard = 0; guard < 8; guard++) {
-    let found = false;
-    outer: for (let i = 2; i < next.length - 8; i++) {
-      let net = 0;
-      for (let j = i + 1; j < next.length - 2; j++) {
-        net += signedTurn(next, j);
-        if (j - i < 12) continue;
-        const gap = Math.hypot(next[j].x - next[i].x, next[j].y - next[i].y);
-        if (Math.abs(net) < 145 || gap > 22) continue;
-        const bridge: { x: number; y: number }[] = [];
-        const steps = Math.max(2, Math.round(gap));
-        for (let step = 0; step <= steps; step++) {
-          const t = step / steps;
-          bridge.push({
-            x: next[i].x + (next[j].x - next[i].x) * t,
-            y: next[i].y + (next[j].y - next[i].y) * t,
-          });
-        }
-        next = [...next.slice(0, i), ...bridge, ...next.slice(j + 1)];
-        found = true;
-        break outer;
+function openPlacedRuns(
+  body: Uint8Array,
+  size: number,
+  runs: { from: Point; to: Point }[],
+  mouths: RiverMouth[]
+): { runs: { x: number; y: number }[][]; widths: number[][] } {
+  if (!runs.length) return { runs: [], widths: [] };
+  const field = distanceField(body, size, size);
+  const opened: { x: number; y: number }[][] = [];
+
+  for (const run of runs) {
+    const from = nearestBodyWithin(body, size, canvasPoint(run.from), 14);
+    const to = nearestBodyWithin(body, size, canvasPoint(run.to), 14);
+    if (from < 0 || to < 0 || from === to) continue;
+    let path = medialPath(body, field, size, from, to);
+    if (!path) {
+      const bridged = bridgeTraceGap(body, size, from, to);
+      if (bridged) path = medialPath(bridged, distanceField(bridged, size, size), size, from, to);
+    }
+    if (!path || path.length < 3) continue;
+    // medialPath walks from the hub back to the outer end. Aiming needs the outer end first.
+    const raw = pathPoints(path, size).reverse();
+    // Bridge only a clear hook. The midline already stays on the main bank, so a meander remains.
+    const cleared = openMapHooks(raw);
+    const aimedOnce = aimRunEnds(cleared, run.from, run.to, mouths);
+    let aimed = openSteps(dropReversals(openMapHooks(aimedOnce)));
+    for (let pass = 0; pass < 4; pass++) {
+      const prev = aimed.map((point) => ({ ...point }));
+      for (let i = 2; i < aimed.length - 2; i++) {
+        const nearStart = Math.hypot(aimed[i].x - aimed[0].x, aimed[i].y - aimed[0].y) < 16;
+        const nearEnd = Math.hypot(aimed[i].x - aimed[aimed.length - 1].x, aimed[i].y - aimed[aimed.length - 1].y) < 16;
+        if (nearStart || nearEnd) continue;
+        aimed[i].x = (prev[i - 1].x + prev[i].x * 2 + prev[i + 1].x) / 4;
+        aimed[i].y = (prev[i - 1].y + prev[i].y * 2 + prev[i + 1].y) / 4;
       }
     }
-    if (!found) break;
+    opened.push(openSteps(dropReversals(aimed)));
   }
-  return next;
-}
+  if (!opened.length) return { runs: [], widths: [] };
 
-/**
- * Open tight hooks. Gentle meanders turn slowly, so they stay.
- * Ports stay pinned so the cleaned channel still meets its neighbours.
- */
-function openHooks(points: { x: number; y: number }[]): { x: number; y: number }[] {
-  const next = unfoldCurls(unfoldHooks(points)).map((point) => ({ ...point }));
-  const span = 3;
-  for (let pass = 0; pass < 18; pass++) {
-    const prev = next.map((point) => ({ ...point }));
-    for (let i = span; i < next.length - span; i++) {
-      const turn = turnDegrees(prev[i - span], prev[i], prev[i + span]);
-      if (turn < 36) continue;
-      const pull = Math.min(0.7, (turn - 36) / 70);
-      next[i].x = prev[i].x * (1 - pull) + ((prev[i - 1].x + prev[i + 1].x) / 2) * pull;
-      next[i].y = prev[i].y * (1 - pull) + ((prev[i - 1].y + prev[i + 1].y) / 2) * pull;
-    }
-  }
-  return next;
+  const widths = opened.map((run) =>
+    run.map((point) => {
+      const x = Math.max(0, Math.min(size - 1, Math.round(point.x)));
+      const y = Math.max(0, Math.min(size - 1, Math.round(point.y)));
+      const measured = field[y * size + x];
+      // Local sprite width. Cap it so a loop beside the midline stays outside the corridor.
+      const half = measured > 0.8 && measured < 8 ? Math.min(3.8, Math.max(2.4, measured)) : 3.2;
+      const nearMouth = mouths.some((mouth) => Math.hypot(point.x - (mouth.x + EXTENT), point.y - (mouth.y + EXTENT)) < 14);
+      return nearMouth ? Math.min(half, 3.4) : half;
+    })
+  );
+  return { runs: opened, widths };
 }
 
 function distanceField(body: Uint8Array, width: number, height: number): Float32Array {
@@ -978,119 +735,187 @@ function nearestOnPath(
   return { dist: best, half };
 }
 
-function halfWidths(points: { x: number; y: number }[], field: Float32Array, width: number, height: number): number[] {
-  return points.map((point) => {
-    const x = Math.max(0, Math.min(width - 1, Math.round(point.x)));
-    const y = Math.max(0, Math.min(height - 1, Math.round(point.y)));
-    const measured = field[y * width + x];
-    return Math.max(3.4, Math.min(6.4, measured > 0 && measured < 20 ? measured + 0.4 : 4.2));
-  });
+function nearCore(core: Uint8Array, size: number, x: number, y: number): boolean {
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const xx = x + dx;
+      const yy = y + dy;
+      if (xx < 0 || yy < 0 || xx >= size || yy >= size) continue;
+      if (core[yy * size + xx]) return true;
+    }
+  }
+  return false;
 }
 
-function junctionIndex(skel: Uint8Array, width: number, height: number, near: Point): number {
-  let best = -1;
-  let bestDist = Infinity;
-  for (let y = 1; y < height - 1; y++) {
-    for (let x = 1; x < width - 1; x++) {
-      const index = y * width + x;
-      if (!skel[index]) continue;
-      let neighbors = 0;
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          if (!dx && !dy) continue;
-          if (skel[(y + dy) * width + (x + dx)]) neighbors++;
-        }
-      }
-      if (neighbors < 3) continue;
-      const dist = Math.hypot(x + 0.5 - near.x, y + 0.5 - near.y);
-      if (dist < bestDist) {
-        bestDist = dist;
-        best = index;
-      }
+function inCorridor(
+  x: number,
+  y: number,
+  runs: { x: number; y: number }[][],
+  widths: number[][],
+  margin: number
+): boolean {
+  let best = Infinity;
+  let half = 3;
+  for (let r = 0; r < runs.length; r++) {
+    const found = nearestOnPath(x, y, runs[r], widths[r]);
+    if (found.dist < best) {
+      best = found.dist;
+      half = found.half;
     }
   }
-  return best;
+  return best <= half + margin;
 }
 
-function cleanedSprite(image: HTMLImageElement, src: string, width: number, height: number): HTMLCanvasElement {
-  const cached = cleanedSprites.get(src);
-  if (cached) return cached;
-
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return canvas;
-  ctx.drawImage(image, 0, 0, width, height);
-
-  const pixels = ctx.getImageData(0, 0, width, height);
-  const body = new Uint8Array(width * height);
-  for (let i = 0; i < body.length; i++) body[i] = pixels.data[i * 4 + 3] >= BODY_ALPHA ? 1 : 0;
-
-  const skel = thinRect(body, width, height);
-  const ports = spritePorts(src);
-  const anchors = ports.map((port) => nearestSkeleton(skel, width, height, port)).filter((index) => index >= 0);
-  const field = distanceField(body, width, height);
-  const runs: { x: number; y: number }[][] = [];
-
-  if (src === FORK_SPRITE.src && anchors.length === 3) {
-    const hub = junctionIndex(skel, width, height, FORK_SPRITE.junction);
-    if (hub >= 0) {
-      for (const anchor of anchors) {
-        const path = skeletonPath(skel, width, height, anchor, hub);
-        if (path) {
-          const opened = openHooks(pathPoints(path, width));
-          runs.push(opened);
-        }
-      }
-    }
-  } else if (anchors.length >= 2) {
-    const path = skeletonPath(skel, width, height, anchors[0], anchors[1]);
-    if (path) {
-      const opened = openHooks(pathPoints(path, width));
-      runs.push(opened);
+/** Short stretch where an opened step or mouth approach left the sprite. */
+function gapCover(
+  x: number,
+  y: number,
+  runs: { x: number; y: number }[][],
+  widths: number[][],
+  field: Float32Array,
+  size: number
+): number {
+  let cover = 0;
+  for (let r = 0; r < runs.length; r++) {
+    const run = runs[r];
+    for (let i = 0; i < run.length; i++) {
+      const point = run[i];
+      const sx = Math.max(0, Math.min(size - 1, Math.round(point.x)));
+      const sy = Math.max(0, Math.min(size - 1, Math.round(point.y)));
+      if (field[sy * size + sx] > 0.7) continue;
+      const dist = Math.hypot(x - point.x, y - point.y);
+      const edge = widths[r][i] + 0.55 - dist;
+      if (edge > cover) cover = edge;
     }
   }
-
-  if (runs.length) {
-    const rebuilt = new Uint8Array(body.length);
-    const runWidths = runs.map((run) => halfWidths(run, field, width, height));
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const px = x + 0.5;
-        const py = y + 0.5;
-        let keep = false;
-        for (let r = 0; r < runs.length && !keep; r++) {
-          const hit = nearestOnPath(px, py, runs[r], runWidths[r]);
-          // Stamp the opened centerline. Old hook pixels sit off this line and drop away.
-          if (hit.dist <= hit.half + 0.45) keep = true;
-        }
-        if (keep) rebuilt[y * width + x] = 1;
-      }
-    }
-    let kept = 0;
-    for (let i = 0; i < rebuilt.length; i++) kept += rebuilt[i];
-    if (kept > 40) body.set(rebuilt);
-  }
-
-  fillHolesRect(body, width, height);
-  for (let i = 0; i < body.length; i++) {
-    const offset = i * 4;
-    if (body[i]) {
-      pixels.data[offset] = 0;
-      pixels.data[offset + 1] = 0;
-      pixels.data[offset + 2] = 0;
-      pixels.data[offset + 3] = 255;
-    } else {
-      pixels.data[offset + 3] = 0;
-    }
-  }
-  ctx.putImageData(pixels, 0, 0);
-  cleanedSprites.set(src, canvas);
-  return canvas;
+  return Math.max(0, Math.min(1, cover));
 }
 
-/** Paint every river piece, then ink one outline around the joined channel. */
+/** The opened centerline can stop short of a mouth. Keep the sprite pixels that still reach it. */
+function keepMouthStubs(
+  cover: Float32Array,
+  core: Uint8Array,
+  source: Uint8ClampedArray,
+  size: number,
+  mouths: RiverMouth[]
+) {
+  for (const mouth of mouths) {
+    const rad = (mouth.heading * Math.PI) / 180;
+    const dir = { x: Math.sin(rad), y: -Math.cos(rad) };
+    const mx = mouth.x + EXTENT;
+    const my = mouth.y + EXTENT;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const dx = x + 0.5 - mx;
+        const dy = y + 0.5 - my;
+        const along = dx * dir.x + dy * dir.y;
+        const side = Math.abs(-dx * dir.y + dy * dir.x);
+        if (along < -10 || along > 0.8 || side > 4.6) continue;
+        const index = y * size + x;
+        if (cover[index] > 0) continue;
+        if (core[index]) cover[index] = 1;
+        else if (source[index * 4 + 3] > 18 && nearCore(core, size, x, y)) cover[index] = source[index * 4 + 3] / 255;
+      }
+    }
+  }
+}
+
+function clipCoverPastMouths(cover: Float32Array, size: number, mouths: RiverMouth[]) {
+  for (const mouth of mouths) {
+    const rad = (mouth.heading * Math.PI) / 180;
+    const outward = { x: Math.sin(rad), y: -Math.cos(rad) };
+    const mx = mouth.x + EXTENT;
+    const my = mouth.y + EXTENT;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const index = y * size + x;
+        if (cover[index] <= 0) continue;
+        const dx = x + 0.5 - mx;
+        const dy = y + 0.5 - my;
+        const along = dx * outward.x + dy * outward.y;
+        const side = Math.abs(-dx * outward.y + dy * outward.x);
+        if (along > 0.8 && side < 8) cover[index] = 0;
+      }
+    }
+  }
+}
+
+function reachMouthCover(cover: Float32Array, size: number, mouths: RiverMouth[]) {
+  for (const mouth of mouths) {
+    const rad = (mouth.heading * Math.PI) / 180;
+    const dir = { x: Math.sin(rad), y: -Math.cos(rad) };
+    const mx = mouth.x + EXTENT;
+    const my = mouth.y + EXTENT;
+    let nearest = Infinity;
+    let nx = mx;
+    let ny = my;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        if (cover[y * size + x] < 0.55) continue;
+        const dist = Math.hypot(x + 0.5 - mx, y + 0.5 - my);
+        if (dist < nearest) {
+          nearest = dist;
+          nx = x + 0.5;
+          ny = y + 0.5;
+        }
+      }
+    }
+    if (!Number.isFinite(nearest) || nearest <= 1.4 || nearest > 10) continue;
+    const half = 3;
+    const endX = mx + dir.x * 1.6;
+    const endY = my + dir.y * 1.6;
+    const steps = Math.max(2, Math.ceil(Math.hypot(endX - nx, endY - ny) * 2));
+    for (let step = 0; step <= steps; step++) {
+      const t = step / steps;
+      const cx = nx + (endX - nx) * t;
+      const cy = ny + (endY - ny) * t;
+      const reach = Math.ceil(half + 1);
+      for (let dy = -reach; dy <= reach; dy++) {
+        for (let dx = -reach; dx <= reach; dx++) {
+          const x = Math.round(cx + dx);
+          const y = Math.round(cy + dy);
+          if (x < 0 || y < 0 || x >= size || y >= size) continue;
+          const edge = half + 0.55 - Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+          if (edge <= 0) continue;
+          const index = y * size + x;
+          cover[index] = Math.max(cover[index], Math.min(1, edge));
+        }
+      }
+    }
+  }
+}
+
+function mouthBlocksBlur(x: number, y: number, mouths: RiverMouth[]): boolean {
+  for (const mouth of mouths) {
+    const rad = (mouth.heading * Math.PI) / 180;
+    const dir = { x: Math.sin(rad), y: -Math.cos(rad) };
+    const dx = x + 0.5 - (mouth.x + EXTENT);
+    const dy = y + 0.5 - (mouth.y + EXTENT);
+    const along = dx * dir.x + dy * dir.y;
+    const side = Math.abs(-dx * dir.y + dy * dir.x);
+    // Stop the blur at the mouth so a neighbour's blur cannot stack into a dark bar.
+    if (along > -0.6 && side < 8) return true;
+  }
+  return false;
+}
+
+function nearestBank(cover: Float32Array, size: number, x: number, y: number): number {
+  let nearest = BLUR_SPREAD + 1;
+  const reach = Math.ceil(BLUR_SPREAD);
+  for (let dy = -reach; dy <= reach; dy++) {
+    for (let dx = -reach; dx <= reach; dx++) {
+      const xx = x + dx;
+      const yy = y + dy;
+      if (xx < 0 || yy < 0 || xx >= size || yy >= size) continue;
+      if (cover[yy * size + xx] < 0.45) continue;
+      const dist = Math.hypot(dx, dy);
+      if (dist < nearest) nearest = dist;
+    }
+  }
+  return nearest;
+}
+
+/** Paint the joined SVG banks, then a tight brown blur behind them. */
 function paintRivers(
   canvas: HTMLCanvasElement,
   draws: RiverSpriteDraw[],
@@ -1105,6 +930,7 @@ function paintRivers(
   if (!ctx) return;
 
   ctx.clearRect(0, 0, size, size);
+  ctx.imageSmoothingEnabled = true;
   for (const draw of draws) {
     const image = images[draw.src];
     if (!image) continue;
@@ -1112,60 +938,72 @@ function paintRivers(
     ctx.save();
     clipRiver(ctx, draw);
     ctx.setTransform(a, b, c, d, e + EXTENT, f + EXTENT);
-    ctx.drawImage(cleanedSprite(image, draw.src, draw.width, draw.height), 0, 0, draw.width, draw.height);
+    ctx.drawImage(image, 0, 0, draw.width, draw.height);
     ctx.restore();
   }
 
   const pixels = ctx.getImageData(0, 0, size, size);
-  const body = new Uint8Array(size * size);
-  for (let i = 0; i < body.length; i++) {
-    body[i] = pixels.data[i * 4 + 3] >= BODY_ALPHA ? 1 : 0;
+  const source = new Uint8ClampedArray(pixels.data);
+  const core = new Uint8Array(size * size);
+  for (let i = 0; i < core.length; i++) {
+    core[i] = source[i * 4 + 3] >= BODY_ALPHA ? 1 : 0;
   }
-  fillHoles(body, size);
-  rebuildPlacedChannel(body, size, runs, mouths);
-  reachMouths(body, size, mouths);
-  clipPastMouths(body, size, mouths);
-  fillHoles(body, size);
-  const caps = mouthCaps(size, mouths);
+  fillHoles(core, size);
+  const opened = openPlacedRuns(core, size, runs, mouths);
+  const field = distanceField(core, size, size);
+
+  const cover = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const index = y * size + x;
+      if (opened.runs.length && !inCorridor(x + 0.5, y + 0.5, opened.runs, opened.widths, 0.4)) continue;
+      if (core[index]) {
+        cover[index] = 1;
+        continue;
+      }
+      // Keep the sprite's soft fringe. The 40% shadow sits farther out and stays off.
+      const alpha = source[index * 4 + 3];
+      if (alpha > 18 && nearCore(core, size, x, y)) cover[index] = alpha / 255;
+    }
+  }
+
+  if (opened.runs.length) {
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const index = y * size + x;
+        if (cover[index] >= 1) continue;
+        const gap = gapCover(x + 0.5, y + 0.5, opened.runs, opened.widths, field, size);
+        if (gap > cover[index]) cover[index] = gap;
+      }
+    }
+  }
+
+  keepMouthStubs(cover, core, source, size, mouths);
+  reachMouthCover(cover, size, mouths);
+  clipCoverPastMouths(cover, size, mouths);
 
   const fill = parseColor(PATH_COLORS.rivers);
-  const ink = parseColor(RIVER_OUTLINE);
-  const radius = Math.ceil(OUTLINE_RADIUS);
-  const radius2 = OUTLINE_RADIUS * OUTLINE_RADIUS;
-
+  const blur = parseColor(RIVER_BLUR);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const index = y * size + x;
       const offset = index * 4;
-      if (body[index]) {
+      if (cover[index] > 0) {
         pixels.data[offset] = fill[0];
         pixels.data[offset + 1] = fill[1];
         pixels.data[offset + 2] = fill[2];
-        pixels.data[offset + 3] = 255;
+        pixels.data[offset + 3] = Math.round(cover[index] * 255);
         continue;
       }
 
-      let rim = false;
-      for (let dy = -radius; dy <= radius && !rim; dy++) {
-        const yy = y + dy;
-        if (yy < 0 || yy >= size) continue;
-        for (let dx = -radius; dx <= radius; dx++) {
-          if (dx * dx + dy * dy > radius2) continue;
-          const xx = x + dx;
-          if (xx < 0 || xx >= size) continue;
-          if (body[yy * size + xx]) {
-            rim = true;
-            break;
-          }
-        }
-      }
-
-      // Mouth faces stay open so a neighbour's channel can join without a gray bar.
-      if (rim && !caps[index]) {
-        pixels.data[offset] = ink[0];
-        pixels.data[offset + 1] = ink[1];
-        pixels.data[offset + 2] = ink[2];
-        pixels.data[offset + 3] = 255;
+      const nearest = mouthBlocksBlur(x, y, mouths) ? BLUR_SPREAD + 1 : nearestBank(cover, size, x, y);
+      if (nearest <= BLUR_SPREAD) {
+        // Stay under the collision threshold so the soft edge does not widen the hit area.
+        const alpha = Math.round(30 * (1 - nearest / (BLUR_SPREAD + 0.35)));
+        pixels.data[offset] = blur[0];
+        pixels.data[offset + 1] = blur[1];
+        pixels.data[offset + 2] = blur[2];
+        pixels.data[offset + 3] = Math.max(0, Math.min(30, alpha));
       } else {
         pixels.data[offset + 3] = 0;
       }
