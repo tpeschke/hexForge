@@ -15,14 +15,6 @@ const JOINT_OVERLAP = 4.5;
 const HINGE_TOLERANCE = 38;
 const ARM_FIT = 0.82;
 
-/** An edge crossing where this hex's river continues into a neighbour. */
-export interface RiverMouth {
-  x: number;
-  y: number;
-  /** Outward direction, degrees clockwise from up. */
-  heading: number;
-}
-
 export interface RiverSpriteDraw {
   key: string;
   src: string;
@@ -235,14 +227,54 @@ function uniformMatrix(
   return matrixOf((x, y) => transformPoint({ x, y }, anchor, target, rotation, mirror, width, scale));
 }
 
-function pickStraight(seed: string, remaining: number, scale: number): StraightSprite {
-  const ranked = [...STRAIGHT_SPRITES].sort(
-    (a, b) =>
-      Math.abs(straightLength(a) * scale - remaining) -
-      Math.abs(straightLength(b) * scale - remaining)
-  );
-  const window = ranked.slice(0, Math.min(3, ranked.length));
-  return window[hashSeed(seed) % window.length];
+function channelX(sprite: StraightSprite, y: number): number {
+  const samples = sprite.center;
+  if (y <= samples[0][0]) return samples[0][1];
+  const last = samples[samples.length - 1];
+  if (y >= last[0]) return last[1];
+  for (let i = 1; i < samples.length; i++) {
+    const [y1, x1] = samples[i];
+    if (y > y1) continue;
+    const [y0, x0] = samples[i - 1];
+    const t = (y - y0) / (y1 - y0 || 1);
+    return x0 + (x1 - x0) * t;
+  }
+  return last[1];
+}
+
+/** How far the drawn channel sits from the port chord after this much path. */
+function joinOffset(sprite: StraightSprite, flip: boolean, usedPath: number, scale: number): number {
+  const chord = straightLength(sprite) || 1;
+  const native = Math.min(chord, Math.max(0, usedPath / scale));
+  const t = native / chord;
+  const y = flip
+    ? sprite.end.y - t * (sprite.end.y - sprite.start.y)
+    : sprite.start.y + t * (sprite.end.y - sprite.start.y);
+  const chordX = flip
+    ? sprite.end.x - t * (sprite.end.x - sprite.start.x)
+    : sprite.start.x + t * (sprite.end.x - sprite.start.x);
+  return Math.abs(channelX(sprite, y) - chordX) * scale;
+}
+
+function pickStraight(
+  seed: string,
+  remaining: number,
+  scale: number,
+  overlap: number
+): { sprite: StraightSprite; flip: boolean } {
+  const candidates = STRAIGHT_SPRITES.flatMap((sprite) => {
+    const native = straightLength(sprite) * scale;
+    const take = Math.min(remaining, native);
+    const joinAt = Math.min(native, take + overlap);
+    return [false, true].map((flip) => ({
+      sprite,
+      flip,
+      score: joinOffset(sprite, flip, joinAt, scale) * 4 + Math.abs(native - remaining) * 0.12,
+    }));
+  });
+  candidates.sort((a, b) => a.score - b.score);
+  const close = candidates.filter((item) => item.score <= candidates[0].score + 2.4);
+  return close[hashSeed(seed) % close.length];
 }
 
 function coverStraight(
@@ -264,15 +296,16 @@ function coverStraight(
 
   while (cursor < length - 0.4) {
     const remaining = length - cursor;
-    const sprite = pickStraight(`${seed}:${piece}`, remaining, scale);
+    const overlap = piece === 0 ? 0 : JOINT_OVERLAP;
+    const picked = pickStraight(`${seed}:${piece}`, remaining, scale, overlap);
+    const sprite = picked.sprite;
     const native = straightLength(sprite) * scale;
     // Keep the sprite's own proportions. A leftover shorter than the sprite is
     // clipped so the meander is not crushed onto a short lattice step.
     const take = Math.min(remaining, native);
-    const overlap = piece === 0 ? 0 : JOINT_OVERLAP;
     const startDist = Math.max(0, cursor - overlap);
     const start = { x: from.x + dir.x * startDist, y: from.y + dir.y * startDist };
-    const flip = hashSeed(`${seed}:flip:${piece}`) % 2 === 1;
+    const flip = picked.flip;
     const usedPath = take + overlap + (cursor + take < length - 0.4 ? JOINT_OVERLAP : 0);
 
     draws.push({
@@ -410,45 +443,6 @@ function trimArmToPort(points: Point[], port: Point): Point[] {
 
 function joinThroughHub(a: Point[], b: Point[]): Point[] {
   return collapseCollinear([...a, ...[...b].reverse().slice(1)]);
-}
-
-/** Each drawn run, from its outer end to the hub it feeds. */
-export function riverRuns(layers: Layer[] | undefined): { from: Point; to: Point }[] {
-  if (!layers?.length) return [];
-  const runs: { from: Point; to: Point }[] = [];
-  for (const layer of layers) {
-    for (const route of layer.routes) {
-      const raw = routePolyline(route, BORDER_OVERLAP);
-      if (raw.length < 2) continue;
-      const end = raw[raw.length - 1];
-      runs.push({
-        from: raw[0],
-        to: dist(end, layer.hub) < 1.2 ? layer.hub : end,
-      });
-    }
-  }
-  return runs;
-}
-
-/** Edge mouths only. Inland spur tips stay closed and keep their outline. */
-export function riverMouths(layers: Layer[] | undefined): RiverMouth[] {
-  if (!layers?.length) return [];
-  const mouths: RiverMouth[] = [];
-  for (const layer of layers) {
-    for (const route of layer.routes) {
-      const raw = routePolyline(route, BORDER_OVERLAP);
-      if (raw.length < 2) continue;
-      const start = raw[0];
-      if (Math.hypot(start.x, start.y) < 26) continue;
-      const next = raw[1];
-      mouths.push({
-        x: start.x,
-        y: start.y,
-        heading: headingOf(start.x - next.x, start.y - next.y),
-      });
-    }
-  }
-  return mouths;
 }
 
 export function planRiverSprites(layers: Layer[] | undefined, seedPrefix: string): RiverSpriteDraw[] {
