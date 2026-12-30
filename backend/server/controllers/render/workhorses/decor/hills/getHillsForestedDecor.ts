@@ -22,12 +22,12 @@ export default (
             if (treeType === MIXED) {
                 const treeRandom = getRandom(rng, 0, 1)
                 if (treeRandom === 0) {
-                    decorItems.push(getTreeObject(rng, hexIndex, FOREST))
+                    decorItems.push(getTreeObject(rng, hexIndex, FOREST, placement))
                 } else {
-                    decorItems.push(getTreeObject(rng, hexIndex, EVERGREEN))
+                    decorItems.push(getTreeObject(rng, hexIndex, EVERGREEN, placement))
                 }
             } else {
-                decorItems.push(getTreeObject(rng, hexIndex, treeType))
+                decorItems.push(getTreeObject(rng, hexIndex, treeType, placement))
             }
         }
 

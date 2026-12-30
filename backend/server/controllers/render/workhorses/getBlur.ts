@@ -1,13 +1,13 @@
 import { ColorObject } from "@hexforge/common/interfaces/color";
 import Blur from "@hexforge/common/interfaces/render/blur";
-import { Terrain, MARSH, FOREST, HILLS, MOUNTAINS } from "@hexforge/common/interfaces/hexInnards/terrain";
+import { Terrain, MARSH, FOREST, EVERGREEN, MIXED, HILLS, MOUNTAINS } from "@hexforge/common/interfaces/hexInnards/terrain";
 import colorDictionary from "../colors/colorDictionary";
 import getRandom, { Rng } from "../utils/getRandom";
 
 export default async (background: Terrain, colorPalette: ColorObject, rng: Rng): Promise<Blur[]> => {
     return new Promise(resolve => {
         let blurs: Blur[] = []
-        if (background === MARSH || background === FOREST || background === HILLS) {
+        if (background === MARSH || background === FOREST || background === EVERGREEN || background === MIXED || background === HILLS) {
             blurs = Array.from({ length: getRandom(rng, [1, 2, 2, 2, 2, 3]) }).map((_: any) => populateBlur(rng, colorPalette, background));
         } else {
             blurs = Array.from({ length: getRandom(rng, [0, 0, 0, 0, 0, 0, 0, 1, 1]) }).map((_: any) => populateBlur(rng, colorPalette))
@@ -23,7 +23,7 @@ const colors: string[] = ['black', ...colorDictionary.dirt]
 function getColors(rng: Rng, background?: Terrain, colorPalette?: ColorObject) {
     if (background === MARSH && colorPalette?.marshColor) {
         return colorPalette.marshColor
-    } else if (background === FOREST) {
+    } else if (background === FOREST || background === EVERGREEN || background === MIXED) {
         return colorDictionary.plants[0]
     } else if (background === HILLS && colorPalette?.hillColor) {
         return colorPalette.hillColor

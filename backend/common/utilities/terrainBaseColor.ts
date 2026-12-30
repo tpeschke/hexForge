@@ -26,6 +26,14 @@ const TERRAIN_BASE_COLORS: Record<string, string | Record<string, string>> = {
     [LIGHT]: "#7aa345",
     [HEAVY]: "#658738"
   },
+  [EVERGREEN]: {
+    [LIGHT]: "#7aa345",
+    [HEAVY]: "#658738"
+  },
+  [MIXED]: {
+    [LIGHT]: "#7aa345",
+    [HEAVY]: "#658738"
+  },
   [HILLS]: {
     default: "#c7a754",
     [FOREST]: "#88c754",
@@ -39,6 +47,8 @@ const TERRAIN_BASE_COLORS: Record<string, string | Record<string, string>> = {
 /**
  * Base multiply color for a terrain type (paint view markers).
  * Matches the colours PaintableHex already uses for land brushes.
+ * Lookup-table terrains fall back to `default` when subtype is omitted
+ * (plain hills), then plains if the key is still missing.
  */
 export function terrainBaseColor(terrain: Terrain | undefined, subtype?: SubtypeTypes | 'default'): string {
   if (!terrain) return PLAINS_COLOR;
@@ -46,13 +56,15 @@ export function terrainBaseColor(terrain: Terrain | undefined, subtype?: Subtype
   const color = TERRAIN_BASE_COLORS[terrain];
 
   if (typeof color === "string") return color;
+  if (!color) return PLAINS_COLOR;
 
-  return (subtype ? color?.[subtype] : undefined) ?? PLAINS_COLOR;
+  if (subtype && color[subtype]) return color[subtype];
+  return color.default ?? PLAINS_COLOR;
 }
 
 /** Paint-view marker colour for nested island cover; omitted = plains green. */
 export function islandLandBaseColor(
   islandTerrain: IslandLandCover | undefined
 ): string {
-  return terrainBaseColor(islandTerrain?.background);
+  return terrainBaseColor(islandTerrain?.background, islandTerrain?.subtype);
 }

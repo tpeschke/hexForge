@@ -1,5 +1,5 @@
 import HexInfo, { PathTypes, RenderedHex } from "@hexforge/common/interfaces/hex";
-import { MOUNTAINS } from "@hexforge/common/interfaces/hexInnards/terrain";
+import { MOUNTAINS, effectiveLandCover } from "@hexforge/common/interfaces/hexInnards/terrain";
 import { createRng } from "../utils/getRandom";
 import getBlur from "./getBlur";
 import getDecorations from "./getDecorations";
@@ -34,7 +34,7 @@ export default async function asyncHexGeneration(
         ] = await Promise.all([
             getPaths(hex, dimensions.hexesPerRow, seed, hexes, mountainPlan[hexIndex]),
             getDecorations(rng, hex.groundCover, hexIndex, colorPalette),
-            getBlur(hex.groundCover.background, colorPalette, rng)
+            getBlur(effectiveLandCover(hex.groundCover).background, colorPalette, rng)
         ])
 
         const [paths, baseDecor, blurs] = promiseArray
