@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import "../../../Hex.css";
 import type { RenderedHex } from "@hexforge/common/interfaces/hex";
 import type { Mountain } from "@hexforge/common/interfaces/render/decor";
@@ -19,7 +19,7 @@ interface Props {
   pass?: "belowWater" | "roads";
 }
 
-/** Rivers/roads stay as SVG strokes; mountains are sprites sent from the backend. */
+/** Rivers are sprites, roads stay SVG strokes, and mountains are sprites sent from the backend. */
 function strokeLayers(paths: PathLayers): PathLayers {
   const { mountains: _omit, ...rest } = paths;
   return rest;
@@ -57,10 +57,13 @@ export default function DisplayPath({ hex, hexesPerRow, pass }: Props) {
 
   const hasStrokes = hasLayers(drawable);
   const hasMountains = mountainSprites.length > 0;
+  const hasRivers = pass !== "roads" && !!drawable?.rivers?.length;
+  const [riversReady, setRiversReady] = useState(false);
+  const onRiversReady = useCallback((ready: boolean) => setRiversReady(ready), []);
   // Road-only hexes still need a paths unit; the road pass mounts in the same commit.
   const tracksLoad = pass !== "roads" && hasLayers(paths ? strokeLayers(paths) : undefined);
 
-  useMapLoadUnit("paths", `path-strokes-${index}`, true, tracksLoad);
+  useMapLoadUnit("paths", `path-strokes-${index}`, !hasRivers || riversReady, tracksLoad);
 
   if (!hasStrokes && !hasMountains) {
     return null;
@@ -74,7 +77,7 @@ export default function DisplayPath({ hex, hexesPerRow, pass }: Props) {
       style={{ left: `${left}px`, top: `${top}px`, overflow: "visible" }}
     >
       {hasStrokes && drawable ? (
-        <RenderPath layers={drawable} hexIndex={`${index}`} />
+        <RenderPath layers={drawable} hexIndex={`${index}`} onRiversReady={hasRivers ? onRiversReady : undefined} />
       ) : null}
       {mountainSprites.map((mountain, i) => (
         <MountainComponent

@@ -72,6 +72,15 @@
   height: 133px;
 }
 
+.container .path-dot .river-sprite {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  max-width: none;
+}
+
 .container .hex .path-dot,
 .container .square .path-dot {
   width: 5px;
