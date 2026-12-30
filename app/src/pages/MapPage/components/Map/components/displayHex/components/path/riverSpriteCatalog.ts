@@ -35,15 +35,6 @@ export interface HingeSprite {
   turn: number;
 }
 
-export interface ForkSprite {
-  id: string;
-  src: string;
-  width: number;
-  height: number;
-  junction: { x: number; y: number };
-  ports: [SpritePort, SpritePort, SpritePort];
-}
-
 /**
  * Width scale for river sprites. Native channels are about 8px across, so this
  * keeps a drawn river close to the old 6px stroke. Length is fitted separately
