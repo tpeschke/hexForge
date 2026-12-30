@@ -11,11 +11,19 @@ import {
   type StraightSprite,
 } from "./riverSpriteCatalog";
 
-const BORDER_OVERLAP = 3;
+const BORDER_OVERLAP = 5.5;
 const JOINT_OVERLAP = 4.5;
 const FORK_TOLERANCE = 34;
 const HINGE_TOLERANCE = 38;
 const ARM_FIT = 0.82;
+
+/** An edge crossing where this hex's river continues into a neighbour. */
+export interface RiverMouth {
+  x: number;
+  y: number;
+  /** Outward direction, degrees clockwise from up. */
+  heading: number;
+}
 
 export interface RiverSpriteDraw {
   key: string;
@@ -197,12 +205,13 @@ function straightClip(
   fullPath: number,
   scale: number
 ): RiverSpriteDraw["clip"] {
-  if (usedPath >= fullPath - 0.4) return undefined;
+  // Clip past the end port so a leftover curl cannot stick out as a snare.
+  const length = Math.min(usedPath, fullPath) + 1.4;
   return {
     x: from.x,
     y: from.y,
     heading,
-    length: usedPath + 3,
+    length,
     halfWidth: Math.max(12, sprite.width * scale),
   };
 }
@@ -527,6 +536,45 @@ function trimArmToPort(points: Point[], port: Point): Point[] {
 
 function joinThroughHub(a: Point[], b: Point[]): Point[] {
   return collapseCollinear([...a, ...[...b].reverse().slice(1)]);
+}
+
+/** Each drawn run, from its outer end to the hub it feeds. */
+export function riverRuns(layers: Layer[] | undefined): { from: Point; to: Point }[] {
+  if (!layers?.length) return [];
+  const runs: { from: Point; to: Point }[] = [];
+  for (const layer of layers) {
+    for (const route of layer.routes) {
+      const raw = routePolyline(route, BORDER_OVERLAP);
+      if (raw.length < 2) continue;
+      const end = raw[raw.length - 1];
+      runs.push({
+        from: raw[0],
+        to: dist(end, layer.hub) < 1.2 ? layer.hub : end,
+      });
+    }
+  }
+  return runs;
+}
+
+/** Edge mouths only. Inland spur tips stay closed and keep their outline. */
+export function riverMouths(layers: Layer[] | undefined): RiverMouth[] {
+  if (!layers?.length) return [];
+  const mouths: RiverMouth[] = [];
+  for (const layer of layers) {
+    for (const route of layer.routes) {
+      const raw = routePolyline(route, BORDER_OVERLAP);
+      if (raw.length < 2) continue;
+      const start = raw[0];
+      if (Math.hypot(start.x, start.y) < 26) continue;
+      const next = raw[1];
+      mouths.push({
+        x: start.x,
+        y: start.y,
+        heading: headingOf(start.x - next.x, start.y - next.y),
+      });
+    }
+  }
+  return mouths;
 }
 
 export function planRiverSprites(layers: Layer[] | undefined, seedPrefix: string): RiverSpriteDraw[] {
