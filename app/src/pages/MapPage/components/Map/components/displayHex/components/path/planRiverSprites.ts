@@ -418,19 +418,49 @@ function fitFork(arms: RouteArm[]): ForkFit | null {
 }
 
 const MIN_FORK_SCALE = 0.3;
+/** Slide the branch point off the hub so nearby forks do not share one origin. */
+const FORK_OFFSET = 4.5;
+const FORK_OFFSET_SIDE = 2.2;
 
-/** Shrink the fork just enough that each arm stays inside its route. */
-function forkScale(arms: RouteArm[], fit: ForkFit): number | null {
+function forkPort(fit: ForkFit, portIndex: number, center: Point, scale: number): Point {
+  return transformPoint(
+    FORK_SPRITE.ports[portIndex],
+    FORK_SPRITE.junction,
+    center,
+    fit.rotation,
+    fit.mirror,
+    FORK_SPRITE.width,
+    scale
+  );
+}
+
+/** Shrink the fork just enough that each arm stays inside its route after the offset. */
+function forkScale(arms: RouteArm[], fit: ForkFit, center: Point): number | null {
   let scale = RIVER_SCALE;
   for (let portIndex = 0; portIndex < 3; portIndex++) {
     const arm = arms.find((item) => item.index === fit.assignment[portIndex]);
     if (!arm) return null;
     const reach = dist(FORK_SPRITE.ports[portIndex], FORK_SPRITE.junction);
-    const available = polylineLength(arm.points) - 3;
+    const available = dist(center, arm.points[0]) - 3;
     if (reach < 1 || available < 8) return null;
     scale = Math.min(scale, available / reach);
   }
   return scale >= MIN_FORK_SCALE ? scale : null;
+}
+
+/**
+ * Place the fork a little upstream of the hub, with a seeded sideways nudge.
+ * The branch still meets every arm, just not at the exact hub point.
+ */
+function forkCenter(hub: Point, fit: ForkFit, seed: string): Point {
+  const stemOut = rotateHeading(FORK_SPRITE.ports[0].out, fit.rotation, fit.mirror);
+  const upstream = directionFromAngle((stemOut + 180) % 360);
+  const side = { x: -upstream.y, y: upstream.x };
+  const sign = hashSeed(`${seed}:side`) % 2 === 0 ? 1 : -1;
+  return {
+    x: hub.x + upstream.x * FORK_OFFSET + side.x * FORK_OFFSET_SIDE * sign,
+    y: hub.y + upstream.y * FORK_OFFSET + side.y * FORK_OFFSET_SIDE * sign,
+  };
 }
 
 function armFromRoute(route: Piece[], index: number, hub: Point): RouteArm | null {
@@ -513,9 +543,10 @@ export function planRiverSprites(layers: Layer[] | undefined, seedPrefix: string
     // One fork sprite covers three arms. Extra arms, or a junction the fork
     // cannot match, stay combined straights into the hub.
     const fork = layer.hubIsJunction && arms.length === 3 ? fitFork(arms) : null;
-    const scale = fork ? forkScale(arms, fork) : null;
+    const center = fork ? forkCenter(layer.hub, fork, seed) : null;
+    const scale = fork && center ? forkScale(arms, fork, center) : null;
 
-    if (fork && scale) {
+    if (fork && center && scale) {
       draws.push({
         key: `${seed}-fork`,
         src: FORK_SPRITE.src,
@@ -523,7 +554,7 @@ export function planRiverSprites(layers: Layer[] | undefined, seedPrefix: string
         height: FORK_SPRITE.height,
         matrix: uniformMatrix(
           FORK_SPRITE.junction,
-          layer.hub,
+          center,
           fork.rotation,
           fork.mirror,
           FORK_SPRITE.width,
@@ -536,15 +567,7 @@ export function planRiverSprites(layers: Layer[] | undefined, seedPrefix: string
         const portIndex = fork.assignment.indexOf(arm.index);
         let points = arm.points;
         if (portIndex >= 0) {
-          const port = transformPoint(
-            FORK_SPRITE.ports[portIndex],
-            FORK_SPRITE.junction,
-            layer.hub,
-            fork.rotation,
-            fork.mirror,
-            FORK_SPRITE.width,
-            scale
-          );
+          const port = forkPort(fork, portIndex, center, scale);
           points = trimArmToPort(points, port);
         }
         drawRoute(points, `${seed}-r${arm.index}`, draws, scale);

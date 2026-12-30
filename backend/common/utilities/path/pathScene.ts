@@ -4,7 +4,7 @@ import { Piece, Point, SceneItem, ScenePolyline, Layer, SceneKind, PathLayers, P
 export const PATH_COLORS: Record<PathTypes, string> = {
   // Mountains are drawn as decorations, not strokes — color kept for completeness.
   mountains: "#2a2a2a",
-  rivers: "#6e93b8",
+  rivers: "#425f73",
   roads: "#ffffff",
 };
 
