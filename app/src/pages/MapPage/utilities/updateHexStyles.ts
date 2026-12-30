@@ -9,6 +9,7 @@ import {
   MARSH,
   TerrainWithSubtype,
   WATER,
+  isLandCoverSubtype,
   isWaterIslandSubtype,
 } from "@hexforge/common/interfaces/hexInnards/terrain";
 
@@ -26,8 +27,8 @@ function toIslandLandCover(
   // Plains resets to the default island look (no nested cover stored).
   if (brush.background === PLAINS) return undefined;
   return {
-    background: brush.background as IslandLandCover["background"],
-    subtype: brush.subtype as IslandLandCover["subtype"],
+    background: brush.background,
+    subtype: isLandCoverSubtype(brush.subtype) ? brush.subtype : undefined,
   };
 }
 

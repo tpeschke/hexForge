@@ -92,12 +92,12 @@ export default function PaintableHex({
     } else if (background === EVERGREEN) {
       return {
         image: evergreenDefault,
-        color: terrainBaseColor(FOREST, subtype)
+        color: terrainBaseColor(EVERGREEN, subtype)
       };
     } else if (background === MIXED) {
       return {
         image: mixedDefault,
-        color: terrainBaseColor(FOREST, subtype)
+        color: terrainBaseColor(MIXED, subtype)
       };
     } else if (background === HILLS) {
       if (subtype && subtype === FOREST) {

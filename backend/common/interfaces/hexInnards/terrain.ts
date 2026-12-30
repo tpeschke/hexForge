@@ -3,7 +3,7 @@ import { LandmarkBackgrounds } from "./landmarks";
 export type Terrain = NonVariantTerrain | VariantTerrain;
 export type NonVariantTerrain = Marsh | Plains | Hills | Mountains;
 export type VariantTerrain = Water | Forest | Evergreen | Mixed;
- 
+
 export interface TerrainWithSubtype {
   background: Terrain;
   landmark?: LandmarkBackgrounds | null;
@@ -60,13 +60,20 @@ export const ISLANDS: Islands = "islands";
 export type Archipelago = "archipelago";
 export const ARCHIPELAGO: Archipelago = "archipelago";
 
+/** Any terrain that can sit on land, including nested island cover. */
+export type LandTerrain = Exclude<Terrain, Water>;
+
+/** Land subtypes that nested island cover can keep (forest density / hill trees). */
+export type LandCoverSubtype = ForestVariations | HillVariations;
+
 /**
  * Land cover nested on a water island hex. Omitted means default plains-like
- * island land (green base + bushes).
+ * island land (green base + bushes). Any non-water terrain may nest so new
+ * land brushes do not need a separate island type.
  */
 export type IslandLandCover = {
-  background: NonVariantTerrain | Forest;
-  subtype?: ForestVariations;
+  background: LandTerrain;
+  subtype?: LandCoverSubtype;
 };
 
 /** True for any water subtype that carves land inside a lake hex. */
@@ -74,4 +81,45 @@ export function isWaterIslandSubtype(
   subtype: SubtypeTypes | undefined
 ): subtype is WaterVariations {
   return subtype === ISLAND || subtype === ISLANDS || subtype === ARCHIPELAGO;
+}
+
+/** True when a subtype is a land-cover variation rather than a water island kind. */
+export function isLandCoverSubtype(
+  subtype: SubtypeTypes | undefined
+): subtype is LandCoverSubtype {
+  return (
+    subtype === LIGHT ||
+    subtype === HEAVY ||
+    subtype === FOREST ||
+    subtype === EVERGREEN ||
+    subtype === MIXED
+  );
+}
+
+/**
+ * Land the hex should paint and render as.
+ * Water-island hexes use nested `islandTerrain`, or plains when that is omitted.
+ */
+export function effectiveLandCover(groundCover: {
+  background: Terrain;
+  subtype?: SubtypeTypes;
+  islandTerrain?: IslandLandCover;
+}): { background: Terrain; subtype?: SubtypeTypes } {
+  if (
+    groundCover.background === WATER &&
+    isWaterIslandSubtype(groundCover.subtype)
+  ) {
+    if (groundCover.islandTerrain) {
+      return {
+        background: groundCover.islandTerrain.background,
+        subtype: groundCover.islandTerrain.subtype,
+      };
+    }
+    return { background: PLAINS };
+  }
+
+  return {
+    background: groundCover.background,
+    subtype: groundCover.subtype,
+  };
 }
