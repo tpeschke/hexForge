@@ -6,28 +6,44 @@ import {
   MARSH,
   Terrain,
   WATER,
+  LIGHT,
+  HEAVY,
+  SubtypeTypes,
 } from "../interfaces/hexInnards/terrain";
+
+const PLAINS_COLOR = "#9aca67"
 
 /**
  * First swatch for each terrain — keep in sync with
  * `backend/server/controllers/render/colors/colorDictionary`.
  */
-const TERRAIN_BASE_COLORS: Record<string, string> = {
+const TERRAIN_BASE_COLORS: Record<string, string | Record<string, string>> = {
   [WATER]: "#6e93b8",
   [MARSH]: "#c5e383",
-  [FOREST]: "#7aa345",
-  [HILLS]: "#c7a754",
+  [FOREST]: {
+    [LIGHT]: "#7aa345",
+    [HEAVY]: "#658738"
+  },
+  [HILLS]: {
+    default: "#c7a754",
+    [FOREST]: "#88c754"
+  },
   [MOUNTAINS]: "#b4924b",
-  plains: "#9aca67",
+  plains: PLAINS_COLOR,
 };
 
 /**
  * Base multiply color for a terrain type (paint view markers).
  * Matches the colours PaintableHex already uses for land brushes.
  */
-export function terrainBaseColor(terrain: Terrain | undefined): string {
-  if (!terrain) return TERRAIN_BASE_COLORS.plains;
-  return TERRAIN_BASE_COLORS[terrain] ?? TERRAIN_BASE_COLORS.plains;
+export function terrainBaseColor(terrain: Terrain | undefined, subtype?: SubtypeTypes | 'default'): string {
+  if (!terrain) return PLAINS_COLOR;
+
+  const color = TERRAIN_BASE_COLORS[terrain];
+
+  if (typeof color === "string") return color;
+
+  return (subtype ? color?.[subtype] : undefined) ?? PLAINS_COLOR;
 }
 
 /** Paint-view marker colour for nested island cover; omitted = plains green. */

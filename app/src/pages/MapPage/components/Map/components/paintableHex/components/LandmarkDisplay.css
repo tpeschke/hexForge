@@ -1,6 +1,6 @@
 .landmark-display {
     --landmark-size: 35px;
-    --terrain-size: 50px;
+    --terrain-size: 75px;
 
     position: relative;
 }
@@ -27,7 +27,7 @@
 }
 
 .landmark-display .icon.terrain-image.left {
-    left: calc(50% - var(--terrain-size));
+    left: calc(15px - var(--terrain-size));
 }
 
 .landmark-display .icon.terrain-image.center {
@@ -37,5 +37,5 @@
 
 .landmark-display .icon.terrain-image.right {
     left: unset;
-    right: calc(50% - var(--terrain-size));
+    right: calc(15px - var(--terrain-size));
 }

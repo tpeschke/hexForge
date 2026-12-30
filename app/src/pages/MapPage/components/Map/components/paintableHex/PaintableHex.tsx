@@ -81,19 +81,19 @@ export default function PaintableHex({
     } else if (background === FOREST) {
       return {
         image: forestDefault,
-        color: terrainBaseColor(FOREST)
+        color: terrainBaseColor(FOREST, subtype)
       };
     } else if (background === HILLS) {
       if (subtype && subtype === FOREST) {
         return {
           image: hillsForestedDefault,
-          color: terrainBaseColor(HILLS)
+          color: terrainBaseColor(HILLS, subtype)
         }
       }
 
       return {
         image: hillsDefault,
-        color: terrainBaseColor(HILLS)
+        color: terrainBaseColor(HILLS, 'default')
       };
     } else if (background === MOUNTAINS) {
       return {
