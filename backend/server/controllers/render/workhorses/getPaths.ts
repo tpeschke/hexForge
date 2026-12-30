@@ -44,7 +44,8 @@ export async function getPaths(
     if (groundCover.paths) {
       groups.push(
         { type: "rivers", facings: groundCover.paths.rivers, bridged: true },
-        { type: "roads", facings: groundCover.paths.roads }
+        // Calmer routes wander less, so a rendered road bends in wider curves.
+        { type: "roads", facings: groundCover.paths.roads, calm: true }
       );
     }
 
