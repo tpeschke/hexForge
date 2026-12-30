@@ -59,36 +59,365 @@ function clipRiver(ctx: CanvasRenderingContext2D, draw: RiverSpriteDraw) {
   ctx.clip();
 }
 
-function fillHoles(body: Uint8Array, size: number) {
+/** Close pinholes in the raster. A loop interior stays open so the trace follows the channel. */
+function fillSmallHoles(body: Uint8Array, size: number, maxPixels: number) {
+  const seen = new Uint8Array(body.length);
+  const stack: number[] = [];
+  const pushOutside = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= size || y >= size) return;
+    const index = y * size + x;
+    if (body[index] || seen[index]) return;
+    seen[index] = 1;
+    stack.push(index);
+  };
+
+  for (let i = 0; i < size; i++) {
+    pushOutside(i, 0);
+    pushOutside(i, size - 1);
+    pushOutside(0, i);
+    pushOutside(size - 1, i);
+  }
+  while (stack.length) {
+    const index = stack.pop()!;
+    const x = index % size;
+    const y = (index - x) / size;
+    pushOutside(x + 1, y);
+    pushOutside(x - 1, y);
+    pushOutside(x, y + 1);
+    pushOutside(x, y - 1);
+  }
+
+  for (let start = 0; start < body.length; start++) {
+    if (body[start] || seen[start]) continue;
+    const hole: number[] = [];
+    const pending = [start];
+    seen[start] = 1;
+    while (pending.length) {
+      const index = pending.pop()!;
+      hole.push(index);
+      const x = index % size;
+      const y = (index - x) / size;
+      const neighbors = [
+        [x + 1, y],
+        [x - 1, y],
+        [x, y + 1],
+        [x, y - 1],
+      ];
+      for (const [xx, yy] of neighbors) {
+        if (xx < 0 || yy < 0 || xx >= size || yy >= size) continue;
+        const next = yy * size + xx;
+        if (body[next] || seen[next]) continue;
+        seen[next] = 1;
+        pending.push(next);
+      }
+    }
+    if (hole.length <= maxPixels) {
+      for (const index of hole) body[index] = 1;
+    }
+  }
+}
+
+function countHoles(body: Uint8Array, size: number): number[] {
+  const seen = new Uint8Array(body.length);
+  const stack: number[] = [];
+  const pushOutside = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= size || y >= size) return;
+    const index = y * size + x;
+    if (body[index] || seen[index]) return;
+    seen[index] = 1;
+    stack.push(index);
+  };
+  for (let i = 0; i < size; i++) {
+    pushOutside(i, 0);
+    pushOutside(i, size - 1);
+    pushOutside(0, i);
+    pushOutside(size - 1, i);
+  }
+  while (stack.length) {
+    const index = stack.pop()!;
+    const x = index % size;
+    const y = (index - x) / size;
+    pushOutside(x + 1, y);
+    pushOutside(x - 1, y);
+    pushOutside(x, y + 1);
+    pushOutside(x, y - 1);
+  }
+  const holes: number[] = [];
+  for (let start = 0; start < body.length; start++) {
+    if (body[start] || seen[start]) continue;
+    let count = 0;
+    const pending = [start];
+    seen[start] = 1;
+    while (pending.length) {
+      const index = pending.pop()!;
+      count++;
+      const x = index % size;
+      const y = (index - x) / size;
+      for (const [xx, yy] of [
+        [x + 1, y],
+        [x - 1, y],
+        [x, y + 1],
+        [x, y - 1],
+      ]) {
+        if (xx < 0 || yy < 0 || xx >= size || yy >= size) continue;
+        const next = yy * size + xx;
+        if (body[next] || seen[next]) continue;
+        seen[next] = 1;
+        pending.push(next);
+      }
+    }
+    holes.push(count);
+  }
+  return holes;
+}
+
+/** Enclosed background. A side loop wraps one of these. */
+function holeMask(body: Uint8Array, size: number): Uint8Array {
   const outside = new Uint8Array(body.length);
   const stack: number[] = [];
-  const push = (x: number, y: number) => {
+  const pushOutside = (x: number, y: number) => {
     if (x < 0 || y < 0 || x >= size || y >= size) return;
     const index = y * size + x;
     if (body[index] || outside[index]) return;
     outside[index] = 1;
     stack.push(index);
   };
-
   for (let i = 0; i < size; i++) {
-    push(i, 0);
-    push(i, size - 1);
-    push(0, i);
-    push(size - 1, i);
+    pushOutside(i, 0);
+    pushOutside(i, size - 1);
+    pushOutside(0, i);
+    pushOutside(size - 1, i);
   }
-
   while (stack.length) {
     const index = stack.pop()!;
     const x = index % size;
     const y = (index - x) / size;
-    push(x + 1, y);
-    push(x - 1, y);
-    push(x, y + 1);
-    push(x, y - 1);
+    pushOutside(x + 1, y);
+    pushOutside(x - 1, y);
+    pushOutside(x, y + 1);
+    pushOutside(x, y - 1);
+  }
+  const holes = new Uint8Array(body.length);
+  for (let i = 0; i < body.length; i++) {
+    if (!body[i] && !outside[i]) holes[i] = 1;
+  }
+  return holes;
+}
+
+function touchesHole(holes: Uint8Array, size: number, x: number, y: number, reach = 1): boolean {
+  for (let dy = -reach; dy <= reach; dy++) {
+    for (let dx = -reach; dx <= reach; dx++) {
+      const xx = x + dx;
+      const yy = y + dy;
+      if (xx < 0 || yy < 0 || xx >= size || yy >= size) continue;
+      if (holes[yy * size + xx]) return true;
+    }
+  }
+  return false;
+}
+
+function traceDistance(
+  x: number,
+  y: number,
+  runs: { x: number; y: number }[][],
+  widths: number[][]
+): number {
+  let best = Infinity;
+  for (let r = 0; r < runs.length; r++) {
+    const found = nearestOnPath(x, y, runs[r], widths[r]);
+    if (found.dist < best) best = found.dist;
+  }
+  return best;
+}
+
+/** Close one-pixel leaks, then restore the bank so a loop interior stays a hole. */
+function closedCore(core: Uint8Array, size: number): Uint8Array {
+  const dilated = new Uint8Array(core);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (core[y * size + x]) continue;
+      if (touchesHole(core, size, x, y)) dilated[y * size + x] = 1;
+    }
+  }
+  const closed = new Uint8Array(dilated);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (!dilated[y * size + x]) continue;
+      let open = false;
+      for (let dy = -1; dy <= 1 && !open; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx;
+          const yy = y + dy;
+          if (xx < 0 || yy < 0 || xx >= size || yy >= size || !dilated[yy * size + xx]) {
+            open = true;
+            break;
+          }
+        }
+      }
+      if (open) closed[y * size + x] = 0;
+    }
+  }
+  return closed;
+}
+
+/**
+ * A side loop sits farther from the trace than the channel bank.
+ * Open each kept hole by dropping the bank on the far side of the hole.
+ * A pixel that still lies inside another run's channel stays.
+ */
+function dropLoopBanks(
+  cover: Float32Array,
+  size: number,
+  runs: { x: number; y: number }[][],
+  widths: number[][]
+) {
+  if (!runs.length) return;
+  const kept = new Uint8Array(cover.length);
+  for (let i = 0; i < cover.length; i++) kept[i] = cover[i] >= 0.55 ? 1 : 0;
+
+  const channelHalf = (x: number, y: number) => {
+    let best = Infinity;
+    let half = 3;
+    for (let r = 0; r < runs.length; r++) {
+      const found = nearestOnPath(x, y, runs[r], widths[r] ?? []);
+      if (found.dist < best) {
+        best = found.dist;
+        half = found.half;
+      }
+    }
+    return { dist: best, half };
+  };
+
+  for (let round = 0; round < 6; round++) {
+    const holes = holeMask(kept, size);
+    const closedHoles = holeMask(closedCore(kept, size), size);
+    for (let i = 0; i < holes.length; i++) {
+      if (closedHoles[i] && !kept[i]) holes[i] = 1;
+    }
+    const label = new Int32Array(holes.length).fill(-1);
+    const centers: { x: number; y: number; anchor: { x: number; y: number }; holeDist: number }[] = [];
+    for (let start = 0; start < holes.length; start++) {
+      if (!holes[start] || label[start] >= 0) continue;
+      const id = centers.length;
+      const pending = [start];
+      label[start] = id;
+      let sx = 0;
+      let sy = 0;
+      let count = 0;
+      while (pending.length) {
+        const index = pending.pop()!;
+        const x = index % size;
+        const y = (index - x) / size;
+        sx += x + 0.5;
+        sy += y + 0.5;
+        count++;
+        for (const [xx, yy] of [
+          [x + 1, y],
+          [x - 1, y],
+          [x, y + 1],
+          [x, y - 1],
+        ]) {
+          if (xx < 0 || yy < 0 || xx >= size || yy >= size) continue;
+          const next = yy * size + xx;
+          if (!holes[next] || label[next] >= 0) continue;
+          label[next] = id;
+          pending.push(next);
+        }
+      }
+      const center = { x: sx / count, y: sy / count };
+      const anchor = nearestTracePoint(center.x, center.y, runs);
+      if (!anchor) continue;
+      centers.push({
+        x: center.x,
+        y: center.y,
+        anchor,
+        holeDist: Math.hypot(center.x - anchor.x, center.y - anchor.y),
+      });
+    }
+    if (!centers.length) break;
+
+    const holeBeside = (x: number, y: number) => {
+      let best = -1;
+      let bestDist = Infinity;
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          const xx = x + dx;
+          const yy = y + dy;
+          if (xx < 0 || yy < 0 || xx >= size || yy >= size) continue;
+          const id = label[yy * size + xx];
+          if (id < 0 || id >= centers.length) continue;
+          const dist = Math.hypot(x + 0.5 - centers[id].x, y + 0.5 - centers[id].y);
+          if (dist < bestDist) {
+            bestDist = dist;
+            best = id;
+          }
+        }
+      }
+      return best;
+    };
+
+    const dropped = new Uint8Array(cover.length);
+    let changed = false;
+    for (let pass = 0; pass < 12; pass++) {
+      let passChanged = false;
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const index = y * size + x;
+          if (!kept[index] || dropped[index]) continue;
+          let id = holeBeside(x, y);
+          if (id < 0) {
+            for (let dy = -1; dy <= 1 && id < 0; dy++) {
+              for (let dx = -1; dx <= 1; dx++) {
+                const xx = x + dx;
+                const yy = y + dy;
+                if (xx < 0 || yy < 0 || xx >= size || yy >= size) continue;
+                if (!dropped[yy * size + xx]) continue;
+                id = holeBeside(xx, yy);
+                if (id >= 0) break;
+              }
+            }
+          }
+          if (id < 0) continue;
+          const hole = centers[id];
+          const px = x + 0.5;
+          const py = y + 0.5;
+          const fromAnchor = Math.hypot(px - hole.anchor.x, py - hole.anchor.y);
+          // Far side of the hole, measured from the channel the hole sits beside.
+          const beyond = (px - hole.x) * (hole.x - hole.anchor.x) + (py - hole.y) * (hole.y - hole.anchor.y);
+          if (fromAnchor <= hole.holeDist + 0.7 || beyond <= 0) continue;
+          const channel = channelHalf(px, py);
+          // Another run owns this bank. Leave that channel intact.
+          if (channel.dist <= Math.min(2.15, channel.half * 0.72)) continue;
+          dropped[index] = 1;
+          kept[index] = 0;
+          cover[index] = 0;
+          passChanged = true;
+          changed = true;
+        }
+      }
+      if (!passChanged) break;
+    }
+    if (!changed) break;
   }
 
-  for (let i = 0; i < body.length; i++) {
-    if (!body[i] && !outside[i]) body[i] = 1;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const index = y * size + x;
+      if (cover[index] <= 0 || kept[index]) continue;
+      let besideKept = false;
+      for (let dy = -1; dy <= 1 && !besideKept; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx;
+          const yy = y + dy;
+          if (xx < 0 || yy < 0 || xx >= size || yy >= size) continue;
+          if (kept[yy * size + xx]) {
+            besideKept = true;
+            break;
+          }
+        }
+      }
+      if (!besideKept) cover[index] = 0;
+    }
   }
 }
 
@@ -361,8 +690,9 @@ function approachMouth(
       }
     }
   };
-  consider(hold + 2, 26);
-  if (cut < 0) consider(6, 28);
+  // Only the mouth approach is replaced. A farther cut would straighten the SVG meander.
+  consider(hold + 2, hold + 8);
+  if (cut < 0) consider(6, hold + 10);
   if (cut < 2) return fromStart ? ordered : ordered.reverse();
 
   const anchor = ordered[cut];
@@ -504,7 +834,10 @@ function medialPath(
         if (xx < 0 || yy < 0 || xx >= size || yy >= size) continue;
         const next = yy * size + xx;
         if (!body[next]) continue;
-        const step = (dx && dy ? 1.4 : 1) / (field[next] + 0.35);
+        const stepLen = dx && dy ? 1.4 : 1;
+        // Length decides the route. A light bank penalty keeps the trace near the middle.
+        // Dividing by the distance field let a longer side loop beat the short bank.
+        const step = stepLen * (1 + 0.28 / (field[next] + 0.45));
         const nextCost = cost[index] + step;
         if (nextCost >= cost[next]) continue;
         cost[next] = nextCost;
@@ -618,18 +951,236 @@ function signedTurn(points: { x: number; y: number }[], index: number): number {
   return (Math.atan2(cross, dot) * 180) / Math.PI;
 }
 
+function bankDistance(
+  body: Uint8Array,
+  size: number,
+  x: number,
+  y: number,
+  dx: number,
+  dy: number
+): number {
+  let dist = 0;
+  for (let step = 1; step <= 16; step++) {
+    const px = Math.round(x + dx * step * 0.5);
+    const py = Math.round(y + dy * step * 0.5);
+    if (px < 0 || py < 0 || px >= size || py >= size || !body[py * size + px]) return dist;
+    dist = step * 0.5;
+  }
+  return dist;
+}
+
 /**
- * Placed sprites can overlap into a loop. Trace one midline per run.
- * The SVG banks stay; the midline only decides which pixels belong to the channel.
+ * Half-width across the channel at a traced point.
+ * The walk stops at the bank. A side loop that runs farther than the opposite bank is left out.
  */
-function openPlacedRuns(
+function channelHalfWidth(
+  body: Uint8Array,
+  size: number,
+  run: { x: number; y: number }[],
+  index: number
+): number {
+  const point = run[index];
+  const before = run[Math.max(0, index - 2)];
+  const after = run[Math.min(run.length - 1, index + 2)];
+  let tx = after.x - before.x;
+  let ty = after.y - before.y;
+  const length = Math.hypot(tx, ty) || 1;
+  tx /= length;
+  ty /= length;
+  const left = bankDistance(body, size, point.x, point.y, -ty, tx);
+  const right = bankDistance(body, size, point.x, point.y, ty, -tx);
+  const near = Math.min(left, right);
+  const far = Math.max(left, right);
+  // An attached loop makes one side much longer. Keep the channel bank, not the loop.
+  const half = far > near + 2.4 ? near + 0.9 : far;
+  // Uneven SVG banks reach past 3px. A walk that runs down the channel is capped.
+  return Math.min(4.6, Math.max(2.15, half + 0.45));
+}
+
+function chordHole(
+  holes: Uint8Array,
+  size: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number
+): { x: number; y: number } | null {
+  const span = Math.hypot(bx - ax, by - ay);
+  const steps = Math.max(2, Math.ceil(span * 2));
+  for (let step = 1; step < steps; step++) {
+    const t = step / steps;
+    const x = ax + (bx - ax) * t;
+    const y = ay + (by - ay) * t;
+    const px = Math.floor(x);
+    const py = Math.floor(y);
+    if (px < 0 || py < 0 || px >= size || py >= size) continue;
+    if (!holes[py * size + px]) continue;
+    let sx = 0;
+    let sy = 0;
+    let count = 0;
+    const seen = new Uint8Array(holes.length);
+    const pending = [py * size + px];
+    seen[pending[0]] = 1;
+    while (pending.length) {
+      const index = pending.pop()!;
+      const hx = index % size;
+      const hy = (index - hx) / size;
+      sx += hx + 0.5;
+      sy += hy + 0.5;
+      count++;
+      for (const [xx, yy] of [
+        [hx + 1, hy],
+        [hx - 1, hy],
+        [hx, hy + 1],
+        [hx, hy - 1],
+      ]) {
+        if (xx < 0 || yy < 0 || xx >= size || yy >= size) continue;
+        const next = yy * size + xx;
+        if (!holes[next] || seen[next]) continue;
+        seen[next] = 1;
+        pending.push(next);
+      }
+    }
+    return { x: sx / count, y: sy / count };
+  }
+  return null;
+}
+
+function nearHole(holes: Uint8Array, size: number, x: number, y: number, reach: number): boolean {
+  const minX = Math.max(0, Math.floor(x - reach));
+  const maxX = Math.min(size - 1, Math.ceil(x + reach));
+  const minY = Math.max(0, Math.floor(y - reach));
+  const maxY = Math.min(size - 1, Math.ceil(y + reach));
+  for (let yy = minY; yy <= maxY; yy++) {
+    for (let xx = minX; xx <= maxX; xx++) {
+      if (holes[yy * size + xx]) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * The medial trace can follow a side loop around a hole.
+ * A meander does not close around a hole, so it stays.
+ */
+function openHoleLoops(
+  points: { x: number; y: number }[],
+  body: Uint8Array,
+  size: number
+): { x: number; y: number }[] {
+  const holes = holeMask(closedCore(body, size), size);
+  let next = points.map((point) => ({ ...point }));
+  for (let guard = 0; guard < 8; guard++) {
+    let found = false;
+    outer: for (let i = 1; i < next.length - 6; i++) {
+      let travel = 0;
+      for (let j = i + 1; j < next.length - 1; j++) {
+        travel += Math.hypot(next[j].x - next[j - 1].x, next[j].y - next[j - 1].y);
+        if (j < i + 6) continue;
+        const gap = Math.hypot(next[j].x - next[i].x, next[j].y - next[i].y);
+        if (gap > 34 || travel < gap + 5) continue;
+        const hole = chordHole(holes, size, next[i].x, next[i].y, next[j].x, next[j].y);
+        if (!hole) continue;
+        // A side loop goes around its hole. A meander can pass a hole without circling it.
+        let wraps = false;
+        let turned = 0;
+        let previous = Math.atan2(next[i].y - hole.y, next[i].x - hole.x);
+        for (let k = i + 1; k <= j; k++) {
+          if (nearHole(holes, size, next[k].x, next[k].y, 4)) wraps = true;
+          const angle = Math.atan2(next[k].y - hole.y, next[k].x - hole.x);
+          let delta = angle - previous;
+          if (delta > Math.PI) delta -= Math.PI * 2;
+          if (delta < -Math.PI) delta += Math.PI * 2;
+          turned += delta;
+          previous = angle;
+        }
+        // A meander can swing past a junction hole. A side loop goes most of the way around its hole.
+        if (!wraps || Math.abs(turned) < Math.PI * 1.45) continue;
+        const bridge: { x: number; y: number }[] = [];
+        const steps = Math.max(2, Math.round(gap));
+        for (let step = 0; step <= steps; step++) {
+          const t = step / steps;
+          bridge.push({
+            x: next[i].x + (next[j].x - next[i].x) * t,
+            y: next[i].y + (next[j].y - next[i].y) * t,
+          });
+        }
+        next = [...next.slice(0, i), ...bridge, ...next.slice(j + 1)];
+        found = true;
+        break outer;
+      }
+    }
+    if (!found) break;
+  }
+  return next;
+}
+
+/** Move each traced point to the middle of the channel so both SVG banks stay inside the corridor. */
+function centerTrace(
+  points: { x: number; y: number }[],
+  body: Uint8Array,
+  size: number
+): { x: number; y: number }[] {
+  return points.map((point, index) => {
+    if (index < 1 || index >= points.length - 1) return { ...point };
+    const before = points[Math.max(0, index - 2)];
+    const after = points[Math.min(points.length - 1, index + 2)];
+    let tx = after.x - before.x;
+    let ty = after.y - before.y;
+    const length = Math.hypot(tx, ty) || 1;
+    tx /= length;
+    ty /= length;
+    const left = bankDistance(body, size, point.x, point.y, -ty, tx);
+    const right = bankDistance(body, size, point.x, point.y, ty, -tx);
+    // A side loop makes one walk much longer. Center on the main channel, not the loop.
+    const leftUse = left > right + 2.4 ? right : left;
+    const rightUse = right > left + 2.4 ? left : right;
+    const shift = (rightUse - leftUse) / 2;
+    return { x: point.x - ty * shift, y: point.y + tx * shift };
+  });
+}
+
+function openTracedRun(
+  raw: { x: number; y: number }[],
+  run: { from: Point; to: Point },
+  mouths: RiverMouth[]
+): { x: number; y: number }[] {
+  // Bridge only a clear hook. The midline already stays on the main bank, so a meander remains.
+  const cleared = openMapHooks(raw);
+  const aimedOnce = aimRunEnds(cleared, run.from, run.to, mouths);
+  let aimed = openSteps(dropReversals(openMapHooks(aimedOnce)));
+  for (let pass = 0; pass < 4; pass++) {
+    const prev = aimed.map((point) => ({ ...point }));
+    for (let i = 2; i < aimed.length - 2; i++) {
+      const nearStart = Math.hypot(aimed[i].x - aimed[0].x, aimed[i].y - aimed[0].y) < 16;
+      const nearEnd = Math.hypot(aimed[i].x - aimed[aimed.length - 1].x, aimed[i].y - aimed[aimed.length - 1].y) < 16;
+      if (nearStart || nearEnd) continue;
+      aimed[i].x = (prev[i - 1].x + prev[i].x * 2 + prev[i + 1].x) / 4;
+      aimed[i].y = (prev[i - 1].y + prev[i].y * 2 + prev[i + 1].y) / 4;
+    }
+  }
+  return openSteps(dropReversals(aimed));
+}
+
+/**
+ * Trace one midline per run on the placed sprites.
+ * The keep-corridor follows that trace. Opening is a separate copy, used only where the line leaves the drawing.
+ */
+function tracePlacedRuns(
   body: Uint8Array,
   size: number,
   runs: { from: Point; to: Point }[],
   mouths: RiverMouth[]
-): { runs: { x: number; y: number }[][]; widths: number[][] } {
-  if (!runs.length) return { runs: [], widths: [] };
+): {
+  traced: { x: number; y: number }[][];
+  tracedWidths: number[][];
+  opened: { x: number; y: number }[][];
+  openedWidths: number[][];
+} {
+  const empty = { traced: [], tracedWidths: [], opened: [], openedWidths: [] };
+  if (!runs.length) return empty;
   const field = distanceField(body, size, size);
+  const traced: { x: number; y: number }[][] = [];
   const opened: { x: number; y: number }[][] = [];
 
   for (const run of runs) {
@@ -642,38 +1193,31 @@ function openPlacedRuns(
       if (bridged) path = medialPath(bridged, distanceField(bridged, size, size), size, from, to);
     }
     if (!path || path.length < 3) continue;
-    // medialPath walks from the hub back to the outer end. Aiming needs the outer end first.
-    const raw = pathPoints(path, size).reverse();
-    // Bridge only a clear hook. The midline already stays on the main bank, so a meander remains.
-    const cleared = openMapHooks(raw);
-    const aimedOnce = aimRunEnds(cleared, run.from, run.to, mouths);
-    let aimed = openSteps(dropReversals(openMapHooks(aimedOnce)));
-    for (let pass = 0; pass < 4; pass++) {
-      const prev = aimed.map((point) => ({ ...point }));
-      for (let i = 2; i < aimed.length - 2; i++) {
-        const nearStart = Math.hypot(aimed[i].x - aimed[0].x, aimed[i].y - aimed[0].y) < 16;
-        const nearEnd = Math.hypot(aimed[i].x - aimed[aimed.length - 1].x, aimed[i].y - aimed[aimed.length - 1].y) < 16;
-        if (nearStart || nearEnd) continue;
-        aimed[i].x = (prev[i - 1].x + prev[i].x * 2 + prev[i + 1].x) / 4;
-        aimed[i].y = (prev[i - 1].y + prev[i].y * 2 + prev[i + 1].y) / 4;
-      }
-    }
-    opened.push(openSteps(dropReversals(aimed)));
+    // medialPath walks from the hub back to the outer end.
+    const medial = pathPoints(path, size).reverse();
+    const openedLoops = openHoleLoops(medial, body, size);
+    const raw = centerTrace(openedLoops, body, size);
+    traced.push(raw);
+    opened.push(openTracedRun(raw, run, mouths));
   }
-  if (!opened.length) return { runs: [], widths: [] };
+  if (!traced.length) return empty;
 
-  const widths = opened.map((run) =>
+  const tracedWidths = traced.map((run) => run.map((_, index) => channelHalfWidth(body, size, run, index)));
+  const openedWidths = opened.map((run) =>
     run.map((point) => {
-      const x = Math.max(0, Math.min(size - 1, Math.round(point.x)));
-      const y = Math.max(0, Math.min(size - 1, Math.round(point.y)));
-      const measured = field[y * size + x];
-      // Local sprite width. Cap it so a loop beside the midline stays outside the corridor.
-      const half = measured > 0.8 && measured < 8 ? Math.min(3.8, Math.max(2.4, measured)) : 3.2;
-      const nearMouth = mouths.some((mouth) => Math.hypot(point.x - (mouth.x + EXTENT), point.y - (mouth.y + EXTENT)) < 14);
-      return nearMouth ? Math.min(half, 3.4) : half;
+      let best = Infinity;
+      let half = 3;
+      for (let r = 0; r < traced.length; r++) {
+        const found = nearestOnPath(point.x, point.y, traced[r], tracedWidths[r]);
+        if (found.dist < best) {
+          best = found.dist;
+          half = found.half;
+        }
+      }
+      return half;
     })
   );
-  return { runs: opened, widths };
+  return { traced, tracedWidths, opened, openedWidths };
 }
 
 function distanceField(body: Uint8Array, width: number, height: number): Float32Array {
@@ -735,6 +1279,20 @@ function nearestOnPath(
   return { dist: best, half };
 }
 
+function nearKeptCover(kept: Float32Array, size: number, x: number, y: number, reach: number): boolean {
+  const radius = Math.ceil(reach);
+  for (let dy = -radius; dy <= radius; dy++) {
+    for (let dx = -radius; dx <= radius; dx++) {
+      if (dx * dx + dy * dy > reach * reach) continue;
+      const xx = x + dx;
+      const yy = y + dy;
+      if (xx < 0 || yy < 0 || xx >= size || yy >= size) continue;
+      if (kept[yy * size + xx] >= 0.55) return true;
+    }
+  }
+  return false;
+}
+
 function nearCore(core: Uint8Array, size: number, x: number, y: number): boolean {
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
@@ -766,13 +1324,72 @@ function inCorridor(
   return best <= half + margin;
 }
 
-/** Short stretch where an opened step or mouth approach left the sprite. */
+function nearestTracePoint(
+  x: number,
+  y: number,
+  runs: { x: number; y: number }[][]
+): { x: number; y: number } | null {
+  let best = Infinity;
+  let point: { x: number; y: number } | null = null;
+  for (const run of runs) {
+    for (let i = 1; i < run.length; i++) {
+      const ax = run[i - 1].x;
+      const ay = run[i - 1].y;
+      const bx = run[i].x;
+      const by = run[i].y;
+      const vx = bx - ax;
+      const vy = by - ay;
+      const length2 = vx * vx + vy * vy || 1;
+      let t = ((x - ax) * vx + (y - ay) * vy) / length2;
+      t = Math.max(0, Math.min(1, t));
+      const px = ax + vx * t;
+      const py = ay + vy * t;
+      const dist = Math.hypot(x - px, y - py);
+      if (dist < best) {
+        best = dist;
+        point = { x: px, y: py };
+      }
+    }
+  }
+  return point;
+}
+
+/** A side loop sits across a hole from the trace. The bank itself stays connected. */
+function separatedByGap(
+  body: Uint8Array,
+  size: number,
+  x: number,
+  y: number,
+  target: { x: number; y: number }
+): boolean {
+  const span = Math.hypot(target.x - x, target.y - y);
+  const steps = Math.max(1, Math.ceil(span * 2));
+  let gap = 0;
+  let longest = 0;
+  for (let step = 1; step < steps; step++) {
+    const t = step / steps;
+    const px = Math.round(x + (target.x - x) * t);
+    const py = Math.round(y + (target.y - y) * t);
+    if (px < 0 || py < 0 || px >= size || py >= size || !body[py * size + px]) {
+      gap += span / steps;
+      if (gap > longest) longest = gap;
+    } else {
+      gap = 0;
+    }
+  }
+  return longest > 0.7;
+}
+
+/**
+ * Short stretch where an opened hook or mouth approach left the kept drawing.
+ * Points that still sit on the kept SVG are left alone.
+ */
 function gapCover(
   x: number,
   y: number,
   runs: { x: number; y: number }[][],
   widths: number[][],
-  field: Float32Array,
+  kept: Float32Array,
   size: number
 ): number {
   let cover = 0;
@@ -782,7 +1399,9 @@ function gapCover(
       const point = run[i];
       const sx = Math.max(0, Math.min(size - 1, Math.round(point.x)));
       const sy = Math.max(0, Math.min(size - 1, Math.round(point.y)));
-      if (field[sy * size + sx] > 0.7) continue;
+      if (kept[sy * size + sx] >= 0.55) continue;
+      // A long departure is a straightened chord. Fill only a short gap beside the kept drawing.
+      if (!nearKeptCover(kept, size, sx, sy, 3.2)) continue;
       const dist = Math.hypot(x - point.x, y - point.y);
       const edge = widths[r][i] + 0.55 - dist;
       if (edge > cover) cover = edge;
@@ -948,39 +1567,52 @@ function paintRivers(
   for (let i = 0; i < core.length; i++) {
     core[i] = source[i * 4 + 3] >= BODY_ALPHA ? 1 : 0;
   }
-  fillHoles(core, size);
-  const opened = openPlacedRuns(core, size, runs, mouths);
-  const field = distanceField(core, size, size);
+  fillSmallHoles(core, size, 2);
+  const placed = tracePlacedRuns(core, size, runs, mouths);
 
   const cover = new Float32Array(size * size);
+  const keptCore = new Uint8Array(size * size);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const index = y * size + x;
-      if (opened.runs.length && !inCorridor(x + 0.5, y + 0.5, opened.runs, opened.widths, 0.4)) continue;
+      if (placed.traced.length && !inCorridor(x + 0.5, y + 0.5, placed.traced, placed.tracedWidths, 0.4)) continue;
       if (core[index]) {
+        const nearest = placed.traced.length ? nearestTracePoint(x + 0.5, y + 0.5, placed.traced) : null;
+        const split = Boolean(nearest && separatedByGap(core, size, x + 0.5, y + 0.5, nearest));
+        if (split) continue;
         cover[index] = 1;
+        keptCore[index] = 1;
         continue;
       }
       // Keep the sprite's soft fringe. The 40% shadow sits farther out and stays off.
       const alpha = source[index * 4 + 3];
-      if (alpha > 18 && nearCore(core, size, x, y)) cover[index] = alpha / 255;
+      if (alpha > 18 && nearCore(keptCore, size, x, y)) cover[index] = alpha / 255;
     }
   }
+  if (placed.traced.length) {
+    dropLoopBanks(cover, size, placed.traced, placed.tracedWidths);
+    for (let i = 0; i < keptCore.length; i++) keptCore[i] = cover[i] >= 0.55 ? 1 : 0;
+  }
 
-  if (opened.runs.length) {
+  if (placed.opened.length) {
+    const kept = new Float32Array(cover);
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
         const index = y * size + x;
         if (cover[index] >= 1) continue;
-        const gap = gapCover(x + 0.5, y + 0.5, opened.runs, opened.widths, field, size);
+        // A side-loop pixel the corridor dropped stays dropped. Fill only empty gaps beside the kept drawing.
+        if (core[index]) continue;
+        if (!nearKeptCover(kept, size, x, y, 2.6)) continue;
+        const gap = gapCover(x + 0.5, y + 0.5, placed.opened, placed.openedWidths, kept, size);
         if (gap > cover[index]) cover[index] = gap;
       }
     }
   }
 
-  keepMouthStubs(cover, core, source, size, mouths);
+  keepMouthStubs(cover, keptCore, source, size, mouths);
   reachMouthCover(cover, size, mouths);
   clipCoverPastMouths(cover, size, mouths);
+  if (placed.traced.length) dropLoopBanks(cover, size, placed.traced, placed.tracedWidths);
 
   const fill = parseColor(PATH_COLORS.rivers);
   const blur = parseColor(RIVER_BLUR);
