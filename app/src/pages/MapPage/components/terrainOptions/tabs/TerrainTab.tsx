@@ -98,6 +98,12 @@ export default function TerrainTab({
         label: 'Evergreen'
       },
       {
+        type: 'button',
+        terrain: HILLS,
+        subtype: EVERGREEN,
+        label: "Hills, Forested",
+      },
+      {
         type: "heading",
         label: 'Mixed'
       },

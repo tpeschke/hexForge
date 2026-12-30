@@ -4,8 +4,9 @@ import baseHex from './terrainImages/baseHex.png'
 import marshDefault from './terrainImages/marsh.png'
 import forestDefault from "./terrainImages/forests/forest-glyph.png";
 import evergreenDefault from "./terrainImages/forests/evergreen-glyph.png";
-import hillsDefault from './terrainImages/hills-glyph.png'
-import hillsForestedDefault from './terrainImages/hills-forested-glyph.png'
+import hillsDefault from './terrainImages/hills/hills-glyph.png'
+import hillsForestedDefault from './terrainImages/hills/hills-forested-glyph.png'
+import hillsEvergreenDefault from './terrainImages/hills/hills-evergreen-glyph.png'
 import mountainsDefault from './terrainImages/mountains-glyph.png'
 import LandmarkDisplay from "./components/LandmarkDisplay";
 import PathDot from "./components/PathDot";
@@ -94,6 +95,11 @@ export default function PaintableHex({
       if (subtype && subtype === FOREST) {
         return {
           image: hillsForestedDefault,
+          color: terrainBaseColor(HILLS, subtype)
+        }
+      } else if (subtype && subtype === EVERGREEN) {
+        return {
+          image: hillsEvergreenDefault,
           color: terrainBaseColor(HILLS, subtype)
         }
       }
