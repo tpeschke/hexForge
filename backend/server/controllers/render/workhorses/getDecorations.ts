@@ -20,10 +20,11 @@ import {
 } from "@hexforge/common/interfaces/hexInnards/terrain";
 import getPlainsDecor from "./decor/getPlainsDecor";
 import getForestDecor from "./decor/getForestDecor";
-import getHillsDecor from "./decor/getHillsDecor";
+import getHillsDecor from "./decor/hills/getHillsDecor";
 import getIslandDecor, { IslandDecorShape } from "./decor/getIslandDecor";
 import { CenteredPlacementOptions } from "./decor/decorPlacement";
 import getMarshDecor from "./decor/getMarshDecor";
+import getHillsForestedDecor from "./decor/hills/getHillsForestedDecor";
 
 type IslandShape = WaterVariations;
 
@@ -149,6 +150,10 @@ export default async (rng: Rng, groundCover: GroundCover, hexIndex: number, colo
     } else if (background === FOREST) {
       resolve(Array.from({ length: getRandom(rng, 30, 35) }).reduce(getForestDecor(rng, hexIndex, [0, 1, 1, 2]), startingDecor));
     } else if (background === HILLS) {
+      if (subtype && subtype === FOREST) {
+        resolve(Array.from({ length: getRandom(rng, 6, 10) }).reduce(getHillsForestedDecor(rng, hexIndex, hillColor), startingDecor));
+      }
+
       resolve(Array.from({ length: getRandom(rng, 4, 8) }).reduce(getHillsDecor(rng, hexIndex, hillColor), startingDecor));
     } else if (background === MOUNTAINS) {
       // Mountain ridges are drawn as paths, not decorations.

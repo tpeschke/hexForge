@@ -4,6 +4,7 @@ import baseHex from './terrainImages/baseHex.png'
 import marshDefault from './terrainImages/marsh.png'
 import forestDefault from "./terrainImages/forest-glyph.png";
 import hillsDefault from './terrainImages/hills-glyph.png'
+import hillsForestedDefault from './terrainImages/hills-forested-glyph.png'
 import mountainsDefault from './terrainImages/mountains-glyph.png'
 import LandmarkDisplay from "./components/LandmarkDisplay";
 import PathDot from "./components/PathDot";
@@ -66,38 +67,46 @@ export default function PaintableHex({
   const top = Math.floor(index / hexesPerRow) * 31;
 
   const getDefaultBackground = (terrain: TerrainWithSubtype): { image: string | null, color: string } => {
-    switch (terrain.background) {
-      case WATER:
+    const { background, subtype } = terrain
+    if (background === WATER) {
+      return {
+        image: null,
+        color: terrainBaseColor(WATER)
+      };
+    } else if (background === MARSH) {
+      return {
+        image: marshDefault,
+        color: terrainBaseColor(MARSH)
+      };
+    } else if (background === FOREST) {
+      return {
+        image: forestDefault,
+        color: terrainBaseColor(FOREST)
+      };
+    } else if (background === HILLS) {
+      if (subtype && subtype === FOREST) {
         return {
-          image: null,
-          color: terrainBaseColor(WATER)
-        };
-      case MARSH:
-        return {
-          image: marshDefault,
-          color: terrainBaseColor(MARSH)
-        };
-      case FOREST:
-        return {
-          image: forestDefault,
-          color: terrainBaseColor(FOREST)
-        };
-      case HILLS:
-        return {
-          image: hillsDefault,
+          image: hillsForestedDefault,
           color: terrainBaseColor(HILLS)
-        };
-      case MOUNTAINS:
-        return {
-          image: mountainsDefault,
-          color: terrainBaseColor(MOUNTAINS)
-        };
-      default:
-        return {
-          image: null,
-          color: terrainBaseColor(undefined)
-        };
+        }
+      }
+
+      return {
+        image: hillsDefault,
+        color: terrainBaseColor(HILLS)
+      };
+    } else if (background === MOUNTAINS) {
+      return {
+        image: mountainsDefault,
+        color: terrainBaseColor(MOUNTAINS)
+      };
+
     }
+
+    return {
+      image: null,
+      color: terrainBaseColor(undefined)
+    };
   };
 
   const { image, color } = getDefaultBackground(groundCover)
@@ -108,9 +117,9 @@ export default function PaintableHex({
   // Nested land cover on islands: reuse the same paint glyphs as land hexes.
   const islandGlyph = groundCover.islandTerrain
     ? getDefaultBackground({
-        background: groundCover.islandTerrain.background,
-        subtype: groundCover.islandTerrain.subtype,
-      })
+      background: groundCover.islandTerrain.background,
+      subtype: groundCover.islandTerrain.subtype,
+    })
     : null
   const terrainGlyphImage = isIslandWater ? islandGlyph?.image ?? null : image
   const terrainGlyphSubtype = isIslandWater
@@ -198,12 +207,12 @@ export default function PaintableHex({
       {groundCover.background === WATER &&
         groundCover.subtype === ISLANDS &&
         !(groundCover.paths?.islands?.some((facing) => facing > 0)) && (
-        <div
-          className="island-marker island-chain-marker"
-          aria-hidden="true"
-          style={{ background: islandLandColor }}
-        />
-      )}
+          <div
+            className="island-marker island-chain-marker"
+            aria-hidden="true"
+            style={{ background: islandLandColor }}
+          />
+        )}
       {groundCover.background === WATER && groundCover.subtype === ARCHIPELAGO && (
         <div className="archipelago-marker" aria-hidden="true">
           <span

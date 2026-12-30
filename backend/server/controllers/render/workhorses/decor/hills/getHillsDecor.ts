@@ -1,7 +1,7 @@
 import { DecorItem, Hill } from "@hexforge/common/interfaces/render/decor";
-import getRandom, { Rng } from "../../utils/getRandom";
-import shadeColor from "../../colors/shadeColor";
-import { CenteredPlacementOptions, placeDecor } from "./decorPlacement";
+import getRandom, { Rng } from "../../../utils/getRandom";
+import shadeColor from "../../../colors/shadeColor";
+import { CenteredPlacementOptions, placeDecor } from "../decorPlacement";
 
 export default (
   rng: Rng,

@@ -47,7 +47,7 @@
     height: 10px;
     border-radius: 100%;
     left: 0;
-    bottom: 0px;
+    bottom: 4px;
 }
 
 /* Foot art covers about the bottom 40–66% of the sprite. Collision uses this foot box. */

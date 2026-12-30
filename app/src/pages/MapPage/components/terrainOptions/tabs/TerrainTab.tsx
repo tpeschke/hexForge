@@ -45,6 +45,11 @@ export default function TerrainTab({
         terrain: HILLS,
         label: "Hills",
       },
+      {
+        terrain: HILLS,
+        subtype: FOREST,
+        label: "Hills, Forested",
+      },
     ],
     [
       {

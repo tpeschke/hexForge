@@ -24,10 +24,11 @@ export const HILLS: Hills = "hills";
 export const FOREST: Forest = "forest";
 export const MOUNTAINS: Mountains = "mountains";
 
-export type SubtypeTypes = ForestVariations | WaterVariations | undefined;
+export type SubtypeTypes = ForestVariations | HillVariations | WaterVariations | undefined;
 export type SubtypesTypesWithoutUndefined = Exclude<SubtypeTypes, undefined>;
 
 export type ForestVariations = Heavy | Light;
+export type HillVariations = Forest
 
 export type Heavy = "heavy";
 export const HEAVY: Heavy = "heavy";
