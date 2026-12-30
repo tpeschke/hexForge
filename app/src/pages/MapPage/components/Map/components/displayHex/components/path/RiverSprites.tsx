@@ -112,37 +112,48 @@ export default function RiverSprites({ layers, seed, hexIndex, onReady }: Props)
         }
 
         const extent = 90;
-        const { x, y, heading, length, halfWidth } = draw.clip;
-        const rad = (heading * Math.PI) / 180;
-        const dir = { x: Math.sin(rad), y: -Math.cos(rad) };
-        const perp = { x: -dir.y, y: dir.x };
-        const corner = (along: number, side: number) =>
-          `${x + dir.x * along + perp.x * side + extent}px ${y + dir.y * along + perp.y * side + extent}px`;
-        const polygon = `polygon(${corner(-1.5, halfWidth)}, ${corner(length, halfWidth)}, ${corner(length, -halfWidth)}, ${corner(-1.5, -halfWidth)})`;
+        const maskId = `river-mask-${draw.key.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+        const mask = `url(#${maskId})`;
 
         return (
-          <span
-            key={draw.key}
-            style={{
-              position: "absolute",
-              display: "block",
-              left: -extent,
-              top: -extent,
-              width: extent * 2,
-              height: extent * 2,
-              clipPath: polygon,
-              pointerEvents: "none",
-            }}
-          >
-            <img
-              className={`river-sprite ${ROLE_CLASS[draw.role]}${pieceClass}`}
-              src={src}
-              alt=""
-              draggable={false}
-              width={draw.width}
-              height={draw.height}
-              style={{ ...imageStyle, left: extent, top: extent }}
-            />
+          <span key={draw.key} style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none" }}>
+            <svg width={0} height={0} style={{ position: "absolute" }} aria-hidden="true">
+              <defs>
+                <mask id={maskId} maskUnits="userSpaceOnUse" x={0} y={0} width={extent * 2} height={extent * 2}>
+                  <polyline
+                    points={draw.clip.center.map((point) => `${point.x + extent},${point.y + extent}`).join(" ")}
+                    fill="none"
+                    stroke="white"
+                    strokeWidth={draw.clip.halfWidth * 2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </mask>
+              </defs>
+            </svg>
+            <span
+              style={{
+                position: "absolute",
+                display: "block",
+                left: -extent,
+                top: -extent,
+                width: extent * 2,
+                height: extent * 2,
+                mask,
+                WebkitMask: mask,
+                pointerEvents: "none",
+              }}
+            >
+              <img
+                className={`river-sprite ${ROLE_CLASS[draw.role]}${pieceClass}`}
+                src={src}
+                alt=""
+                draggable={false}
+                width={draw.width}
+                height={draw.height}
+                style={{ ...imageStyle, left: extent, top: extent }}
+              />
+            </span>
           </span>
         );
       })}
