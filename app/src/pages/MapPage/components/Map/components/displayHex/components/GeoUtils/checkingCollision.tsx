@@ -667,7 +667,7 @@ export function useHexPlacement<T extends HTMLElement = HTMLDivElement>(
   const landmarkClasses = [
     ...[hexIndex, ...neighbors].map(h => `hex-${h}-landmark`),
     ...(allPaths
-      ? ["path-straight", "path-polyline", "path-hinge", "path-junction", "path-bridge"]
+      ? ["path-straight", "path-polyline", "path-hinge", "path-junction"]
       : [hexIndex, ...neighbors].map(h => `hex-path-${h}`)),
   ];
   const amongDecor = usePlacement<T>(landmarkClasses, placement);

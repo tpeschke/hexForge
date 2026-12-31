@@ -1,5 +1,5 @@
 import { PathTypes } from "../../interfaces/hex";
-import { Piece, Point, SceneItem, ScenePolyline, Layer, SceneKind, PathLayers, PlanOptions, PathScene, SceneType, SceneBridge, HEX_APOTHEM, STRAIGHT_LENGTH } from "../../interfaces/render/pathTypes";
+import { Piece, Point, SceneItem, ScenePolyline, Layer, SceneKind, PathLayers, PlanOptions, PathScene, SceneType, HEX_APOTHEM, STRAIGHT_LENGTH } from "../../interfaces/render/pathTypes";
 
 export const PATH_COLORS: Record<PathTypes, string> = {
   // Mountains are drawn as decorations, not strokes — color kept for completeness.
@@ -214,17 +214,5 @@ export function planPathScene(layers: PathLayers, options: PlanOptions = {}): Pa
     ),
   }));
 
-  const bridges: SceneBridge[] = drawn.flatMap((type) =>
-    layers[type]!.flatMap((layer) =>
-      layer.bridges.map((b, i) => ({
-        key: `${type}-${layer.kind}-${i}`,
-        x: b.x,
-        y: b.y,
-        angle: b.angle,
-        width: widthFor(type),
-      }))
-    )
-  );
-
-  return { extent: HEX_APOTHEM + EXTENT_PADDING, types, bridges };
+  return { extent: HEX_APOTHEM + EXTENT_PADDING, types };
 }

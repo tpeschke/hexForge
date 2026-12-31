@@ -28,7 +28,7 @@ export async function getPaths(
     const edgeKeys = hexEdgeKeys(index, hexesPerRow).map((key) => `${seed}:${key}`);
     const groups: PathGroup<"rivers" | "roads" | "mountains">[] = [];
 
-    // Mountains sit under rivers/roads so crossings and bridges stay unchanged.
+    // Mountains sit under rivers/roads so crossings stay unchanged.
     if (isMountain) {
       const facings =
         mountainFacings ??
@@ -43,7 +43,7 @@ export async function getPaths(
 
     if (groundCover.paths) {
       groups.push(
-        { type: "rivers", facings: groundCover.paths.rivers, bridged: true },
+        { type: "rivers", facings: groundCover.paths.rivers },
         // Calmer routes wander less, so a rendered road bends in wider curves.
         { type: "roads", facings: groundCover.paths.roads, calm: true }
       );

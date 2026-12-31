@@ -23,9 +23,6 @@ export const STRAIGHT_LENGTH: Record<StraightSize, number> = {
   3: UNIT * 3,
 };
 
-/** Length of a bridge deck: one lattice step either side of the crossing. */
-export const BRIDGE_LENGTH = UNIT * 2;
-
 export interface Point {
   x: number;
   y: number;
@@ -34,14 +31,6 @@ export interface Point {
 export type Piece =
   | { kind: "straight"; size: StraightSize; x: number; y: number; angle: number }
   | { kind: "hinge"; x: number; y: number };
-
-/** Where this path crosses a bridged path (a river), centred on the crossing. */
-export interface BridgeSpot {
-  x: number;
-  y: number;
-  /** Direction this path runs across, in degrees clockwise from "up". */
-  angle: number;
-}
 
 export interface Layer {
   /** The facings value this layer was built from. */
@@ -53,16 +42,12 @@ export interface Layer {
   spurs: Piece[][];
   hub: Point;
   hubIsJunction: boolean;
-  /** Bridges this layer needs over earlier bridged paths. */
-  bridges: BridgeSpot[];
 }
 
 export interface PathGroup<T extends string> {
   type: T;
   /** One value per edge (0–5); 0 or missing means no path on that edge. */
   facings: readonly unknown[] | undefined;
-  /** Other groups' paths get a bridge wherever they cross this group's (e.g. rivers). */
-  bridged?: boolean;
   /**
    * Grow dead-end spurs off the hub and off bends. A group with no edges at all
    * still gets one layer: a hub near the middle with 1–3 branches that stop
@@ -89,14 +74,6 @@ export type SceneItem =
   | (BaseItem & { shape: "junction" })
   | (BaseItem & { shape: "straight"; size: 1 | 2 | 3; angle: number; extendStart: number });
 
-export interface SceneBridge {
-  key: string;
-  x: number;
-  y: number;
-  angle: number;
-  width: number;
-}
-
 /** A continuous stroke along one route or spur, used when the path is dashed. */
 export interface ScenePolyline {
   key: string;
@@ -121,7 +98,6 @@ export interface SceneType {
 export interface PathScene {
   extent: number;
   types: SceneType[];
-  bridges: SceneBridge[];
 }
 
 export interface PlanOptions {
