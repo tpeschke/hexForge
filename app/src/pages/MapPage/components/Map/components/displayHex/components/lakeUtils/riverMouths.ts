@@ -238,15 +238,16 @@ function extendToShore(pts: RiverSample[], atStart: boolean, lake: LakeField, en
     }
 }
 
-function cutChain(chain: RiverChain, lake: LakeField, ends: RiverEndContext): { pts: RiverSample[]; mouthStart: boolean; mouthEnd: boolean }[] {
+function cutChain(chain: RiverChain, lake: LakeField, ends: RiverEndContext): { pts: RiverSample[]; mouthStart: boolean; mouthEnd: boolean; deltaStart: boolean; deltaEnd: boolean }[] {
     const src = chain.pts.map(cloneSample);
     if (src.length < 2) return [];
     extendToShore(src, true, lake, ends);
     extendToShore(src, false, lake, ends);
 
-    const pieces: { pts: RiverSample[]; mouthStart: boolean; mouthEnd: boolean }[] = [];
+    const pieces: { pts: RiverSample[]; mouthStart: boolean; mouthEnd: boolean; deltaStart: boolean; deltaEnd: boolean }[] = [];
     let current: RiverSample[] = [];
     let mouthStart = false;
+    let pieceDeltaStart = !!chain.deltaStart;
     let prev = src[0];
     let prevIn = lakeValue(lake, prev.x, prev.y) > 0;
     if (!prevIn) current.push(prev);
@@ -258,18 +259,30 @@ function cutChain(chain: RiverChain, lake: LakeField, ends: RiverEndContext): { 
             if (!inside) current.push(p);
         } else if (!prevIn && inside) {
             current.push(shoreCross(prev, p, lake));
-            if (current.length >= 2) pieces.push({ pts: current, mouthStart, mouthEnd: true });
+            if (current.length >= 2) {
+                pieces.push({ pts: current, mouthStart, mouthEnd: true, deltaStart: pieceDeltaStart && !mouthStart, deltaEnd: false });
+            }
             current = [];
             mouthStart = false;
+            pieceDeltaStart = false;
         } else {
             current = [shoreCross(prev, p, lake)];
             mouthStart = true;
+            pieceDeltaStart = false;
             if (!inside) current.push(p);
         }
         prev = p;
         prevIn = inside;
     }
-    if (current.length >= 2 && !prevIn) pieces.push({ pts: current, mouthStart, mouthEnd: false });
+    if (current.length >= 2 && !prevIn) {
+        pieces.push({
+            pts: current,
+            mouthStart,
+            mouthEnd: false,
+            deltaStart: pieceDeltaStart && !mouthStart,
+            deltaEnd: !!chain.deltaEnd,
+        });
+    }
     return pieces.filter(piece => piece.pts.length >= 2 && pathLength(piece.pts) > 0.4);
 }
 
@@ -379,6 +392,8 @@ export function prepareLakeMouths(
         for (const piece of cutChain(chain, lake, ends)) {
             cut.push({
                 pts: piece.pts,
+                deltaStart: piece.deltaStart,
+                deltaEnd: piece.deltaEnd,
                 mouths: [
                     ...(piece.mouthStart ? [{ atStart: true } as RiverMouth] : []),
                     ...(piece.mouthEnd ? [{ atStart: false } as RiverMouth] : []),

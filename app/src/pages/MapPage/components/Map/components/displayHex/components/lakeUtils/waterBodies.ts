@@ -1,4 +1,14 @@
 import type { RenderedHex } from "@hexforge/common/interfaces/hex";
+import {
+    EVERGREEN,
+    FOREST,
+    HILLS,
+    MIXED,
+    MOUNTAINS,
+    WATER,
+    effectiveLandCover,
+    isWaterIslandSubtype,
+} from "@hexforge/common/interfaces/hexInnards/terrain";
 import { hexEdgeNeighborIndices } from "@hexforge/common/utilities/hexGrid";
 import {
     STRAIGHT_LENGTH,
@@ -19,7 +29,7 @@ import {
 type Pt = { x: number; y: number };
 
 export const RIVER_WIDTH = RIVER_W;
-const BODY_PAD = Math.ceil(2.2 * WATER_U + RIVER_WIDTH * 2.1);
+const BODY_PAD = Math.ceil(2.2 * WATER_U + RIVER_WIDTH * 6.2);
 
 export interface RiverGeom {
     lines: Pt[][];
@@ -225,6 +235,8 @@ function finishBodies(
             rivers: {
                 lines: rivers.lines.map(line => line.map(p => ({ x: p.x - x, y: p.y - y }))),
                 chains: rivers.chains.map(chain => ({
+                    deltaStart: chain.deltaStart,
+                    deltaEnd: chain.deltaEnd,
                     pts: chain.pts.map(p => ({
                         x: p.x - x,
                         y: p.y - y,
@@ -333,9 +345,36 @@ function riverEndContext(
     sampleLake: (lake: LakeSource, x: number, y: number) => number
 ): RiverEndContext {
     const centers = hexes.map(hex => hexCenter(hex.index, hexesPerRow, offset));
-    const mountains = hexes
-        .filter(hex => hex.groundCover.background === "mountains")
-        .map(hex => hexCenter(hex.index, hexesPerRow, offset));
+    const hexLand = hexes.map((hex, i) => {
+        const cover = effectiveLandCover(hex.groundCover);
+        return {
+            x: centers[i].x,
+            y: centers[i].y,
+            background: cover.background,
+            waterTile: hex.groundCover.background === WATER && !isWaterIslandSubtype(hex.groundCover.subtype),
+        };
+    });
+    const mountains = hexLand
+        .filter(hex => hex.background === MOUNTAINS)
+        .map(hex => ({ x: hex.x, y: hex.y }));
+    const nearestLand = (x: number, y: number) => {
+        let best: (typeof hexLand)[number] | null = null;
+        let bestD = Infinity;
+        for (const cell of hexLand) {
+            const d = Math.hypot(x - cell.x, y - cell.y);
+            if (d < bestD) {
+                bestD = d;
+                best = cell;
+            }
+        }
+        return bestD <= HEX_W + 2 ? best : null;
+    };
+    const tapersOn = (background: string) =>
+        background === FOREST
+        || background === EVERGREEN
+        || background === MIXED
+        || background === HILLS
+        || background === MOUNTAINS;
     const outer: { a: Pt; b: Pt }[] = [];
     for (const hex of hexes) {
         const c = hexCenter(hex.index, hexesPerRow, offset);
@@ -372,6 +411,11 @@ function riverEndContext(
         reachesMapEdge: (x, y) => outer.some(seg => nearSeg(x, y, seg.a, seg.b) < RIVER_W * 0.85),
         reachesMountains: (x, y) => mountains.some(c => Math.hypot(x - c.x, y - c.y) < HEX_W + 2)
             || centers.length === 0,
+        tapersAt: (x, y) => {
+            const cell = nearestLand(x, y);
+            return !!cell && tapersOn(cell.background);
+        },
+        onWaterTile: (x, y) => nearestLand(x, y)?.waterTile === true,
     };
 }
 

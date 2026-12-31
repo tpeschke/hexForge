@@ -13,7 +13,7 @@ import {
     type LakeSource,
     type WaterBody,
 } from "./lakeUtils/waterBodies";
-import { makeRiverChainField, type RiverEndContext } from "./lakeUtils/riverChains";
+import { attachRiverDeltas, makeRiverChainField, type RiverEndContext } from "./lakeUtils/riverChains";
 import { makeMouthRiverField, prepareLakeMouths } from "./lakeUtils/riverMouths";
 import { invalidateCanvasMask } from "./GeoUtils/checkingCollision";
 import type { RenderedHex } from "@hexforge/common/interfaces/hex";
@@ -218,6 +218,7 @@ function WaterBodyCanvas({
         const ends = localEnds(body.ends, body.x, body.y);
         // Cut against the drawn lake shore, then flare each mouth.
         const preparedMouths = prepareLakeMouths(body.rivers.chains, warpedLake, ends);
+        attachRiverDeltas(preparedMouths.chains, seed);
         const riverField: WaterField = makeMouthRiverField(
             preparedMouths.chains,
             preparedMouths.mouths,
@@ -302,6 +303,8 @@ function localEnds(ends: RiverEndContext, ox: number, oy: number): RiverEndConte
         reachesLake: (x, y) => ends.reachesLake(x + ox, y + oy),
         reachesMapEdge: (x, y) => ends.reachesMapEdge(x + ox, y + oy),
         reachesMountains: (x, y) => ends.reachesMountains(x + ox, y + oy),
+        tapersAt: (x, y) => ends.tapersAt(x + ox, y + oy),
+        onWaterTile: (x, y) => ends.onWaterTile(x + ox, y + oy),
     };
 }
 
