@@ -1,10 +1,11 @@
 import type { RenderedHex } from "@hexforge/common/interfaces/hex";
+import { hexEdgeNeighborIndices } from "@hexforge/common/utilities/hexGrid";
 import {
     STRAIGHT_LENGTH,
     type Layer,
     type Piece,
 } from "@hexforge/common/interfaces/render/pathTypes";
-import { hexOrigin, type CenterOffset, type Lake } from "./lakeGeometry";
+import { HEX_H, HEX_W, hexOrigin, type CenterOffset, type Lake } from "./lakeGeometry";
 import { landmarkLakeAsLake, type LandmarkLake } from "./landmarkLake";
 import { WATER_U } from "./inkedWater";
 import {
@@ -12,12 +13,13 @@ import {
     riverChainBounds,
     RIVER_W,
     type RiverChain,
+    type RiverEndContext,
 } from "./riverChains";
 
 type Pt = { x: number; y: number };
 
 export const RIVER_WIDTH = RIVER_W;
-const BODY_PAD = Math.ceil(2.2 * WATER_U + RIVER_WIDTH * 1.4);
+const BODY_PAD = Math.ceil(2.2 * WATER_U + RIVER_WIDTH * 2.1);
 
 export interface RiverGeom {
     lines: Pt[][];
@@ -174,7 +176,8 @@ function finishBodies(
     lakes: LakeSource[],
     riverParts: { id: string; geom: RiverGeom }[],
     uf: UnionFind,
-    seed: number
+    seed: number,
+    ends: RiverEndContext
 ): WaterBody[] {
     const groups = new Map<string, { lakes: LakeSource[]; rivers: RiverGeom[] }>();
     const bucket = (id: string) => {
@@ -192,7 +195,7 @@ function finishBodies(
     const bodies: WaterBody[] = [];
     for (const [root, g] of groups) {
         const rivers = mergeGeom(g.rivers);
-        rivers.chains = buildRiverChains(rivers.lines, seed + hashRoot(root));
+        rivers.chains = buildRiverChains(rivers.lines, seed + hashRoot(root), ends);
         const rb = riverBounds(rivers);
         let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
         for (const lake of g.lakes) {
@@ -220,7 +223,15 @@ function finishBodies(
             rivers: {
                 lines: rivers.lines.map(line => line.map(p => ({ x: p.x - x, y: p.y - y }))),
                 chains: rivers.chains.map(chain => ({
-                    pts: chain.pts.map(p => ({ x: p.x - x, y: p.y - y, width: p.width })),
+                    pts: chain.pts.map(p => ({
+                        x: p.x - x,
+                        y: p.y - y,
+                        width: p.width,
+                        left: p.left,
+                        right: p.right,
+                        outline: p.outline,
+                        fade: p.fade,
+                    })),
                 })),
                 junctions: rivers.junctions.map(j => ({ ...j, x: j.x - x, y: j.y - y })),
             },
@@ -302,7 +313,66 @@ export function groupWaterBodies(
         }
     }
 
-    return finishBodies(lakes, riverParts, uf, seed);
+    const ends = riverEndContext(hexes, hexesPerRow, offset, lakes, sampleLake);
+    return finishBodies(lakes, riverParts, uf, seed, ends);
+}
+
+function hexCenter(index: number, hexesPerRow: number, offset: CenterOffset): Pt {
+    const [ox, oy] = hexOrigin(index, hexesPerRow);
+    return { x: ox + offset.dx, y: oy + offset.dy };
+}
+
+function riverEndContext(
+    hexes: RenderedHex[],
+    hexesPerRow: number,
+    offset: CenterOffset,
+    lakes: LakeSource[],
+    sampleLake: (lake: LakeSource, x: number, y: number) => number
+): RiverEndContext {
+    const centers = hexes.map(hex => hexCenter(hex.index, hexesPerRow, offset));
+    const mountains = hexes
+        .filter(hex => hex.groundCover.background === "mountains")
+        .map(hex => hexCenter(hex.index, hexesPerRow, offset));
+    const outer: { a: Pt; b: Pt }[] = [];
+    for (const hex of hexes) {
+        const c = hexCenter(hex.index, hexesPerRow, offset);
+        const corners: Pt[] = [
+            { x: c.x + HEX_W, y: c.y },
+            { x: c.x + HEX_W / 2, y: c.y + HEX_H },
+            { x: c.x - HEX_W / 2, y: c.y + HEX_H },
+            { x: c.x - HEX_W, y: c.y },
+            { x: c.x - HEX_W / 2, y: c.y - HEX_H },
+            { x: c.x + HEX_W / 2, y: c.y - HEX_H },
+        ];
+        const neighbors = hexEdgeNeighborIndices(hex.index, hexesPerRow, hexes.length);
+        for (let e = 0; e < 6; e++) {
+            if (neighbors[e] != null) continue;
+            // Poly edge e faces neighbour direction (e + 2) % 6.
+            const edge = (e + 4) % 6;
+            outer.push({ a: corners[edge], b: corners[(edge + 1) % 6] });
+        }
+    }
+    const nearSeg = (x: number, y: number, a: Pt, b: Pt) => {
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const len2 = dx * dx + dy * dy || 1;
+        const t = clamp01(((x - a.x) * dx + (y - a.y) * dy) / len2);
+        return Math.hypot(x - (a.x + dx * t), y - (a.y + dy * t));
+    };
+    return {
+        reachesLake: (x, y) => lakes.some(lake => {
+            if (x < lake.x - RIVER_W || y < lake.y - RIVER_W || x > lake.x + lake.w + RIVER_W || y > lake.y + lake.h + RIVER_W) {
+                return false;
+            }
+            return sampleLake(lake, x, y) > -RIVER_W;
+        }),
+        reachesMapEdge: (x, y) => outer.some(seg => nearSeg(x, y, seg.a, seg.b) < RIVER_W * 0.85),
+        reachesMountains: (x, y) => mountains.some(c => Math.hypot(x - c.x, y - c.y) < HEX_W + 2)
+            || centers.length === 0,
+    };
+}
+
+function clamp01(v: number) {
+    return Math.max(0, Math.min(1, v));
 }
 
 function hashRoot(id: string) {

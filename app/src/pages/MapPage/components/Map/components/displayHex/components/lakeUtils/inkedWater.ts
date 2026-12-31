@@ -1,6 +1,6 @@
 import { UNIT } from "@hexforge/common/interfaces/render/pathTypes";
 import { fbm } from "./lakeGeometry";
-import type { RiverChain } from "./riverChains";
+import { chainBankPoints, makeRiverFadeField, type RiverChain } from "./riverChains";
 
 /** Map drawing unit: one river-lattice step. */
 export const WATER_U = UNIT;
@@ -404,9 +404,14 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
     for (const loop of lakeLoops) {
         strokeBank(ctx, loop, seed + 5);
     }
-    drawRiverCircles(ctx, riverChains, true);
-    ctx.fillStyle = INKED_WATER.riverFill;
-    drawRiverCircles(ctx, riverChains, false);
+
+    // Rivers are drawn on their own layer so a dead-end fade can mask the
+    // whole stroke, including outline, current lines, and stipple.
+    const riverLayer = paintRiverLayer(w, h, RES, riverChains, loops, fieldAt, lakeField, riverField, bankAt, rng, seed);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(riverLayer, 0, 0);
+    ctx.restore();
 
     // 1b/2. Fill lakes and the river-lake blend on top, leaving the outline outside.
     const W = Math.ceil(w * RES), H = Math.ceil(h * RES);
@@ -434,6 +439,7 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
             if (f > 0) {
                 const lf = finite(lakeField(x, y));
                 const rf = finite(riverField(x, y));
+                if (lf <= 0) continue;
                 let col: RGB;
                 if (lf > 0 && rf > 0) {
                     col = mix(RIVER_RGB, LAKE_RGB, smooth(0, INKED_WATER.blend, lf));
@@ -472,8 +478,6 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
     if (loops.length) clipToWater(ctx, loops);
     ctx.fillStyle = `rgba(${INK_RGB[0]},${INK_RGB[1]},${INK_RGB[2]},0.75)`;
     drawCurrentLines(ctx, loops, fieldAt, lakeField, riverField, bankAt, rng, seed);
-    drawRiverChainCurrents(ctx, riverChains, fieldAt, bankAt, rng, seed);
-    drawRiverBendDashes(ctx, riverField, lakeField, fieldAt, bankAt, w, h, rng, seed);
     ctx.restore();
 
     // 4. Open-water wavelets in lakes.
@@ -492,7 +496,7 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
 
     // 6. Bank stipple on land.
     ctx.fillStyle = INKED_WATER.ink;
-    drawStipple(ctx, loops, fieldAt, lakeField, riverField, rng, seed);
+    drawStipple(ctx, loops, fieldAt, lakeField, riverField, rng, seed, "lake");
 
     // 7. Reeds on lake banks.
     ctx.strokeStyle = INKED_WATER.ink;
@@ -536,15 +540,84 @@ function makeLakePatches(
     return patches;
 }
 
-function drawRiverCircles(ctx: CanvasRenderingContext2D, chains: RiverChain[], ink: boolean) {
-    const outline = INKED_WATER.outlineWidth / 2;
-    for (const chain of chains) {
-        for (const p of chain.pts) {
-            const radius = p.width / 2 + (ink ? outline : 0);
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
-            ctx.fill();
+function paintRiverLayer(
+    w: number,
+    h: number,
+    RES: number,
+    chains: RiverChain[],
+    loops: Pt[][],
+    fieldAt: WaterField,
+    lakeField: WaterField,
+    riverField: WaterField,
+    bankAt: WaterField,
+    rng: () => number,
+    seed: number
+) {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(w * RES);
+    canvas.height = Math.ceil(h * RES);
+    const ctx = canvas.getContext("2d")!;
+    ctx.scale(RES, RES);
+    ctx.lineJoin = "round";
+    ctx.lineCap = "butt";
+    ctx.fillStyle = INKED_WATER.ink;
+    drawRiverPolygons(ctx, chains, true);
+    ctx.fillStyle = INKED_WATER.riverFill;
+    drawRiverPolygons(ctx, chains, false);
+
+    ctx.save();
+    if (loops.length) clipToWater(ctx, loops);
+    ctx.fillStyle = `rgba(${INK_RGB[0]},${INK_RGB[1]},${INK_RGB[2]},0.75)`;
+    drawRiverChainCurrents(ctx, chains, fieldAt, bankAt, rng, seed);
+    drawRiverBendDashes(ctx, riverField, lakeField, fieldAt, bankAt, w, h, rng, seed);
+    ctx.restore();
+
+    ctx.fillStyle = INKED_WATER.ink;
+    drawStipple(ctx, loops, fieldAt, lakeField, riverField, rng, seed, "river");
+
+    applyRiverFade(ctx, canvas, chains, RES);
+    return canvas;
+}
+
+function applyRiverFade(
+    ctx: CanvasRenderingContext2D,
+    canvas: HTMLCanvasElement,
+    chains: RiverChain[],
+    RES: number
+) {
+    const fadeAt = makeRiverFadeField(chains);
+    const mask = document.createElement("canvas");
+    mask.width = canvas.width;
+    mask.height = canvas.height;
+    const mctx = mask.getContext("2d")!;
+    const img = mctx.createImageData(mask.width, mask.height);
+    for (let j = 0; j < mask.height; j++) {
+        for (let i = 0; i < mask.width; i++) {
+            const fade = fadeAt((i + 0.5) / RES, (j + 0.5) / RES);
+            const k = (j * mask.width + i) * 4;
+            img.data[k] = 255;
+            img.data[k + 1] = 255;
+            img.data[k + 2] = 255;
+            img.data[k + 3] = Math.round(clamp01(fade) * 255);
         }
+    }
+    mctx.putImageData(img, 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.drawImage(mask, 0, 0);
+    ctx.globalCompositeOperation = "source-over";
+}
+
+function drawRiverPolygons(ctx: CanvasRenderingContext2D, chains: RiverChain[], ink: boolean) {
+    for (const chain of chains) {
+        if (chain.pts.length < 2) continue;
+        const { left, right } = chainBankPoints(chain, ink);
+        ctx.beginPath();
+        ctx.moveTo(left[0].x, left[0].y);
+        for (let i = 1; i < left.length; i++) ctx.lineTo(left[i].x, left[i].y);
+        for (let i = right.length - 1; i >= 0; i--) ctx.lineTo(right[i].x, right[i].y);
+        ctx.closePath();
+        ctx.fill();
     }
 }
 
@@ -565,8 +638,9 @@ function drawRiverChainCurrents(
                 const b = pts[Math.min(pts.length - 1, i + 1)];
                 const dx = b.x - a.x, dy = b.y - a.y;
                 const m = Math.hypot(dx, dy) || 1;
-                const offset = p.width / 2 - INKED_WATER.currentOffset;
-                if (offset < 0.08 * WATER_U) return null;
+                const bank = side < 0 ? p.left : p.right;
+                const offset = bank - INKED_WATER.currentOffset;
+                if (offset < 0.08 * WATER_U || p.fade < 0.08) return null;
                 const q = { x: p.x - (dy / m) * side * offset, y: p.y + (dx / m) * side * offset };
                 if (fieldAt(q.x, q.y) <= 0) return null;
                 if (bankAt(q.x, q.y) < 0.8 * INKED_WATER.currentOffset) return null;
@@ -838,10 +912,10 @@ function drawStipple(
     lakeField: WaterField,
     riverField: WaterField,
     rng: () => number,
-    seed: number
+    seed: number,
+    bank: "lake" | "river" | "all" = "all"
 ) {
-    void lakeField;
-    void riverField;
+    void seed;
     for (const loop of loops) {
         const pts = resample(loop, 0.22 * WATER_U);
         if (pts.length < 6) continue;
@@ -862,6 +936,9 @@ function drawStipple(
             }
             for (let k = start; k < i && k < pts.length; k += 1 + Math.floor(rng() * 2)) {
                 const p = pts[k];
+                const riverBank = finite(riverField(p.x, p.y)) > finite(lakeField(p.x, p.y)) - 0.2;
+                if (bank === "river" && !riverBank) continue;
+                if (bank === "lake" && riverBank) continue;
                 const n = inwardNormal(fieldAt, p.x, p.y);
                 if (!n) continue;
                 const out = 0.2 * WATER_U + rng() * 0.3 * WATER_U;
