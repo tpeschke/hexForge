@@ -2,7 +2,7 @@ import { LandmarkBackgrounds, LandmarkColor } from "../hexInnards/landmarks"
 import { Evergreen, Forest } from "../hexInnards/terrain"
 
 export interface DecorItem {
-    type: 'landmark' | 'bush' | 'bigBush' | 'marsh' | 'boulder' | 'tree' | 'hill' | 'mountain' | 'longGrass',
+    type: 'landmark' | 'bush' | 'bigBush' | 'marsh' | 'puddle' | 'boulder' | 'tree' | 'hill' | 'mountain' | 'longGrass',
     hexIndex: number,
     isFlipped: boolean
 }
@@ -40,6 +40,15 @@ export interface Marsh extends DecorItem {
     top: number,
     left: number,
     color: string
+}
+
+export interface Puddle extends DecorItem {
+    type: 'puddle',
+    imageIndex: number,
+    size: number,
+    top: number,
+    left: number,
+    opacity: number
 }
 
 export interface Tree extends DecorItem {

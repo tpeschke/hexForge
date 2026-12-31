@@ -1,6 +1,6 @@
 import { RenderedHex } from "@hexforge/common/interfaces/hex";
 import getLandmarkDecor from "./terrainDecor/getLandmarkDecor";
-import { Bush, Marsh, Landmark, Tree, Hill, LongGrass, BushBig, Boulder } from "@hexforge/common/interfaces/render/decor";
+import { Bush, Marsh, Landmark, Tree, Hill, LongGrass, BushBig, Boulder, Puddle } from "@hexforge/common/interfaces/render/decor";
 import getBushDecor from "./terrainDecor/getBushDecor";
 import getMarshDecor from "./terrainDecor/getMarshDecor";
 import getForestDecor from "./terrainDecor/getForestDecor";
@@ -8,6 +8,7 @@ import getHillsDecor from "./terrainDecor/getHillsDecor";
 import getLongGrassDecor from "./terrainDecor/getLongGrassDecor";
 import getBigBush from "./terrainDecor/getBigBush";
 import getBoulder from "./terrainDecor/getBoulder";
+import getPuddleDecor from "./terrainDecor/getPuddleDecor";
 
 export default (hex: RenderedHex, hexIndex: number) => {
     const { decorations, neighbors } = hex
@@ -29,6 +30,9 @@ export default (hex: RenderedHex, hexIndex: number) => {
         } else if (decor.type === 'marsh') {
             const bush = decor as Marsh
             return getMarshDecor(bush, hexIndex, index, neighbors)
+        } else if (decor.type === 'puddle') {
+            const puddle = decor as Puddle
+            return getPuddleDecor(puddle, hexIndex, index, neighbors)
         } else if (decor.type === 'tree') {
             const tree = decor as Tree
             return getForestDecor(tree, hexIndex, index, neighbors)
