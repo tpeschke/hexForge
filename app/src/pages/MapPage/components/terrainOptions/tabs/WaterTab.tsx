@@ -30,10 +30,13 @@ interface Props {
 
 const WATER_OPTIONS: WaterOption[] = [
   { terrain: WATER, label: "Water" },
+];
+
+const ISLAND_OPTIONS: WaterOption[] = [
   { terrain: WATER, subtype: ISLAND, label: "Island" },
   { terrain: WATER, subtype: ISLANDS, label: "Large Island" },
   { terrain: WATER, subtype: ARCHIPELAGO, label: "Archipelago" },
-];
+]
 
 export default function WaterTab({
   terrainToPaint,
@@ -60,9 +63,26 @@ export default function WaterTab({
             {label}
           </button>
         ))}
+      </div>
+
+      <div className="water-type-row">
+        {ISLAND_OPTIONS.map(({ terrain, subtype, label }) => (
+          <button
+            key={label}
+            type="button"
+            onClick={() => toggleTerrain(terrain, subtype)}
+            disabled={
+              !isRemovingIslands &&
+              terrainToPaint?.background === terrain &&
+              terrainToPaint?.subtype === subtype
+            }
+          >
+            {label}
+          </button>
+        ))}
         <button
           type="button"
-          className="delete"
+          className="delete coastline-remove"
           disabled={isRemovingIslands}
           onClick={() => toggleRemoveIslands()}
           title="Turn Island, Large Island, and Archipelago hexes back into water"
@@ -70,10 +90,6 @@ export default function WaterTab({
           Remove Islands
         </button>
       </div>
-      <p>
-        Remove Islands turns Island, Large Island, and Archipelago hexes back
-        into water.
-      </p>
 
       <div className="coastline-section">
         <h3 className="coastline-heading">Coastline</h3>
@@ -108,7 +124,7 @@ export default function WaterTab({
         <p>
           Paint land-facing water edges (drag near the shore).
         </p>
-        <p>Islands and landmark lakes (Lake / Lakes) get one value for the whole feature.</p>
+        <p>Islands and landmark lakes (Lake / Lakes) get one coastline value for the whole body of water.</p>
       </div>
     </div>
   );
