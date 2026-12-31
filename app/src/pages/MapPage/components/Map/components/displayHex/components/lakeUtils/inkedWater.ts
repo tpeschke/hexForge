@@ -19,7 +19,6 @@ export const INKED_WATER = {
     lakeCurrentOffset: 0.45 * WATER_U,
     wobble: 0.04 * WATER_U,
     blend: 3 * WATER_U,
-    waveletClear: 1.5 * WATER_U,
 } as const;
 
 type RGB = [number, number, number];
@@ -486,6 +485,14 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
         paintInflowFans(ctx, w, h, RES, mouths, lakeField, fieldAt);
     }
 
+    // Lake waves sit on the color patches and stay inside the lake shape.
+    if (lakeLoops.length) {
+        ctx.save();
+        clipToWater(ctx, lakeLoops);
+        drawLakeWaves(ctx, lakeField, fieldAt, bankAt, marshMask, mouths, w, h, seed);
+        ctx.restore();
+    }
+
     const riverInk = paintRiverInk(w, h, RES, riverChains, loops, fieldAt, lakeField, bankAt, rng, seed);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -497,13 +504,6 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
     if (loops.length) clipToWater(ctx, loops);
     ctx.fillStyle = `rgba(${INK_RGB[0]},${INK_RGB[1]},${INK_RGB[2]},0.75)`;
     drawCurrentLines(ctx, lakeLoops, fieldAt, lakeField, riverField, bankAt, rng, seed, mouths);
-    ctx.restore();
-
-    // 4. Open-water wavelets in lakes.
-    ctx.save();
-    if (loops.length) clipToWater(ctx, loops);
-    ctx.fillStyle = `rgba(${INK_RGB[0]},${INK_RGB[1]},${INK_RGB[2]},0.7)`;
-    drawWavelets(ctx, lakeField, fieldAt, bankAt, marshMask, w, h, rng, seed);
     ctx.restore();
 
     // 5. Island ripple arcs.
@@ -522,7 +522,7 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
     ctx.fillStyle = INKED_WATER.ink;
     drawReeds(ctx, lakeLoops, fieldAt, lakeField, riverField, rng, seed, mouths);
     if (mouths.some(mouth => mouth.flow === "in")) {
-        paintMouthFlowLines(ctx, mouths, lakeField, fieldAt, rng);
+        paintMouthFlowLines(ctx, mouths, riverChains, lakeLoops, lakeField, fieldAt, rng);
     }
 
     ctx.restore();
@@ -1139,61 +1139,137 @@ function distToPolyline(pts: Pt[], x: number, y: number, closed: boolean) {
     return best;
 }
 
-function drawWavelets(
+function lakeWaveArea(
+    lakeField: WaterField,
+    marshMask: WaterField,
+    w: number,
+    h: number
+) {
+    let area = 0;
+    const step = 2;
+    for (let y = 0; y < h; y += step) {
+        for (let x = 0; x < w; x += step) {
+            if (finite(lakeField(x, y)) > 0 && marshMask(x, y) < 0.4) area += step * step;
+        }
+    }
+    return area;
+}
+
+function inMouthFan(mouths: RiverMouth[], x: number, y: number) {
+    return mouths.some(mouth => {
+        if (mouth.flow !== "in") return false;
+        const vx = x - mouth.x, vy = y - mouth.y;
+        const along = vx * mouth.dx + vy * mouth.dy;
+        const reach = 4.4 * mouth.width;
+        if (along < -0.4 * mouth.width || along > reach) return false;
+        const dist = Math.hypot(vx, vy) || 1e-4;
+        const ang = Math.acos(clamp01((vx * mouth.dx + vy * mouth.dy) / dist));
+        return ang < (42 * Math.PI) / 180;
+    });
+}
+
+function waveFits(
+    pts: Pt[],
+    lakeField: WaterField,
+    fieldAt: WaterField,
+    bankAt: WaterField,
+    marshMask: WaterField,
+    mouths: RiverMouth[],
+    margin: number
+) {
+    for (const p of pts) {
+        if (finite(lakeField(p.x, p.y)) <= 0 || fieldAt(p.x, p.y) <= 0) return false;
+        // bankAt is the distance to the shore or an island. lakeField is a soft water depth, not that distance.
+        if (bankAt(p.x, p.y) < margin) return false;
+        if (marshMask(p.x, p.y) > 0.3) return false;
+        if (inMouthFan(mouths, p.x, p.y)) return false;
+    }
+    return true;
+}
+
+/** One hand-drawn wave: 2 or 3 shallow humps, nearly horizontal, tapered at both ends. */
+function lakeWavePoints(
+    cx: number,
+    cy: number,
+    len: number,
+    humps: number,
+    amp: number,
+    tilt: number,
+    phase: number,
+    skew: number
+): Pt[] {
+    const pts: Pt[] = [];
+    const steps = 24;
+    const c = Math.cos(tilt), s = Math.sin(tilt);
+    for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const along = (t - 0.5) * len;
+        const envelope = Math.sin(t * Math.PI);
+        const hump = Math.sin(t * Math.PI * humps + phase);
+        const shaped = hump * (1 + skew * (t - 0.5));
+        const rise = amp * shaped * envelope;
+        pts.push({
+            x: cx + along * c - rise * s,
+            y: cy + along * s + rise * c,
+        });
+    }
+    return pts;
+}
+
+function drawLakeWaves(
     ctx: CanvasRenderingContext2D,
     lakeField: WaterField,
     fieldAt: WaterField,
     bankAt: WaterField,
     marshMask: WaterField,
+    mouths: RiverMouth[],
     w: number,
     h: number,
-    rng: () => number,
     seed: number
 ) {
-    let lakeArea = 0;
-    const step = 2;
-    for (let y = 0; y < h; y += step) {
-        for (let x = 0; x < w; x += step) {
-            if (finite(lakeField(x, y)) > 0 && marshMask(x, y) < 0.4) lakeArea += step * step;
-        }
-    }
-    const large = 55 * 55;
-    const groups = lakeArea > large * 2.2 ? 4 : lakeArea > large ? 3 : lakeArea > large * 0.45 ? 2 : 0;
+    const W = RIVER_W;
+    const area = lakeWaveArea(lakeField, marshMask, w, h);
+    if (area <= 0) return;
+    const rng = mulberry32(seed * 9176 + 41);
+    const raw = Math.round(area / (120 * W * W));
+    const target = raw <= 1 ? 1 : Math.max(3, Math.min(6, raw));
     const placed: Pt[] = [];
-    for (let g = 0; g < groups * 12 && placed.length < groups; g++) {
-        const x = rng() * w, y = rng() * h;
-        if (finite(lakeField(x, y)) <= 0 || fieldAt(x, y) <= 0) continue;
-        if (marshMask(x, y) > 0.3) continue;
-        if (bankAt(x, y) < INKED_WATER.waveletClear) continue;
-        if (placed.some(p => Math.hypot(p.x - x, p.y - y) < 6 * WATER_U)) continue;
-        placed.push({ x, y });
-        const stack = 2 + (rng() < 0.45 ? 1 : 0);
-        for (let s = 0; s < stack; s++) {
-            const len = (1 + rng()) * WATER_U;
-            const yy = y + (s - (stack - 1) / 2) * 0.38 * WATER_U;
-            const tilt = (rng() - 0.5) * 0.18;
-            drawWavelet(ctx, x, yy, len, tilt, seed + g * 17 + s);
-        }
-    }
-}
 
-function drawWavelet(
-    ctx: CanvasRenderingContext2D,
-    x: number,
-    y: number,
-    len: number,
-    tilt: number,
-    seed: number
-) {
-    const pts: Pt[] = [];
-    const n = 10;
-    for (let i = 0; i <= n; i++) {
-        const t = i / n;
-        const px = x - len / 2 + len * t;
-        const py = y + Math.sin(t * Math.PI * 2) * 0.12 * WATER_U + tilt * (px - x);
-        pts.push({ x: px, y: py });
-    }
-    drawTaperedDash(ctx, wobbleLine(pts, seed, INKED_WATER.wobble), INKED_WATER.currentWidth);
+    const makeGroup = (short: boolean) => {
+        const waves: Pt[][] = [];
+        const stack = short ? 2 : 2 + (rng() < 0.5 ? 1 : 0);
+        const gap = (0.4 + rng() * 0.2) * W;
+        for (let s = 0; s < stack; s++) {
+            const len = (short ? 1.15 + rng() * 0.3 : 1.5 + rng()) * W;
+            const humps = rng() < 0.55 ? 2 : 3;
+            const amp = 0.15 * W;
+            const tilt = ((rng() - 0.5) * 10 * Math.PI) / 180;
+            const phase = (rng() - 0.5) * 0.7;
+            const skew = (rng() - 0.5) * 0.55;
+            const shift = (s - (stack - 1) / 2) * (0.35 + rng() * 0.45) * W * (rng() < 0.5 ? -1 : 1);
+            const cy = (s - (stack - 1) / 2) * gap;
+            waves.push(lakeWavePoints(shift, cy, len, humps, amp, tilt, phase, skew));
+        }
+        return waves;
+    };
+
+    const tryPlace = (margin: number, count: number, short: boolean) => {
+        for (let attempt = 0; attempt < 700 && placed.length < count; attempt++) {
+            const waves = makeGroup(short);
+            const x = rng() * w, y = rng() * h;
+            if (placed.some(p => Math.hypot(p.x - x, p.y - y) < 6 * W)) continue;
+            const drawn = waves.map(wave => wave.map(p => ({ x: p.x + x, y: p.y + y })));
+            if (!drawn.every(wave => waveFits(wave, lakeField, fieldAt, bankAt, marshMask, mouths, margin))) continue;
+            placed.push({ x, y });
+            for (const wave of drawn) drawTaperedDash(ctx, wave, 0.06 * W);
+        }
+    };
+
+    ctx.save();
+    ctx.fillStyle = `rgba(${INK_RGB[0]},${INK_RGB[1]},${INK_RGB[2]},0.8)`;
+    tryPlace(2 * W, target, false);
+    if (placed.length === 0) tryPlace(1 * W, 1, true);
+    ctx.restore();
 }
 
 function drawIslandRipples(
@@ -1375,9 +1451,82 @@ function paintInflowFans(
     ctx.restore();
 }
 
+function lakeCentroid(loops: Pt[][]): Pt | null {
+    let x = 0, y = 0, n = 0;
+    for (const loop of loops) {
+        if (loop.length < 8) continue;
+        for (const p of loop) {
+            x += p.x;
+            y += p.y;
+            n++;
+        }
+    }
+    return n ? { x: x / n, y: y / n } : null;
+}
+
+function lakeLooksRound(loops: Pt[][], center: Pt) {
+    const radii: number[] = [];
+    for (const loop of loops) {
+        for (const p of loop) radii.push(Math.hypot(p.x - center.x, p.y - center.y));
+    }
+    if (radii.length < 12) return false;
+    const mean = radii.reduce((sum, r) => sum + r, 0) / radii.length;
+    if (mean < 1) return false;
+    const variance = radii.reduce((sum, r) => sum + (r - mean) * (r - mean), 0) / radii.length;
+    return Math.sqrt(variance) / mean < 0.28;
+}
+
+/** Unit direction from the river into the lake, from the last 2W of the chain. */
+function riverIntoLake(chain: RiverChain, mouth: RiverMouth, lakeField: WaterField, center: Pt | null, round: boolean): Pt {
+    const pts = chain.pts;
+    const mouthPt = mouth.atStart ? pts[0] : pts[pts.length - 1];
+    const span = 2 * mouth.width;
+    let walked = 0;
+    let upstream = mouthPt;
+    if (mouth.atStart) {
+        for (let i = 1; i < pts.length; i++) {
+            walked += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+            upstream = pts[i];
+            if (walked >= span) break;
+        }
+    } else {
+        for (let i = pts.length - 2; i >= 0; i--) {
+            walked += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+            upstream = pts[i];
+            if (walked >= span) break;
+        }
+    }
+    let dx = mouthPt.x - upstream.x, dy = mouthPt.y - upstream.y;
+    const mag = Math.hypot(dx, dy) || 1;
+    dx /= mag;
+    dy /= mag;
+    const ahead = finite(lakeField(mouth.x + dx * 0.8, mouth.y + dy * 0.8));
+    const behind = finite(lakeField(mouth.x - dx * 0.8, mouth.y - dy * 0.8));
+    if (ahead < behind) {
+        dx = -dx;
+        dy = -dy;
+    }
+    if (round && center) {
+        const cx = center.x - mouth.x, cy = center.y - mouth.y;
+        if (dx * cx + dy * cy < -0.15 * Math.hypot(cx, cy)) {
+            dx = -dx;
+            dy = -dy;
+        }
+    }
+    return { x: dx, y: dy };
+}
+
+function chainForMouth(chains: RiverChain[], mouth: RiverMouth) {
+    return chains.find(chain => chain.mouths?.some(item => item === mouth || (
+        item.atStart === mouth.atStart && Math.hypot(item.x - mouth.x, item.y - mouth.y) < 0.2
+    )));
+}
+
 function paintMouthFlowLines(
     ctx: CanvasRenderingContext2D,
     mouths: RiverMouth[],
+    chains: RiverChain[],
+    lakeLoops: Pt[][],
     lakeField: WaterField,
     fieldAt: WaterField,
     rng: () => number
@@ -1386,46 +1535,54 @@ function paintMouthFlowLines(
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.lineWidth = 0.05 * WATER_U;
+    const center = lakeCentroid(lakeLoops);
+    const round = center ? lakeLooksRound(lakeLoops, center) : false;
     mouths.forEach(mouth => {
         if (mouth.flow !== "in") return;
+        const chain = chainForMouth(chains, mouth);
+        const dir = chain
+            ? riverIntoLake(chain, mouth, lakeField, center, round)
+            : { x: mouth.dx, y: mouth.dy };
         const count = 5 + Math.floor(rng() * 3);
-        const shore = mouth.shore && mouth.shore.length > 1 ? mouth.shore : null;
-        const px = -mouth.dy, py = mouth.dx;
-        const halfFan = (35 * Math.PI) / 180;
-        for (let n = 0; n < count; n++) {
-            const along = count === 1 ? 0.5 : n / (count - 1);
-            const origin = shore
-                ? shore[Math.min(shore.length - 1, Math.round(along * (shore.length - 1)))]
-                : { x: mouth.x + px * (along - 0.5) * mouth.flared, y: mouth.y + py * (along - 0.5) * mouth.flared };
-            const side = along * 2 - 1;
-            const len = (1.5 + rng() * 2) * mouth.width;
-            const bend = (rng() < 0.5 ? -1 : 1) * (0.1 + rng() * 0.14) * mouth.width;
-            // Spread each finger across the fan. Only pull a finger inward when it leaves the lake at once.
-            let angle = side * halfFan * (0.82 + rng() * 0.18);
-            let pts: Pt[] = [];
-            for (let attempt = 0; attempt < 4; attempt++) {
+        // side is d rotated a quarter turn, so a positive offset and a positive rotation share a side.
+        const side = { x: -dir.y, y: dir.x };
+        const W = mouth.width;
+        for (let i = 0; i < count; i++) {
+            const t = count === 1 ? 0 : i / (count - 1) - 0.5;
+            const len = (1.5 + rng() * 2) * W;
+            const build = (sign: number) => {
+                const angle = sign * t * (70 * Math.PI) / 180;
                 const c = Math.cos(angle), s = Math.sin(angle);
-                const dx = mouth.dx * c - mouth.dy * s;
-                const dy = mouth.dx * s + mouth.dy * c;
-                const nx = -dy, ny = dx;
-                let startX = origin.x + mouth.dx * 0.22 * mouth.width + dx * 0.1 * mouth.width;
-                let startY = origin.y + mouth.dy * 0.22 * mouth.width + dy * 0.1 * mouth.width;
-                if (finite(lakeField(startX, startY)) <= 0.12) {
-                    startX = mouth.x + mouth.dx * 0.4 * mouth.width + px * side * mouth.width * 0.32;
-                    startY = mouth.y + mouth.dy * 0.4 * mouth.width + py * side * mouth.width * 0.32;
+                const dx = dir.x * c + side.x * s;
+                const dy = dir.y * c + side.y * s;
+                let startX = mouth.x + side.x * (t * 0.8 * W);
+                let startY = mouth.y + side.y * (t * 0.8 * W);
+                if (finite(lakeField(startX, startY)) <= 0.08) {
+                    startX += dir.x * 0.35 * W;
+                    startY += dir.y * 0.35 * W;
                 }
-                pts = [];
-                const steps = Math.max(12, Math.round(len / (0.1 * mouth.width)));
-                for (let sStep = 0; sStep <= steps; sStep++) {
-                    const t = sStep / steps;
-                    const curve = Math.sin(t * Math.PI) * bend;
-                    const x = startX + dx * len * t + nx * curve;
-                    const y = startY + dy * len * t + ny * curve;
-                    if (finite(lakeField(x, y)) <= 0.04 || fieldAt(x, y) <= 0) break;
-                    pts.push({ x, y });
-                }
-                if (pts.length >= 6 && pathLength(pts) >= Math.min(len, 1.5 * mouth.width) * 0.85) break;
-                angle *= 0.7;
+                const endX = startX + dx * len;
+                const endY = startY + dy * len;
+                const signed = (x: number, y: number) => (x - mouth.x) * side.x + (y - mouth.y) * side.y;
+                return { dx, dy, startX, startY, endX, endY, signed };
+            };
+            const opensOut = (line: { startX: number; startY: number; endX: number; endY: number; signed: (x: number, y: number) => number }) => {
+                const start = line.signed(line.startX, line.startY);
+                const end = line.signed(line.endX, line.endY);
+                return start * end > 0 && Math.abs(end) > Math.abs(start);
+            };
+            let line = build(1);
+            const middle = Math.abs(t) < 1e-6;
+            if (!middle && !opensOut(line)) line = build(-1);
+            if (!middle && !opensOut(line)) continue;
+            const pts: Pt[] = [];
+            const steps = Math.max(12, Math.round(len / (0.1 * W)));
+            for (let s = 0; s <= steps; s++) {
+                const u = s / steps;
+                const x = line.startX + (line.endX - line.startX) * u;
+                const y = line.startY + (line.endY - line.startY) * u;
+                if (finite(lakeField(x, y)) <= 0.04 || fieldAt(x, y) <= 0) break;
+                pts.push({ x, y });
             }
             if (pts.length < 6) continue;
             const dash = 0.42 * mouth.width;
