@@ -45,6 +45,13 @@ function lakeWith(roughness, { island = false } = {}) {
       islands, islandMasses:[], archipelagos:[],
       shoreEdges,
       openEdges:[], spines:[],
+      outline: {
+        water: [[0, 0]],
+        coast: Object.fromEntries([0,1,2,3,4,5].map(e => [`0,0,${e}`, roughness <= 1 ? "smooth" : roughness >= 10 ? "jagged" : "mid"])),
+        rivers: [],
+        shiftX: rel([cx, cy])[0],
+        shiftY: rel([cx, cy])[1],
+      },
     },
     cx: rel([cx,cy])[0], cy: rel([cx,cy])[1],
   };
