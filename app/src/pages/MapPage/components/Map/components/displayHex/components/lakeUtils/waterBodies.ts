@@ -29,7 +29,7 @@ import {
 type Pt = { x: number; y: number };
 
 export const RIVER_WIDTH = RIVER_W;
-const BODY_PAD = Math.ceil(2.2 * WATER_U + RIVER_WIDTH * 2.1);
+const BODY_PAD = Math.ceil(2.2 * WATER_U + RIVER_WIDTH * 6.2);
 
 export interface RiverGeom {
     lines: Pt[][];
@@ -235,6 +235,8 @@ function finishBodies(
             rivers: {
                 lines: rivers.lines.map(line => line.map(p => ({ x: p.x - x, y: p.y - y }))),
                 chains: rivers.chains.map(chain => ({
+                    deltaStart: chain.deltaStart,
+                    deltaEnd: chain.deltaEnd,
                     pts: chain.pts.map(p => ({
                         x: p.x - x,
                         y: p.y - y,
