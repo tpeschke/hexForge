@@ -76,7 +76,8 @@ export function paintLake(
     marshMask: (x: number, y: number) => number,
     seed: number,
     RES: number,
-    marshColors: [string, string]
+    marshColors: [string, string],
+    mode: "all" | "marsh" = "all"
 ) {
     const S = LAKE_STYLE;
     const marshA = hexToRgb(marshColors[0]);
@@ -108,7 +109,7 @@ export function paintLake(
             // Water layer
             let waterAlpha = 0;
             let waterCol: RGB = S.shallow;
-            if (f > 0 && w > 0) {
+            if (mode !== "marsh" && f > 0 && w > 0) {
                 const depth = f + fbm(x / 30, y / 30, seed + 333) * S.deepNoise;
                 const t = smooth(S.deepStart, S.deepStart + S.deepRange, depth);
                 waterCol = mix(S.shallow, S.deep, t);
@@ -147,7 +148,7 @@ export function paintLake(
             }
 
             // ----- water-only details, faded out as marsh takes over -----
-            if (w > 0) {
+            if (mode !== "marsh" && w > 0) {
                 // Beach stretches
                 const beachNoise = fbm(x * S.beachScale, y * S.beachScale, seed + 777);
                 const stretch = smooth(S.beachCoverage, S.beachCoverage + 0.25, beachNoise);
@@ -183,6 +184,8 @@ export function paintLake(
         }
     }
     ctx.putImageData(img, 0, 0);
+
+    if (mode === "marsh") return;
 
     // ---------- wave strokes (shore only, never in marsh) ----------
     const rng = mulberry32(seed * 31 + 5);
