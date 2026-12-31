@@ -47,6 +47,10 @@ export interface RiverEndContext {
     reachesLake: (x: number, y: number) => boolean;
     reachesMapEdge: (x: number, y: number) => boolean;
     reachesMountains: (x: number, y: number) => boolean;
+    /** Dead end sits on forest, hills, or mountains, where the river should taper. */
+    tapersAt: (x: number, y: number) => boolean;
+    /** Dead end sits on an open water tile. Leave that end unchanged. */
+    onWaterTile: (x: number, y: number) => boolean;
 }
 
 const MERGE = 0.5 * RIVER_W;
@@ -60,6 +64,9 @@ const JUNCTION_BLEND = 3 * RIVER_W;
 const STRAIGHT_LIMIT = 3 * RIVER_W;
 const TAPER = 8 * RIVER_W;
 const FADE = 5 * RIVER_W;
+const FAN = 5 * RIVER_W;
+const FAN_SCALE = 1.9;
+const FAN_EXTEND = 1.6 * RIVER_W;
 const BANK_NOISE = 0.08 * RIVER_W;
 const CUT = 4 * RIVER_W;
 const MERGE_MIN = 3 * RIVER_W;
@@ -664,22 +671,38 @@ function baseWidth(s: number, seed: number, bend: number) {
     return clamp(width, 0.55 * RIVER_W, 1.7 * RIVER_W);
 }
 
-function isTerminal(
+type EndKind = "open" | "taper" | "fan";
+
+function endKind(
     p: RiverPt,
     endCount: Map<string, number>,
     ends: RiverEndContext | undefined
-) {
-    if ((endCount.get(keyOf(p)) ?? 0) >= 2) return false;
-    if (!ends) return true;
-    if (ends.reachesLake(p.x, p.y)) return false;
-    if (ends.reachesMapEdge(p.x, p.y)) return false;
-    if (ends.reachesMountains(p.x, p.y)) return false;
-    return true;
+): EndKind {
+    if ((endCount.get(keyOf(p)) ?? 0) >= 2) return "open";
+    if (!ends) return "taper";
+    if (ends.reachesLake(p.x, p.y)) return "open";
+    if (ends.reachesMapEdge(p.x, p.y)) return "open";
+    if (ends.onWaterTile(p.x, p.y)) return "open";
+    if (ends.tapersAt(p.x, p.y)) return "taper";
+    return "fan";
+}
+
+function extendFanEnd(pts: RiverPt[], atStart: boolean) {
+    if (pts.length < 2) return pts;
+    const tan = atStart ? tangentAt(pts, 0) : tangentAt(pts, pts.length - 1);
+    const dir = atStart ? { x: -tan.x, y: -tan.y } : tan;
+    const origin = atStart ? pts[0] : pts[pts.length - 1];
+    const extra: RiverPt[] = [];
+    for (let d = STEP; d <= FAN_EXTEND + 1e-6; d += STEP) {
+        extra.push({ x: origin.x + dir.x * d, y: origin.y + dir.y * d });
+    }
+    return atStart ? [...extra.reverse(), ...pts] : [...pts, ...extra];
 }
 
 /**
  * Turn template river polylines into smoothed, meandering chains.
- * Junctions stay connected, crowded meetings are staggered, and dead ends taper.
+ * Junctions stay connected, crowded meetings are staggered, forest/hill/mountain
+ * dead ends taper, and other land dead ends fan out.
  */
 export function buildRiverChains(lines: RiverPt[][], seed: number, ends?: RiverEndContext): RiverChain[] {
     const guides = extractChains(buildGraph(lines));
@@ -698,9 +721,19 @@ export function buildRiverChains(lines: RiverPt[][], seed: number, ends?: RiverE
             endCount.set(k, (endCount.get(k) ?? 0) + 1);
         }
     }
+    const endKinds = staggered.map(pts => ({
+        start: pts.length >= 2 ? endKind(pts[0], endCount, ends) : "open" as EndKind,
+        end: pts.length >= 2 ? endKind(pts[pts.length - 1], endCount, ends) : "open" as EndKind,
+    }));
+    const opened = staggered.map((pts, index) => {
+        let next = pts;
+        if (endKinds[index].start === "fan") next = extendFanEnd(next, true);
+        if (endKinds[index].end === "fan") next = extendFanEnd(next, false);
+        return next;
+    });
 
     const widthSeed = seed + 17;
-    const chains: RiverChain[] = staggered.map((pts, index) => {
+    const chains: RiverChain[] = opened.map((pts, index) => {
         const s = arcLengths(pts);
         const samples = pts.map((p, i) => ({
             x: p.x,
@@ -732,8 +765,12 @@ export function buildRiverChains(lines: RiverPt[][], seed: number, ends?: RiverE
         if (pts.length < 2) continue;
         const s = arcLengths(pts);
         const total = s[s.length - 1];
-        const startDead = isTerminal(pts[0], endCount, ends);
-        const endDead = isTerminal(pts[pts.length - 1], endCount, ends);
+        const startKind = endKinds[c].start;
+        const endKindAt = endKinds[c].end;
+        const startDead = startKind === "taper";
+        const endDead = endKindAt === "taper";
+        const startFan = startKind === "fan";
+        const endFan = endKindAt === "fan";
         const startJ = junctionWidth.get(keyOf(pts[0]));
         const endJ = junctionWidth.get(keyOf(pts[pts.length - 1]));
         const startW = startJ ? startJ.sum / startJ.n : 0;
@@ -751,6 +788,11 @@ export function buildRiverChains(lines: RiverPt[][], seed: number, ends?: RiverE
             const distDead = Math.min(startDead ? s[i] : Infinity, endDead ? total - s[i] : Infinity);
             const taper = Number.isFinite(distDead) ? smoothstep(0, TAPER, distDead) : 1;
             width *= taper;
+            const distFan = Math.min(startFan ? s[i] : Infinity, endFan ? total - s[i] : Infinity);
+            if (Number.isFinite(distFan)) {
+                const fan = smoothstep(FAN, 0, distFan);
+                width *= 1 + (FAN_SCALE - 1) * fan;
+            }
             const fade = Number.isFinite(distDead) ? smoothstep(0, FADE, distDead) : 1;
             const junctionFade = Math.min(
                 startJ ? smoothstep(0, JUNCTION_BLEND, s[i]) : 1,

@@ -302,6 +302,8 @@ function localEnds(ends: RiverEndContext, ox: number, oy: number): RiverEndConte
         reachesLake: (x, y) => ends.reachesLake(x + ox, y + oy),
         reachesMapEdge: (x, y) => ends.reachesMapEdge(x + ox, y + oy),
         reachesMountains: (x, y) => ends.reachesMountains(x + ox, y + oy),
+        tapersAt: (x, y) => ends.tapersAt(x + ox, y + oy),
+        onWaterTile: (x, y) => ends.onWaterTile(x + ox, y + oy),
     };
 }
 
