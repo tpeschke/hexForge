@@ -760,15 +760,22 @@ function distToSeg(px: number, py: number, a: RiverPt, b: RiverPt) {
     };
 }
 
-type Seg = { a: RiverSample; b: RiverSample };
+type Seg = { a: RiverSample; b: RiverSample; pts: RiverSample[]; i: number; bendA: number; bendB: number };
 
 const FIELD_REACH = RIVER_W * 1.25;
+
+function signedBend(pts: RiverSample[], i: number) {
+    const a = tangentAt(pts, Math.max(0, i - 3));
+    const b = tangentAt(pts, Math.min(pts.length - 1, i + 3));
+    return Math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y);
+}
 
 function forNearbySegments(chains: RiverChain[], visit: (seg: Seg) => void) {
     const cell = RIVER_W * 2;
     const buckets = new Map<string, Seg[]>();
     for (const chain of chains) {
         const pts = chain.pts;
+        const bends = pts.map((_, i) => signedBend(pts, i));
         for (let i = 1; i < pts.length; i++) {
             const a = pts[i - 1], b = pts[i];
             const minX = Math.min(a.x, b.x) - FIELD_REACH, maxX = Math.max(a.x, b.x) + FIELD_REACH;
@@ -777,7 +784,8 @@ function forNearbySegments(chains: RiverChain[], visit: (seg: Seg) => void) {
                 for (let gx = Math.floor(minX / cell); gx <= Math.floor(maxX / cell); gx++) {
                     const k = `${gx}:${gy}`;
                     const list = buckets.get(k);
-                    const seg = { a, b };
+                    const seg = { a, b, pts, i, bendA: bends[i - 1], bendB: bends[i] };
+                    visit(seg);
                     if (list) list.push(seg);
                     else buckets.set(k, [seg]);
                 }
@@ -785,6 +793,68 @@ function forNearbySegments(chains: RiverChain[], visit: (seg: Seg) => void) {
         }
     }
     return (x: number, y: number) => buckets.get(`${Math.floor(x / cell)}:${Math.floor(y / cell)}`) ?? [];
+}
+
+export interface RiverLook {
+    /** Positive inside the water, measured to the local bank. */
+    inside: number;
+    width: number;
+    fade: number;
+    /** -1 at the right bank, +1 at the left bank. */
+    leftness: number;
+    /** Positive on the outer side of a bend. */
+    outer: number;
+    tx: number;
+    ty: number;
+}
+
+/** Local river shape at a point, blended where branches meet. */
+export function makeRiverLook(chains: RiverChain[]) {
+    const nearby = forNearbySegments(chains, () => {});
+    return (x: number, y: number): RiverLook | null => {
+        const list = nearby(x, y);
+        if (!list.length) return null;
+        let bestInside = -Infinity;
+        let width = RIVER_W, fade = 1, leftness = 0, bend = 0;
+        let fx = 0, fy = 0, wsum = 0;
+        for (const seg of list) {
+            const hit = distToSeg(x, y, seg.a, seg.b);
+            const left = seg.a.left + (seg.b.left - seg.a.left) * hit.t;
+            const right = seg.a.right + (seg.b.right - seg.a.right) * hit.t;
+            // Distance to the segment, not the infinite line, so a bend does not
+            // paint a straight corridor past the end of the segment.
+            const lateral = (hit.side >= 0 ? 1 : -1) * hit.d;
+            const inside = lateral >= 0 ? left - lateral : right + lateral;
+            const reach = Math.max(left, right) + Math.max(seg.a.outline, seg.b.outline) + 1.5;
+            if (hit.d > reach) continue;
+            const side = lateral >= 0
+                ? lateral / Math.max(left, 0.25)
+                : lateral / Math.max(right, 0.25);
+            const localBend = seg.bendA + (seg.bendB - seg.bendA) * hit.t;
+            const localWidth = seg.a.width + (seg.b.width - seg.a.width) * hit.t;
+            const localFade = seg.a.fade + (seg.b.fade - seg.a.fade) * hit.t;
+            const dx = seg.b.x - seg.a.x, dy = seg.b.y - seg.a.y;
+            const len = Math.hypot(dx, dy) || 1;
+            const weight = Math.max(0.05, inside + 0.8);
+            fx += (dx / len) * weight;
+            fy += (dy / len) * weight;
+            wsum += weight;
+            if (inside > bestInside) {
+                bestInside = inside;
+                width = localWidth;
+                fade = localFade;
+                leftness = clamp(side, -1.4, 1.4);
+                bend = localBend;
+            }
+        }
+        if (!Number.isFinite(bestInside) || wsum <= 0) return null;
+        const fm = Math.hypot(fx, fy);
+        const tx = fm > 1e-4 ? fx / fm : 1;
+        const ty = fm > 1e-4 ? fy / fm : 0;
+        // Turning left puts the outer bank on the right, where leftness is negative.
+        const outer = clamp(-leftness * clamp(bend / 0.55, -1, 1), -1, 1);
+        return { inside: bestInside, width, fade, leftness, outer, tx, ty };
+    };
 }
 
 /** Signed distance: positive inside the variable, uneven banks. */
@@ -798,7 +868,7 @@ export function makeRiverChainField(chains: RiverChain[]) {
             const hit = distToSeg(x, y, seg.a, seg.b);
             const left = seg.a.left + (seg.b.left - seg.a.left) * hit.t;
             const right = seg.a.right + (seg.b.right - seg.a.right) * hit.t;
-            const lateral = hit.side / hit.len;
+            const lateral = (hit.side >= 0 ? 1 : -1) * hit.d;
             const inside = lateral >= 0 ? left - lateral : right + lateral;
             best = Math.max(best, inside);
         }
