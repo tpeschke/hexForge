@@ -1,6 +1,7 @@
 import { UNIT } from "@hexforge/common/interfaces/render/pathTypes";
 import { fbm } from "./lakeGeometry";
-import { chainBankPoints, makeRiverFadeField, makeRiverLook, RIVER_W, type RiverChain, type RiverLook } from "./riverChains";
+import { chainBankPoints, makeRiverFadeField, RIVER_W, type RiverChain } from "./riverChains";
+import type { WaterBlurImage } from "./waterBlur";
 
 /** Map drawing unit: one river-lattice step. */
 export const WATER_U = UNIT;
@@ -26,12 +27,6 @@ type Pt = { x: number; y: number };
 const INK_RGB = hexToRgb(INKED_WATER.ink);
 const RIVER_RGB = hexToRgb(INKED_WATER.riverFill);
 const LAKE_RGB = hexToRgb(INKED_WATER.lakeFill);
-const LAKE_DARK_RGB = hexToRgb(INKED_WATER.lakeDark);
-const LAKE_LIGHT_RGB = hexToRgb(INKED_WATER.lakeLight);
-const WATER_DEEP: RGB = hexToRgb("#2F4759");
-const WATER_TEAL: RGB = hexToRgb("#365C63");
-const WATER_SLATE: RGB = hexToRgb("#53666F");
-const WATER_PALE: RGB = hexToRgb("#67848F");
 const BANK_DOT_MIN = 0.05 * RIVER_W;
 const BANK_DOT_MAX = 0.2 * RIVER_W;
 
@@ -75,6 +70,8 @@ export interface InkedWaterPaint {
     marshMask: WaterField;
     seed: number;
     RES: number;
+    /** Tinted land-blur stamps. Empty until the images have loaded. */
+    blurImages?: WaterBlurImage[];
 }
 
 function finite(v: number) {
@@ -387,7 +384,7 @@ function isLakeBank(lakeField: WaterField, riverField: WaterField, x: number, y:
 export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWaterPaint) {
     const { w, h, field, lakeField, riverField, marshMask, seed, RES } = paint;
     const riverChains = paint.riverChains ?? [];
-    const riverLook = riverChains.length ? makeRiverLook(riverChains) : null;
+    const blurImages = paint.blurImages ?? [];
     const rng = mulberry32(seed * 997 + 13);
     const { grid, gw, gh } = buildFieldGrid(field, w, h, RES);
     const fieldAt = (x: number, y: number) => sampleGrid(grid, gw, gh, x * RES, y * RES);
@@ -416,9 +413,7 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
 
     // Rivers are drawn on their own layer so a dead-end fade can mask the
     // whole stroke, including outline, current lines, and stipple.
-    const riverLayer = paintRiverLayer(
-        w, h, RES, riverChains, riverLook, loops, fieldAt, lakeField, riverField, bankAt, rng, seed
-    );
+    const riverLayer = paintRiverLayer(w, h, RES, riverChains);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(riverLayer, 0, 0);
@@ -427,8 +422,6 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
     // 1b/2. Fill lakes and the river-lake blend on top, leaving the outline outside.
     const W = Math.ceil(w * RES), H = Math.ceil(h * RES);
     const img = ctx.createImageData(W, H);
-    const patches = makeLakePatches(lakeField, fieldAt, bankAt, w, h, seed, rng);
-
     for (let j = 0; j < H; j++) {
         for (let i = 0; i < W; i++) {
             const x = (i + 0.5) / RES, y = (j + 0.5) / RES;
@@ -451,23 +444,15 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
                 const lf = finite(lakeField(x, y));
                 const rf = finite(riverField(x, y));
                 if (lf <= 0) continue;
-                const riverCol = riverLook ? riverColorAt(x, y, riverLook, riverField, seed) : RIVER_RGB;
                 let col: RGB;
                 if (lf > 0 && rf > 0) {
-                    col = mix(riverCol, LAKE_RGB, smooth(0, INKED_WATER.blend, lf));
+                    col = mix(RIVER_RGB, LAKE_RGB, smooth(0, INKED_WATER.blend, lf));
                 } else if (lf > 0) {
                     col = LAKE_RGB;
                 } else if (rf > 0 && lf > -INKED_WATER.blend) {
-                    col = mix(LAKE_RGB, riverCol, smooth(0, INKED_WATER.blend, -lf));
+                    col = mix(LAKE_RGB, RIVER_RGB, smooth(0, INKED_WATER.blend, -lf));
                 } else {
-                    col = rf > 0 ? riverCol : LAKE_RGB;
-                }
-                if (lf > 0) {
-                    for (const p of patches) {
-                        const d = Math.hypot(x - p.x, y - p.y) / p.r;
-                        const a = (1 - smooth(0.15, 1, d)) * 0.5;
-                        col = mix(col, p.dark ? LAKE_DARK_RGB : LAKE_LIGHT_RGB, a);
-                    }
+                    col = rf > 0 ? RIVER_RGB : LAKE_RGB;
                 }
                 over(col, clamp01(f * RES + 0.5) * (1 - marsh));
             }
@@ -482,8 +467,21 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
 
     ctx.restore();
     ctx.drawImage(bitmapFrom(img), 0, 0);
+
+    // Soft land-style stamps across the whole water body, before any ink lines.
+    if (blurImages.length) {
+        stampWaterBlur(ctx, w, h, RES, fieldAt, marshMask, riverChains, blurImages, seed);
+    }
+
     ctx.save();
     ctx.scale(RES, RES);
+
+    // River currents and bank dots sit on top of the color, then fade with the dead end.
+    const riverInk = paintRiverInk(w, h, RES, riverChains, loops, fieldAt, lakeField, bankAt, rng, seed);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(riverInk, 0, 0);
+    ctx.restore();
 
     // 3. Current lines, clipped to water.
     ctx.save();
@@ -526,45 +524,11 @@ function bitmapFrom(img: ImageData) {
     return c;
 }
 
-function makeLakePatches(
-    lakeField: WaterField,
-    fieldAt: WaterField,
-    bankAt: WaterField,
-    w: number,
-    h: number,
-    seed: number,
-    rng: () => number
-) {
-    const patches: { x: number; y: number; r: number; dark: boolean }[] = [];
-    const tries = 80;
-    for (let n = 0; n < tries && patches.length < 5; n++) {
-        const x = rng() * w, y = rng() * h;
-        if (finite(lakeField(x, y)) <= 0 || fieldAt(x, y) <= 0) continue;
-        if (bankAt(x, y) < 1.4 * WATER_U) continue;
-        if (patches.some(p => Math.hypot(p.x - x, p.y - y) < p.r * 0.7)) continue;
-        patches.push({
-            x, y,
-            r: (2.4 + rng() * 3.2) * WATER_U,
-            dark: rng() < 0.5,
-        });
-    }
-    void seed;
-    return patches;
-}
-
 function paintRiverLayer(
     w: number,
     h: number,
     RES: number,
-    chains: RiverChain[],
-    riverLook: ((x: number, y: number) => RiverLook | null) | null,
-    loops: Pt[][],
-    fieldAt: WaterField,
-    lakeField: WaterField,
-    riverField: WaterField,
-    bankAt: WaterField,
-    rng: () => number,
-    seed: number
+    chains: RiverChain[]
 ) {
     const canvas = document.createElement("canvas");
     canvas.width = Math.ceil(w * RES);
@@ -577,19 +541,110 @@ function paintRiverLayer(
     drawRiverPolygons(ctx, chains, true);
     ctx.fillStyle = INKED_WATER.riverFill;
     drawRiverPolygons(ctx, chains, false);
-    if (riverLook) paintRiverColor(ctx, canvas, RES, riverLook, riverField, lakeField, seed);
+    applyRiverFade(ctx, canvas, chains, RES);
+    return canvas;
+}
 
+function paintRiverInk(
+    w: number,
+    h: number,
+    RES: number,
+    chains: RiverChain[],
+    loops: Pt[][],
+    fieldAt: WaterField,
+    lakeField: WaterField,
+    bankAt: WaterField,
+    rng: () => number,
+    seed: number
+) {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(w * RES);
+    canvas.height = Math.ceil(h * RES);
+    const ctx = canvas.getContext("2d")!;
+    ctx.scale(RES, RES);
+    ctx.lineJoin = "round";
+    ctx.lineCap = "butt";
     ctx.save();
     if (loops.length) clipToWater(ctx, loops);
     ctx.fillStyle = `rgba(${INK_RGB[0]},${INK_RGB[1]},${INK_RGB[2]},0.75)`;
     drawRiverChainCurrents(ctx, chains, fieldAt, bankAt, rng, seed);
     ctx.restore();
-
     ctx.fillStyle = INKED_WATER.ink;
     drawRiverBankDots(ctx, chains, fieldAt, lakeField, rng);
-
     applyRiverFade(ctx, canvas, chains, RES);
     return canvas;
+}
+
+/** Draw the same tinted, rotated, blurred stamps the land background uses, clipped to water. */
+function stampWaterBlur(
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    h: number,
+    RES: number,
+    fieldAt: WaterField,
+    marshMask: WaterField,
+    chains: RiverChain[],
+    stamps: WaterBlurImage[],
+    seed: number
+) {
+    const rng = mulberry32(seed * 419 + 29);
+    const layer = document.createElement("canvas");
+    layer.width = Math.ceil(w * RES);
+    layer.height = Math.ceil(h * RES);
+    const lctx = layer.getContext("2d")!;
+    const step = 210;
+    for (let y = -step; y < h + step; y += step) {
+        for (let x = -step; x < w + step; x += step) {
+            const stamp = stamps[Math.floor(rng() * stamps.length)];
+            const size = 350 + rng() * 150;
+            const cx = x + rng() * step;
+            const cy = y + rng() * step;
+            const rotate = rng() * Math.PI * 2;
+            const flip = rng() < 0.5;
+            // Land stamps sit near 0.1–0.3, but these water tints are close to the
+            // base fill, so the opacity is higher or the patches disappear.
+            const opacity = 0.5 + rng() * 0.18;
+            const blurPx = (0.2 + rng() * 0.8) * 16 * RES;
+            const drawn = blurredStamp(stamp.image, size * RES, blurPx);
+            lctx.save();
+            lctx.globalAlpha = opacity;
+            lctx.translate(cx * RES, cy * RES);
+            lctx.rotate(rotate);
+            if (flip) lctx.scale(-1, 1);
+            lctx.drawImage(drawn.canvas, -drawn.canvas.width / 2, -drawn.canvas.height / 2);
+            lctx.restore();
+        }
+    }
+
+    const img = lctx.getImageData(0, 0, layer.width, layer.height);
+    for (let j = 0; j < layer.height; j++) {
+        for (let i = 0; i < layer.width; i++) {
+            const x = (i + 0.5) / RES, y = (j + 0.5) / RES;
+            const k = (j * layer.width + i) * 4;
+            if (img.data[k + 3] === 0) continue;
+            const cover = fieldAt(x, y) > 0 ? clamp01(fieldAt(x, y) * RES + 0.5) : 0;
+            const marsh = marshMask(x, y) > 0.92 ? 0 : 1;
+            img.data[k + 3] = Math.round(img.data[k + 3] * cover * marsh);
+        }
+    }
+    lctx.putImageData(img, 0, 0);
+    applyRiverFade(lctx, layer, chains, RES);
+
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(layer, 0, 0);
+    ctx.restore();
+}
+
+function blurredStamp(image: HTMLImageElement, sizePx: number, blurPx: number) {
+    const pad = Math.ceil(blurPx * 2) + 2;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(sizePx) + pad * 2;
+    canvas.height = Math.ceil(sizePx) + pad * 2;
+    const ctx = canvas.getContext("2d")!;
+    ctx.filter = `blur(${blurPx}px)`;
+    ctx.drawImage(image, pad, pad, sizePx, sizePx);
+    return { canvas, pad };
 }
 
 function applyRiverFade(
@@ -774,89 +829,6 @@ function sliceAlong(pts: Pt[], from: number, to: number): Pt[] {
         if (walked > to) break;
     }
     return out;
-}
-
-function riverColorAt(
-    x: number,
-    y: number,
-    lookAt: (x: number, y: number) => RiverLook | null,
-    riverField: WaterField,
-    seed: number
-): RGB {
-    const look = lookAt(x, y);
-    if (!look) return RIVER_RGB;
-    const inside = finite(riverField(x, y));
-    if (inside <= 0) return RIVER_RGB;
-
-    const flowMix = clamp01(Math.hypot(look.tx, look.ty));
-    const along = x * look.tx + y * look.ty;
-    const across = -x * look.ty + y * look.tx;
-    // World coordinates keep junctions continuous; the flow frame stretches patches along the current.
-    const px = x * (1 - flowMix) + along * flowMix;
-    const py = y * (1 - flowMix) + across * flowMix;
-
-    const wide = smooth(1.02 * RIVER_W, 1.42 * RIVER_W, look.width);
-    const narrow = 1 - smooth(0.62 * RIVER_W, 0.98 * RIVER_W, look.width);
-    const outer = clamp01(look.outer);
-    const inner = clamp01(-look.outer);
-
-    // One winning patch keeps the named colors distinct instead of averaging back to the base.
-    const patch = (len: number, salt: number) => {
-        const n = fbm(px / len, py / (0.48 * RIVER_W), seed + salt);
-        const n2 = fbm(px / (len * 0.58) + 3.4, py / (0.72 * RIVER_W), seed + salt + 17);
-        return n * 0.74 + n2 * 0.26;
-    };
-    const candidates: { color: RGB; weight: number; tone: number }[] = [
-        { color: WATER_DEEP, weight: patch(6.2 * RIVER_W, 3) + 0.16 * outer + 0.1 * wide, tone: patch(6.2 * RIVER_W, 8) },
-        { color: WATER_TEAL, weight: patch(3.5 * RIVER_W, 41), tone: patch(3.5 * RIVER_W, 46) },
-        { color: WATER_SLATE, weight: patch(4.6 * RIVER_W, 77), tone: patch(4.6 * RIVER_W, 82) },
-        { color: WATER_PALE, weight: patch(2.4 * RIVER_W, 113) + 0.16 * inner + 0.12 * narrow, tone: patch(2.4 * RIVER_W, 118) },
-    ];
-    let best = candidates[0];
-    for (const candidate of candidates) if (candidate.weight > best.weight) best = candidate;
-
-    let col: RGB = RIVER_RGB;
-    const edge = smooth(0.04, 0.22, best.weight);
-    if (edge > 0.02) {
-        const opacity = 0.64 + 0.18 * clamp01(0.5 + 0.5 * best.tone);
-        col = mix(RIVER_RGB, best.color, Math.min(0.85, opacity) * edge);
-    }
-
-    // Broken pale rim just inside some stretches of bank.
-    const band = (1 - smooth(0, 0.15 * RIVER_W, inside)) * smooth(0, 0.05 * RIVER_W, inside);
-    const stretch = smooth(-0.02, 0.2, fbm(x / (2.6 * RIVER_W), y / (2.6 * RIVER_W), seed + 151));
-    if (band > 0 && stretch > 0) col = mix(col, WATER_PALE, clamp01(band * stretch * 0.8));
-    return col;
-}
-
-function paintRiverColor(
-    ctx: CanvasRenderingContext2D,
-    canvas: HTMLCanvasElement,
-    RES: number,
-    lookAt: (x: number, y: number) => RiverLook | null,
-    riverField: WaterField,
-    lakeField: WaterField,
-    seed: number
-) {
-    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    for (let j = 0; j < canvas.height; j++) {
-        for (let i = 0; i < canvas.width; i++) {
-            const x = (i + 0.5) / RES, y = (j + 0.5) / RES;
-            if (finite(riverField(x, y)) <= 0.05) continue;
-            if (finite(lakeField(x, y)) > 0.4) continue;
-            const k = (j * canvas.width + i) * 4;
-            const drift = Math.abs(img.data[k] - RIVER_RGB[0])
-                + Math.abs(img.data[k + 1] - RIVER_RGB[1])
-                + Math.abs(img.data[k + 2] - RIVER_RGB[2]);
-            // Leave the anti-aliased ink rim alone.
-            if (img.data[k + 3] < 250 || drift > 18) continue;
-            const col = riverColorAt(x, y, lookAt, riverField, seed);
-            img.data[k] = Math.round(col[0]);
-            img.data[k + 1] = Math.round(col[1]);
-            img.data[k + 2] = Math.round(col[2]);
-        }
-    }
-    ctx.putImageData(img, 0, 0);
 }
 
 function drawRiverBankDots(

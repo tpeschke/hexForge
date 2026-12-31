@@ -6,6 +6,7 @@ import {
 } from "./lakeUtils/landmarkLake";
 import { paintLake } from "./lakeUtils/lakeRender";
 import { paintInkedWater, warpWaterField, type WaterField } from "./lakeUtils/inkedWater";
+import { loadWaterBlurImages, type WaterBlurImage } from "./lakeUtils/waterBlur";
 import {
     groupWaterBodies,
     lakeSourcesFrom,
@@ -101,6 +102,20 @@ export default ({ hexes, hexesPerRow, renderSeed = 0, marshColors }: Props) => {
         });
     }, [offset, lakes, landmarkLakes, marshIds, renderSeed]);
 
+    const [blurImages, setBlurImages] = useState<WaterBlurImage[] | null>(null);
+
+    useEffect(() => {
+        let live = true;
+        loadWaterBlurImages()
+            .then(images => { if (live) setBlurImages(images); })
+            .catch(err => {
+                console.error(err);
+                // Paint the base water even if a stamp fails to load.
+                if (live) setBlurImages([]);
+            });
+        return () => { live = false; };
+    }, []);
+
     const bodies = useMemo(() => {
         if (!offset) return [] as WaterBody[];
         const byKey = new Map(prepared.map(p => [`${p.kind}${p.id}`, p]));
@@ -128,6 +143,7 @@ export default ({ hexes, hexesPerRow, renderSeed = 0, marshColors }: Props) => {
                     prepared={prepared}
                     renderSeed={renderSeed}
                     marshColors={marshColors}
+                    blurImages={blurImages}
                 />
             ))}
         </>
@@ -139,11 +155,13 @@ function WaterBodyCanvas({
     prepared,
     renderSeed,
     marshColors,
+    blurImages,
 }: {
     body: WaterBody;
     prepared: PreparedLake[];
     renderSeed: number;
     marshColors: [string, string];
+    blurImages: WaterBlurImage[] | null;
 }) {
     const ref = useRef<HTMLCanvasElement>(null);
     const colorKey = marshColors.join("|");
@@ -156,6 +174,7 @@ function WaterBodyCanvas({
     useEffect(() => {
         const canvas = ref.current;
         if (!canvas) return;
+        if (!body.marshOnly && !blurImages) return;
         const ctx = canvas.getContext("2d")!;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -210,6 +229,7 @@ function WaterBodyCanvas({
             marshMask,
             seed,
             RES: res,
+            blurImages: blurImages ?? [],
         });
 
         const hasMarsh = lakes.some(l => l.kind === "lake" && l.lake.marshPolys.length > 0);
@@ -243,7 +263,7 @@ function WaterBodyCanvas({
         invalidateCanvasMask(canvas);
         setPainted(true);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [body, prepared, renderSeed, colorKey]);
+    }, [body, prepared, renderSeed, colorKey, blurImages]);
 
     const cssW = body.marshOnly && body.lakes.length === 1 ? body.lakes[0].w : body.w;
     const cssH = body.marshOnly && body.lakes.length === 1 ? body.lakes[0].h : body.h;
