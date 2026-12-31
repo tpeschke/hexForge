@@ -795,29 +795,37 @@ function riverColorAt(
     const px = x * (1 - flowMix) + along * flowMix;
     const py = y * (1 - flowMix) + across * flowMix;
 
-    let col: RGB = RIVER_RGB;
-    const patch = (color: RGB, len: number, salt: number, favor: number) => {
-        const n = fbm(px / len, py / (0.62 * RIVER_W), seed + salt) * 1.8;
-        const n2 = fbm(px / (len * 0.55) + 4.2, py / (0.9 * RIVER_W), seed + salt + 19) * 1.6;
-        const body = smooth(0.0, 0.34, n * 0.7 + n2 * 0.3);
-        if (body <= 0.02) return;
-        const opacity = (0.62 + 0.22 * clamp01(0.5 + 0.5 * n2)) * body * clamp01(favor);
-        col = mix(col, color, Math.min(0.85, opacity));
-    };
-
     const wide = smooth(1.02 * RIVER_W, 1.42 * RIVER_W, look.width);
     const narrow = 1 - smooth(0.62 * RIVER_W, 0.98 * RIVER_W, look.width);
     const outer = clamp01(look.outer);
     const inner = clamp01(-look.outer);
-    patch(WATER_DEEP, 5.6 * RIVER_W, 3, 0.62 + 0.55 * outer + 0.35 * wide);
-    patch(WATER_TEAL, 3.4 * RIVER_W, 41, 0.78);
-    patch(WATER_SLATE, 4.5 * RIVER_W, 77, 0.74);
-    patch(WATER_PALE, 2.5 * RIVER_W, 113, 0.58 + 0.55 * inner + 0.4 * narrow);
+
+    // One winning patch keeps the named colors distinct instead of averaging back to the base.
+    const patch = (len: number, salt: number) => {
+        const n = fbm(px / len, py / (0.48 * RIVER_W), seed + salt);
+        const n2 = fbm(px / (len * 0.58) + 3.4, py / (0.72 * RIVER_W), seed + salt + 17);
+        return n * 0.74 + n2 * 0.26;
+    };
+    const candidates: { color: RGB; weight: number; tone: number }[] = [
+        { color: WATER_DEEP, weight: patch(6.2 * RIVER_W, 3) + 0.16 * outer + 0.1 * wide, tone: patch(6.2 * RIVER_W, 8) },
+        { color: WATER_TEAL, weight: patch(3.5 * RIVER_W, 41), tone: patch(3.5 * RIVER_W, 46) },
+        { color: WATER_SLATE, weight: patch(4.6 * RIVER_W, 77), tone: patch(4.6 * RIVER_W, 82) },
+        { color: WATER_PALE, weight: patch(2.4 * RIVER_W, 113) + 0.16 * inner + 0.12 * narrow, tone: patch(2.4 * RIVER_W, 118) },
+    ];
+    let best = candidates[0];
+    for (const candidate of candidates) if (candidate.weight > best.weight) best = candidate;
+
+    let col: RGB = RIVER_RGB;
+    const edge = smooth(0.04, 0.22, best.weight);
+    if (edge > 0.02) {
+        const opacity = 0.64 + 0.18 * clamp01(0.5 + 0.5 * best.tone);
+        col = mix(RIVER_RGB, best.color, Math.min(0.85, opacity) * edge);
+    }
 
     // Broken pale rim just inside some stretches of bank.
-    const band = (1 - smooth(0, 0.15 * RIVER_W, inside)) * smooth(0, 0.04 * RIVER_W, inside);
-    const stretch = smooth(-0.05, 0.28, fbm(x / (2.4 * RIVER_W), y / (2.4 * RIVER_W), seed + 151));
-    if (band > 0 && stretch > 0) col = mix(col, WATER_PALE, clamp01(band * stretch * 0.82));
+    const band = (1 - smooth(0, 0.15 * RIVER_W, inside)) * smooth(0, 0.05 * RIVER_W, inside);
+    const stretch = smooth(-0.02, 0.2, fbm(x / (2.6 * RIVER_W), y / (2.6 * RIVER_W), seed + 151));
+    if (band > 0 && stretch > 0) col = mix(col, WATER_PALE, clamp01(band * stretch * 0.8));
     return col;
 }
 
@@ -918,28 +926,31 @@ function drawBankClusters(
             if (!sample) continue;
             const outward = landNormal(fieldAt, sample.x, sample.y);
             if (!outward) continue;
-            const out = BANK_DOT_MIN + rng() * (BANK_DOT_MAX - BANK_DOT_MIN);
+            const radius = (0.042 + rng() * 0.012) * RIVER_W;
+            const minOut = BANK_DOT_MIN + radius;
+            const maxOut = BANK_DOT_MAX - radius;
+            const out = minOut + rng() * Math.max(0.01, maxOut - minOut);
             const x = sample.x + outward.x * out;
             const y = sample.y + outward.y * out;
-            if (!bankMarkOk(x, y, fieldAt, lakeField, offsetOf, outward.x, outward.y)) continue;
+            if (!bankMarkOk(x, y, radius, fieldAt, lakeField, offsetOf, outward.x, outward.y)) continue;
             if (rng() < 0.28) {
-                const len = (0.08 + rng() * 0.06) * RIVER_W;
+                const len = (0.06 + rng() * 0.05) * RIVER_W;
                 const dir = rng() < 0.5 ? 1 : -1;
                 const x2 = x + sample.tx * len * dir;
                 const y2 = y + sample.ty * len * dir;
-                if (!bankMarkOk(x2, y2, fieldAt, lakeField, offsetOf, outward.x, outward.y)) {
-                    dot(ctx, x, y, rng);
+                if (!bankMarkOk(x2, y2, radius * 0.45, fieldAt, lakeField, offsetOf, outward.x, outward.y)) {
+                    dot(ctx, x, y, radius);
                     continue;
                 }
                 ctx.beginPath();
                 ctx.moveTo(x, y);
                 ctx.lineTo(x2, y2);
-                ctx.lineWidth = 0.035 * RIVER_W;
+                ctx.lineWidth = Math.max(0.03 * RIVER_W, radius * 0.9);
                 ctx.strokeStyle = INKED_WATER.ink;
                 ctx.lineCap = "round";
                 ctx.stroke();
             } else {
-                dot(ctx, x, y, rng);
+                dot(ctx, x, y, radius);
             }
         }
         const span = (count - 1) * spacing;
@@ -948,9 +959,9 @@ function drawBankClusters(
     }
 }
 
-function dot(ctx: CanvasRenderingContext2D, x: number, y: number, rng: () => number) {
+function dot(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number) {
     ctx.beginPath();
-    ctx.arc(x, y, (0.07 + rng() * 0.035) * RIVER_W, 0, Math.PI * 2);
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
     ctx.fillStyle = INKED_WATER.ink;
     ctx.fill();
 }
@@ -958,16 +969,20 @@ function dot(ctx: CanvasRenderingContext2D, x: number, y: number, rng: () => num
 function bankMarkOk(
     x: number,
     y: number,
+    radius: number,
     fieldAt: WaterField,
     lakeField: WaterField,
     offsetOf: (x: number, y: number, nx: number, ny: number) => number,
     nx: number,
     ny: number
 ) {
-    if (fieldAt(x, y) > 0) return false;
+    if (fieldAt(x, y) > 0 || fieldAt(x - nx * radius, y - ny * radius) > 0) return false;
     if (finite(lakeField(x, y)) > 0) return false;
     const off = offsetOf(x, y, nx, ny);
-    return off >= BANK_DOT_MIN - 0.02 && off <= BANK_DOT_MAX;
+    if (off < BANK_DOT_MIN + radius - 0.02 || off > BANK_DOT_MAX - radius + 0.02) return false;
+    const inner = offsetOf(x - nx * radius, y - ny * radius, nx, ny);
+    const outer = offsetOf(x + nx * radius, y + ny * radius, nx, ny);
+    return inner >= BANK_DOT_MIN - 0.04 && outer <= BANK_DOT_MAX + 0.02;
 }
 
 function landNormal(fieldAt: WaterField, x: number, y: number) {
