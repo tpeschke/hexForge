@@ -1,5 +1,6 @@
 import { UNIT } from "@hexforge/common/interfaces/render/pathTypes";
 import { fbm } from "./lakeGeometry";
+import type { RiverChain } from "./riverChains";
 
 /** Map drawing unit: one river-lattice step. */
 export const WATER_U = UNIT;
@@ -64,6 +65,7 @@ export interface InkedWaterPaint {
     field: WaterField;
     lakeField: WaterField;
     riverField: WaterField;
+    riverChains?: RiverChain[];
     marshMask: WaterField;
     seed: number;
     RES: number;
@@ -376,6 +378,7 @@ function isLakeBank(lakeField: WaterField, riverField: WaterField, x: number, y:
  */
 export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWaterPaint) {
     const { w, h, field, lakeField, riverField, marshMask, seed, RES } = paint;
+    const riverChains = paint.riverChains ?? [];
     const rng = mulberry32(seed * 997 + 13);
     const { grid, gw, gh } = buildFieldGrid(field, w, h, RES);
     const fieldAt = (x: number, y: number) => sampleGrid(grid, gw, gh, x * RES, y * RES);
@@ -386,19 +389,26 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
     const bankAt = (x: number, y: number) => sampleGrid(bankDist, gw, gh, x * RES, y * RES);
 
     const loops = marchingContours(grid, gw, gh, RES).map(loop => resample(loop, 0.18));
+    const lakeGrid = buildFieldGrid(lakeField, w, h, RES);
+    const lakeLoops = marchingContours(lakeGrid.grid, lakeGrid.gw, lakeGrid.gh, RES).map(loop => resample(loop, 0.18));
 
     ctx.save();
     ctx.scale(RES, RES);
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
 
-    // 1a. Stroke the union banks, including island holes, before the fill.
+    // 1a. Lake banks from the union-style lake outline, then every river ink circle.
+    // River water is filled afterwards, so a lake stroke cannot cross a mouth.
     ctx.strokeStyle = INKED_WATER.ink;
-    for (const loop of loops) {
+    ctx.fillStyle = INKED_WATER.ink;
+    for (const loop of lakeLoops) {
         strokeBank(ctx, loop, seed + 5);
     }
+    drawRiverCircles(ctx, riverChains, true);
+    ctx.fillStyle = INKED_WATER.riverFill;
+    drawRiverCircles(ctx, riverChains, false);
 
-    // 1b/2. Fill the union on top of the stroke, leaving a 0.12U outline outside.
+    // 1b/2. Fill lakes and the river-lake blend on top, leaving the outline outside.
     const W = Math.ceil(w * RES), H = Math.ceil(h * RES);
     const img = ctx.createImageData(W, H);
     const patches = makeLakePatches(lakeField, fieldAt, bankAt, w, h, seed, rng);
@@ -462,6 +472,7 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
     if (loops.length) clipToWater(ctx, loops);
     ctx.fillStyle = `rgba(${INK_RGB[0]},${INK_RGB[1]},${INK_RGB[2]},0.75)`;
     drawCurrentLines(ctx, loops, fieldAt, lakeField, riverField, bankAt, rng, seed);
+    drawRiverChainCurrents(ctx, riverChains, fieldAt, bankAt, rng, seed);
     drawRiverBendDashes(ctx, riverField, lakeField, fieldAt, bankAt, w, h, rng, seed);
     ctx.restore();
 
@@ -525,6 +536,55 @@ function makeLakePatches(
     return patches;
 }
 
+function drawRiverCircles(ctx: CanvasRenderingContext2D, chains: RiverChain[], ink: boolean) {
+    const outline = INKED_WATER.outlineWidth / 2;
+    for (const chain of chains) {
+        for (const p of chain.pts) {
+            const radius = p.width / 2 + (ink ? outline : 0);
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+}
+
+function drawRiverChainCurrents(
+    ctx: CanvasRenderingContext2D,
+    chains: RiverChain[],
+    fieldAt: WaterField,
+    bankAt: WaterField,
+    rng: () => number,
+    seed: number
+) {
+    for (let c = 0; c < chains.length; c++) {
+        const pts = chains[c].pts;
+        if (pts.length < 3) continue;
+        for (const side of [-1, 1]) {
+            const shifted: (Pt | null)[] = pts.map((p, i) => {
+                const a = pts[Math.max(0, i - 1)];
+                const b = pts[Math.min(pts.length - 1, i + 1)];
+                const dx = b.x - a.x, dy = b.y - a.y;
+                const m = Math.hypot(dx, dy) || 1;
+                const offset = p.width / 2 - INKED_WATER.currentOffset;
+                if (offset < 0.08 * WATER_U) return null;
+                const q = { x: p.x - (dy / m) * side * offset, y: p.y + (dx / m) * side * offset };
+                if (fieldAt(q.x, q.y) <= 0) return null;
+                if (bankAt(q.x, q.y) < 0.8 * INKED_WATER.currentOffset) return null;
+                return q;
+            });
+            let i = 0;
+            while (i < shifted.length) {
+                while (i < shifted.length && !shifted[i]) i++;
+                const start = i;
+                while (i < shifted.length && shifted[i]) i++;
+                const frag = shifted.slice(start, i).filter((p): p is Pt => !!p);
+                if (frag.length < 3) continue;
+                dashFragment(ctx, wobbleLine(frag, seed + c * 19 + side * 7 + start, INKED_WATER.wobble), rng, 1);
+            }
+        }
+    }
+}
+
 function drawCurrentLines(
     ctx: CanvasRenderingContext2D,
     loops: Pt[][],
@@ -537,11 +597,23 @@ function drawCurrentLines(
 ) {
     for (const loop of loops) {
         const pts = resample(loop, 0.18 * WATER_U);
-        walkOffsetDashes(ctx, pts, INKED_WATER.currentOffset, fieldAt, bankAt, rng, seed, 1);
-        const lakeish = pts.filter(p => isLakeBank(lakeField, riverField, p.x, p.y)).length > pts.length * 0.45;
-        if (lakeish) {
-            walkOffsetDashes(ctx, pts, INKED_WATER.lakeCurrentOffset, fieldAt, bankAt, rng, seed + 41, 0.5);
+        let frag: Pt[] = [];
+        const flush = () => {
+            if (frag.length >= 4) {
+                walkOffsetDashes(ctx, frag, INKED_WATER.currentOffset, fieldAt, bankAt, rng, seed, 1);
+                walkOffsetDashes(ctx, frag, INKED_WATER.lakeCurrentOffset, fieldAt, bankAt, rng, seed + 41, 0.5);
+            }
+            frag = [];
+        };
+        for (const p of pts) {
+            if (!isLakeBank(lakeField, riverField, p.x, p.y)) {
+                flush();
+                continue;
+            }
+            if (frag.length && Math.hypot(p.x - frag[frag.length - 1].x, p.y - frag[frag.length - 1].y) > 1.2) flush();
+            frag.push(p);
         }
+        flush();
     }
 }
 

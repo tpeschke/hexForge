@@ -4,19 +4,24 @@ import {
     type Layer,
     type Piece,
 } from "@hexforge/common/interfaces/render/pathTypes";
-import { PATH_STROKE_WIDTH } from "@hexforge/common/utilities/path/pathScene";
 import { hexOrigin, type CenterOffset, type Lake } from "./lakeGeometry";
 import { landmarkLakeAsLake, type LandmarkLake } from "./landmarkLake";
 import { WATER_U } from "./inkedWater";
+import {
+    buildRiverChains,
+    riverChainBounds,
+    RIVER_W,
+    type RiverChain,
+} from "./riverChains";
 
 type Pt = { x: number; y: number };
 
-export const RIVER_WIDTH = PATH_STROKE_WIDTH.rivers;
-const BORDER_OVERLAP = 3;
-const BODY_PAD = Math.ceil(2.2 * WATER_U + RIVER_WIDTH);
+export const RIVER_WIDTH = RIVER_W;
+const BODY_PAD = Math.ceil(2.2 * WATER_U + RIVER_WIDTH * 1.4);
 
 export interface RiverGeom {
     lines: Pt[][];
+    chains: RiverChain[];
     junctions: { x: number; y: number; r: number }[];
 }
 
@@ -71,11 +76,12 @@ function routePoints(route: Piece[], extendStart: number): Pt[] {
 function collectHexRivers(layers: Layer[] | undefined, cx: number, cy: number): RiverGeom {
     const lines: Pt[][] = [];
     const junctions: { x: number; y: number; r: number }[] = [];
-    if (!layers) return { lines, junctions };
+    if (!layers) return { lines, chains: [], junctions };
 
     for (const layer of layers) {
         for (const route of layer.routes) {
-            const pts = routePoints(route, BORDER_OVERLAP).map(p => ({ x: p.x + cx, y: p.y + cy }));
+            // Guide only: neighbouring hexes already meet at the shared edge crossing.
+            const pts = routePoints(route, 0).map(p => ({ x: p.x + cx, y: p.y + cy }));
             if (pts.length >= 2) lines.push(pts);
         }
         for (const route of layer.spurs ?? []) {
@@ -97,31 +103,11 @@ function collectHexRivers(layers: Layer[] | undefined, cx: number, cy: number): 
             });
         }
     }
-    return { lines, junctions };
-}
-
-function distToSeg(px: number, py: number, a: Pt, b: Pt) {
-    const dx = b.x - a.x, dy = b.y - a.y;
-    const len2 = dx * dx + dy * dy;
-    const t = len2 < 1e-8 ? 0 : Math.max(0, Math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / len2));
-    return Math.hypot(px - (a.x + dx * t), py - (a.y + dy * t));
-}
-
-export function riverFieldAt(geom: RiverGeom, x: number, y: number) {
-    let best = -Infinity;
-    const half = RIVER_WIDTH / 2;
-    for (const line of geom.lines) {
-        for (let i = 1; i < line.length; i++) {
-            best = Math.max(best, half - distToSeg(x, y, line[i - 1], line[i]));
-        }
-    }
-    for (const j of geom.junctions) {
-        best = Math.max(best, j.r - Math.hypot(x - j.x, y - j.y));
-    }
-    return best;
+    return { lines, chains: [], junctions };
 }
 
 function riverBounds(geom: RiverGeom) {
+    if (geom.chains.length) return riverChainBounds(geom.chains);
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     const consider = (x: number, y: number, pad: number) => {
         minX = Math.min(minX, x - pad);
@@ -140,6 +126,7 @@ function riverBounds(geom: RiverGeom) {
 function mergeGeom(parts: RiverGeom[]): RiverGeom {
     return {
         lines: parts.flatMap(p => p.lines),
+        chains: [],
         junctions: parts.flatMap(p => p.junctions),
     };
 }
@@ -152,7 +139,8 @@ function hitsLake(geom: RiverGeom, lake: LakeSource, sample: (x: number, y: numb
         }
         return sample(x - lake.x, y - lake.y) > -reach;
     };
-    for (const line of geom.lines) {
+    const lines = geom.chains.length ? geom.chains.map(c => c.pts) : geom.lines;
+    for (const line of lines) {
         for (const p of line) if (test(p.x, p.y)) return true;
         for (let i = 1; i < line.length; i++) {
             const mx = (line[i - 1].x + line[i].x) / 2;
@@ -185,7 +173,8 @@ class UnionFind {
 function finishBodies(
     lakes: LakeSource[],
     riverParts: { id: string; geom: RiverGeom }[],
-    uf: UnionFind
+    uf: UnionFind,
+    seed: number
 ): WaterBody[] {
     const groups = new Map<string, { lakes: LakeSource[]; rivers: RiverGeom[] }>();
     const bucket = (id: string) => {
@@ -203,6 +192,7 @@ function finishBodies(
     const bodies: WaterBody[] = [];
     for (const [root, g] of groups) {
         const rivers = mergeGeom(g.rivers);
+        rivers.chains = buildRiverChains(rivers.lines, seed + hashRoot(root));
         const rb = riverBounds(rivers);
         let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
         for (const lake of g.lakes) {
@@ -229,6 +219,9 @@ function finishBodies(
             lakes: g.lakes,
             rivers: {
                 lines: rivers.lines.map(line => line.map(p => ({ x: p.x - x, y: p.y - y }))),
+                chains: rivers.chains.map(chain => ({
+                    pts: chain.pts.map(p => ({ x: p.x - x, y: p.y - y, width: p.width })),
+                })),
                 junctions: rivers.junctions.map(j => ({ ...j, x: j.x - x, y: j.y - y })),
             },
             marshOnly,
@@ -273,7 +266,8 @@ export function groupWaterBodies(
     hexes: RenderedHex[],
     hexesPerRow: number,
     offset: CenterOffset,
-    sampleLake: (lake: LakeSource, x: number, y: number) => number
+    sampleLake: (lake: LakeSource, x: number, y: number) => number,
+    seed = 0
 ): WaterBody[] {
     const riverParts: { id: string; geom: RiverGeom }[] = [];
     for (const hex of hexes) {
@@ -308,5 +302,11 @@ export function groupWaterBodies(
         }
     }
 
-    return finishBodies(lakes, riverParts, uf);
+    return finishBodies(lakes, riverParts, uf, seed);
+}
+
+function hashRoot(id: string) {
+    let h = 2166136261;
+    for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+    return h >>> 0;
 }

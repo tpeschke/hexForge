@@ -9,10 +9,10 @@ import { paintInkedWater, warpWaterField, type WaterField } from "./lakeUtils/in
 import {
     groupWaterBodies,
     lakeSourcesFrom,
-    riverFieldAt,
     type LakeSource,
     type WaterBody,
 } from "./lakeUtils/waterBodies";
+import { makeRiverChainField } from "./lakeUtils/riverChains";
 import { invalidateCanvasMask } from "./GeoUtils/checkingCollision";
 import type { RenderedHex } from "@hexforge/common/interfaces/hex";
 import { useMapLoadOptional, useMapLoadUnit } from "../mapLoad";
@@ -109,9 +109,10 @@ export default ({ hexes, hexesPerRow, renderSeed = 0, marshColors }: Props) => {
             hexes,
             hexesPerRow,
             offset,
-            (lake, x, y) => byKey.get(`${lake.kind}${lake.id}`)?.field(x, y) ?? -Infinity
+            (lake, x, y) => byKey.get(`${lake.kind}${lake.id}`)?.field(x, y) ?? -Infinity,
+            renderSeed
         );
-    }, [offset, prepared, hexes, hexesPerRow]);
+    }, [offset, prepared, hexes, hexesPerRow, renderSeed]);
 
     useEffect(() => {
         if (!sealStep || !offset) return;
@@ -192,19 +193,20 @@ function WaterBodyCanvas({
             }
             return best;
         };
-        const riverField: WaterField = (x, y) => riverFieldAt(body.rivers, x, y);
-        const combined: WaterField = (x, y) => Math.max(lakeField(x, y), riverField(x, y));
+        const riverField: WaterField = makeRiverChainField(body.rivers.chains);
         const seed = renderSeed * 7919 + hashId(body.id);
-        const warped = warpWaterField(combined, seed);
         const warpedLake = warpWaterField(lakeField, seed);
-        const warpedRiver = warpWaterField(riverField, seed);
+        // Rivers are already smoothed and meandered; warping them again would
+        // pull the banks off the drawn chain.
+        const combined: WaterField = (x, y) => Math.max(warpedLake(x, y), riverField(x, y));
 
         paintInkedWater(ctx, {
             w: body.w,
             h: body.h,
-            field: warped,
+            field: combined,
             lakeField: warpedLake,
-            riverField: warpedRiver,
+            riverField,
+            riverChains: body.rivers.chains,
             marshMask,
             seed,
             RES: res,
