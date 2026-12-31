@@ -13,7 +13,7 @@ interface Props {
   hexesPerRow: number;
   /**
    * `belowWater` draws rivers and mountain sprites under the lake canvas.
-   * `roads` draws road strokes and their river bridges above the water.
+   * `roads` draws road strokes above the water.
    * Omit to draw every stroke and mountain together.
    */
   pass?: "belowWater" | "roads";

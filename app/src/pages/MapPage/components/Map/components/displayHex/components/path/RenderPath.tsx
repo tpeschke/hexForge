@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 import type { PathTypes } from "@hexforge/common/interfaces/hex";
-import Bridge from "./components/Bridge";
 import Hinge from "./components/Hinge";
 import Junction from "./components/Junction";
 import Polyline from "./components/Polyline";
@@ -42,7 +41,7 @@ export default function RenderPath({ layers, order, hexIndex, strokeWidth }: Pro
     return null;
   }
 
-  const { extent, types, bridges } = scene;
+  const { extent, types } = scene;
   const pieceClass = hexIndex ? `hex-path-${hexIndex}` : undefined;
 
   return (
@@ -81,12 +80,6 @@ export default function RenderPath({ layers, order, hexIndex, strokeWidth }: Pro
             ))}
           </g>
         ))}
-
-        <g className="path-bridges">
-          {bridges.map(({ key, x, y, angle, width }) => (
-            <Bridge key={key} x={x} y={y} angle={angle} width={width} className={pieceClass} />
-          ))}
-        </g>
       </svg>
     </div>
   );
