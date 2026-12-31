@@ -176,6 +176,7 @@ export function landmarkLakeAsLake(pond: LandmarkLake): Lake {
     shoreEdges: [],
     openEdges: [],
     spines: [],
+    outline: { water: [], coast: {}, rivers: [], shiftX: 0, shiftY: 0 },
   };
 }
 

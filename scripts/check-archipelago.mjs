@@ -49,7 +49,7 @@ function makeSyntheticLake({ landLocked = false, seed = 1 } = {}) {
   const cx = HEX_W + 20;
   const cy = HEX_H + 20;
   const poly = corners([cx, cy]);
-  const pad = 8;
+  const pad = Math.ceil(HEX_H * 2.2);
   const xs = poly.map((p) => p[0]);
   const ys = poly.map((p) => p[1]);
   const x = Math.floor(Math.min(...xs) - pad);
@@ -93,6 +93,13 @@ function makeSyntheticLake({ landLocked = false, seed = 1 } = {}) {
         ? shoreEdges.filter((_, i) => i % 2 === 1).map(({ a, b }) => ({ a, b }))
         : shoreEdges.map(({ a, b }) => ({ a, b })),
       spines: [],
+      outline: {
+        water: [[0, 0]],
+        coast: Object.fromEntries([0, 1, 2, 3, 4, 5].map((e) => [`0,0,${e}`, "mid"])),
+        rivers: [],
+        shiftX: rel([cx, cy])[0],
+        shiftY: rel([cx, cy])[1],
+      },
     },
     seed,
   };
@@ -105,6 +112,8 @@ function countLandComponents(field, w, h) {
       const v = field(i, j);
       if (!Number.isFinite(v)) continue;
       // Islands carve to <= 0; deep water stays > 0.
+      // The lake field is negative on land outside the shore as well as on islets.
+      // Border-connected land is the mainland; islets are the interior components.
       if (v <= 0) land[j * w + i] = 1;
     }
   }
@@ -120,11 +129,13 @@ function countLandComponents(field, w, h) {
       stack.push(k);
       seen[k] = 1;
       let size = 0;
+      let touchesBorder = false;
       while (stack.length) {
         const cur = stack.pop();
         size++;
         const x = cur % w;
         const y = (cur / w) | 0;
+        if (x === 0 || y === 0 || x === w - 1 || y === h - 1) touchesBorder = true;
         for (const [dx, dy] of [
           [1, 0],
           [-1, 0],
@@ -140,8 +151,8 @@ function countLandComponents(field, w, h) {
           stack.push(nk);
         }
       }
-      // Ignore dust specs under blur threshold
-      if (size >= 8) {
+      // Ignore dust specs under blur threshold, and the mainland outside the lake.
+      if (size >= 8 && !touchesBorder) {
         comps++;
         sizes.push(size);
       }
