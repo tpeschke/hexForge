@@ -24,20 +24,27 @@ interface Props {
   toggleTerrain: (terrain: Terrain, subtype?: SubtypeTypes) => void;
   coastlineToPaint: CoastlinePaintValue | null;
   toggleCoastline: (value: CoastlinePaintValue | null) => void;
+  isRemovingIslands: boolean;
+  toggleRemoveIslands: () => void;
 }
 
 const WATER_OPTIONS: WaterOption[] = [
   { terrain: WATER, label: "Water" },
+];
+
+const ISLAND_OPTIONS: WaterOption[] = [
   { terrain: WATER, subtype: ISLAND, label: "Island" },
   { terrain: WATER, subtype: ISLANDS, label: "Large Island" },
   { terrain: WATER, subtype: ARCHIPELAGO, label: "Archipelago" },
-];
+]
 
 export default function WaterTab({
   terrainToPaint,
   toggleTerrain,
   coastlineToPaint,
   toggleCoastline,
+  isRemovingIslands,
+  toggleRemoveIslands,
 }: Props) {
   return (
     <div className="water-tab">
@@ -48,6 +55,7 @@ export default function WaterTab({
             type="button"
             onClick={() => toggleTerrain(terrain, subtype)}
             disabled={
+              !isRemovingIslands &&
               terrainToPaint?.background === terrain &&
               terrainToPaint?.subtype === subtype
             }
@@ -55,6 +63,32 @@ export default function WaterTab({
             {label}
           </button>
         ))}
+      </div>
+
+      <div className="water-type-row">
+        {ISLAND_OPTIONS.map(({ terrain, subtype, label }) => (
+          <button
+            key={label}
+            type="button"
+            onClick={() => toggleTerrain(terrain, subtype)}
+            disabled={
+              !isRemovingIslands &&
+              terrainToPaint?.background === terrain &&
+              terrainToPaint?.subtype === subtype
+            }
+          >
+            {label}
+          </button>
+        ))}
+        <button
+          type="button"
+          className="delete coastline-remove"
+          disabled={isRemovingIslands}
+          onClick={() => toggleRemoveIslands()}
+          title="Turn Island, Large Island, and Archipelago hexes back into water"
+        >
+          Remove Islands
+        </button>
       </div>
 
       <div className="coastline-section">
@@ -90,7 +124,7 @@ export default function WaterTab({
         <p>
           Paint land-facing water edges (drag near the shore).
         </p>
-        <p>Islands and landmark lakes (Lake / Lakes) get one value for the whole feature.</p>
+        <p>Islands and landmark lakes (Lake / Lakes) get one coastline value for the whole body of water.</p>
       </div>
     </div>
   );
