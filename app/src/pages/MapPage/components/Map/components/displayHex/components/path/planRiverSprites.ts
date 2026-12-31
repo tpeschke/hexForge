@@ -8,7 +8,6 @@ import {
   straightLength,
   type ChannelPoint,
   type HingeSprite,
-  type SpritePort,
   type StraightSprite,
 } from "./riverSpriteCatalog";
 
@@ -549,10 +548,6 @@ function coverStraight(
   }
 }
 
-function hingeArm(hinge: HingeSprite, port: SpritePort, scale: number): number {
-  return Math.hypot(port.x - hinge.bend.x, port.y - hinge.bend.y) * scale;
-}
-
 function placeHinge(
   bend: Point,
   inboundOut: number,
@@ -566,7 +561,8 @@ function placeHinge(
   const candidates: PlacedHinge[] = [];
 
   for (const hinge of HINGE_SPRITES) {
-    if (hinge.turn > 120) continue;
+    // A hairpin hinge stays out unless this bend is sharp enough for its turn.
+    if (hinge.turn > 120 && turn > 40) continue;
     for (const mirror of [false, true]) {
       for (const order of [0, 1] as const) {
         const first = hinge.ports[order];
@@ -593,17 +589,21 @@ function placeHinge(
   }
 
   if (candidates.length === 0) return null;
-  candidates.sort((a, b) => a.error - b.error || Math.abs(a.hinge.turn - turn) - Math.abs(b.hinge.turn - turn));
+  candidates.sort(
+    (a, b) =>
+      a.error - b.error ||
+      Math.abs(180 - a.hinge.turn - turn) - Math.abs(180 - b.hinge.turn - turn)
+  );
   const bestError = candidates[0].error;
   const close = candidates.filter((item) => item.error <= bestError + 6);
   return close[hashSeed(seed) % close.length];
 }
 
 function hingeFits(hinge: PlacedHinge, legIn: number, legOut: number, scale: number): boolean {
-  const armIn = hingeArm(hinge.hinge, hinge.hinge.ports[0], scale);
-  const armOut = hingeArm(hinge.hinge, hinge.hinge.ports[1], scale);
-  const needed = Math.max(armIn, armOut) * ARM_FIT;
-  return legIn >= needed && legOut >= needed;
+  const ends = channelEnds(hinge.hinge.center, hinge.order === 1);
+  const armIn = Math.hypot(ends[0].x - hinge.hinge.bend.x, ends[0].y - hinge.hinge.bend.y) * scale;
+  const armOut = Math.hypot(ends[1].x - hinge.hinge.bend.x, ends[1].y - hinge.hinge.bend.y) * scale;
+  return legIn >= armIn * ARM_FIT && legOut >= armOut * ARM_FIT;
 }
 
 function distanceToPolyline(point: Point, points: Point[]): number {
@@ -614,12 +614,12 @@ function distanceToPolyline(point: Point, points: Point[]): number {
   return best;
 }
 
-/** A hub hinge only fits when each opening stays on its arm and leaves a run in from the mouth. */
+/** A hinge fits when each opening can meet its arm and leaves a run in from the mouth. */
 function hingeMeetsArms(placed: PlacedHinge, inbound: Point[], outbound: Point[]): boolean {
   if (inbound.length < 2 || outbound.length < 2) return false;
   return (
-    distanceToPolyline(placed.ports[0], inbound) <= 7 &&
-    distanceToPolyline(placed.ports[1], outbound) <= 7 &&
+    distanceToPolyline(placed.ports[0], inbound) <= 10 &&
+    distanceToPolyline(placed.ports[1], outbound) <= 10 &&
     dist(inbound[0], placed.ports[0]) >= 12 &&
     dist(outbound[0], placed.ports[1]) >= 12
   );
