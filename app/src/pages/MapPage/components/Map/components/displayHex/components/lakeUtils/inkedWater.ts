@@ -480,16 +480,11 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
     ctx.save();
     ctx.scale(RES, RES);
 
-    // River currents and bank dots sit on top of the color, then fade with the dead end.
-    if (mouths.some(mouth => mouth.flow === "in")) {
-        paintInflowFans(ctx, w, h, RES, mouths, lakeField, fieldAt);
-    }
-
     // Lake waves sit on the color patches and stay inside the lake shape.
     if (lakeLoops.length) {
         ctx.save();
         clipToWater(ctx, lakeLoops);
-        drawLakeWaves(ctx, lakeField, fieldAt, bankAt, marshMask, mouths, w, h, seed);
+        drawLakeWaves(ctx, lakeField, fieldAt, bankAt, marshMask, w, h, seed);
         ctx.restore();
     }
 
@@ -521,9 +516,6 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
     ctx.strokeStyle = INKED_WATER.ink;
     ctx.fillStyle = INKED_WATER.ink;
     drawReeds(ctx, lakeLoops, fieldAt, lakeField, riverField, rng, seed, mouths);
-    if (mouths.some(mouth => mouth.flow === "in")) {
-        paintMouthFlowLines(ctx, mouths, riverChains, lakeLoops, lakeField, fieldAt, rng);
-    }
 
     ctx.restore();
 }
@@ -595,7 +587,7 @@ function openMouthInk(
     clearRiverInsideLake(canvas, lakeField, mouths, RES);
 }
 
-/** River banks and fill stop at the shore. The fan is the only river mark inside the lake. */
+/** River banks and fill stop at the shore. */
 function clearRiverInsideLake(
     canvas: HTMLCanvasElement,
     lakeField: WaterField,
@@ -1155,26 +1147,12 @@ function lakeWaveArea(
     return area;
 }
 
-function inMouthFan(mouths: RiverMouth[], x: number, y: number) {
-    return mouths.some(mouth => {
-        if (mouth.flow !== "in") return false;
-        const vx = x - mouth.x, vy = y - mouth.y;
-        const along = vx * mouth.dx + vy * mouth.dy;
-        const reach = 4.4 * mouth.width;
-        if (along < -0.4 * mouth.width || along > reach) return false;
-        const dist = Math.hypot(vx, vy) || 1e-4;
-        const ang = Math.acos(clamp01((vx * mouth.dx + vy * mouth.dy) / dist));
-        return ang < (42 * Math.PI) / 180;
-    });
-}
-
 function waveFits(
     pts: Pt[],
     lakeField: WaterField,
     fieldAt: WaterField,
     bankAt: WaterField,
     marshMask: WaterField,
-    mouths: RiverMouth[],
     margin: number
 ) {
     for (const p of pts) {
@@ -1182,7 +1160,6 @@ function waveFits(
         // bankAt is the distance to the shore or an island. lakeField is a soft water depth, not that distance.
         if (bankAt(p.x, p.y) < margin) return false;
         if (marshMask(p.x, p.y) > 0.3) return false;
-        if (inMouthFan(mouths, p.x, p.y)) return false;
     }
     return true;
 }
@@ -1222,7 +1199,6 @@ function drawLakeWaves(
     fieldAt: WaterField,
     bankAt: WaterField,
     marshMask: WaterField,
-    mouths: RiverMouth[],
     w: number,
     h: number,
     seed: number
@@ -1259,7 +1235,7 @@ function drawLakeWaves(
             const x = rng() * w, y = rng() * h;
             if (placed.some(p => Math.hypot(p.x - x, p.y - y) < 6 * W)) continue;
             const drawn = waves.map(wave => wave.map(p => ({ x: p.x + x, y: p.y + y })));
-            if (!drawn.every(wave => waveFits(wave, lakeField, fieldAt, bankAt, marshMask, mouths, margin))) continue;
+            if (!drawn.every(wave => waveFits(wave, lakeField, fieldAt, bankAt, marshMask, margin))) continue;
             placed.push({ x, y });
             for (const wave of drawn) drawTaperedDash(ctx, wave, 0.06 * W);
         }
@@ -1369,250 +1345,4 @@ function drawReeds(
             ctx.stroke();
         }
     }
-}
-
-function paintInflowFans(
-    ctx: CanvasRenderingContext2D,
-    w: number,
-    h: number,
-    RES: number,
-    mouths: RiverMouth[],
-    lakeField: WaterField,
-    fieldAt: WaterField
-) {
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.ceil(w * RES);
-    canvas.height = Math.ceil(h * RES);
-    const fctx = canvas.getContext("2d")!;
-    const img = fctx.createImageData(canvas.width, canvas.height);
-    const half = (35 * Math.PI) / 180;
-    for (const mouth of mouths) {
-        if (mouth.flow !== "in") continue;
-        const len = 4 * mouth.width;
-        const reach = len + mouth.width;
-        const minX = Math.max(0, Math.floor((mouth.x - reach) * RES));
-        const maxX = Math.min(canvas.width - 1, Math.ceil((mouth.x + reach) * RES));
-        const minY = Math.max(0, Math.floor((mouth.y - reach) * RES));
-        const maxY = Math.min(canvas.height - 1, Math.ceil((mouth.y + reach) * RES));
-        for (let j = minY; j <= maxY; j++) {
-            for (let i = minX; i <= maxX; i++) {
-                const x = (i + 0.5) / RES, y = (j + 0.5) / RES;
-                if (finite(lakeField(x, y)) <= -0.15 || fieldAt(x, y) <= 0) continue;
-                const vx = x - mouth.x, vy = y - mouth.y;
-                const along = vx * mouth.dx + vy * mouth.dy;
-                if (along < -0.4 || along > len) continue;
-                const dist = Math.hypot(vx, vy) || 1e-4;
-                const ang = Math.acos(clamp01((vx * mouth.dx + vy * mouth.dy) / dist));
-                const side = 1 - smooth(half * 0.35, half * 1.35, ang);
-                if (side <= 0) continue;
-                const radial = 1 - clamp01(along / len);
-                const alpha = 0.8 * radial * side;
-                if (alpha <= 0.01) continue;
-                const k = (j * canvas.width + i) * 4;
-                const prev = img.data[k + 3] / 255;
-                const out = alpha + prev * (1 - alpha);
-                img.data[k] = RIVER_RGB[0];
-                img.data[k + 1] = RIVER_RGB[1];
-                img.data[k + 2] = RIVER_RGB[2];
-                img.data[k + 3] = Math.round(out * 255);
-            }
-        }
-    }
-    fctx.putImageData(img, 0, 0);
-
-    const soft = document.createElement("canvas");
-    soft.width = canvas.width;
-    soft.height = canvas.height;
-    const sctx = soft.getContext("2d")!;
-    sctx.filter = `blur(${Math.max(1.4, 0.28 * RIVER_W * RES)}px)`;
-    sctx.drawImage(canvas, 0, 0);
-    const blurred = sctx.getImageData(0, 0, soft.width, soft.height);
-    const core = fctx.getImageData(0, 0, canvas.width, canvas.height);
-    for (let k = 0; k < blurred.data.length; k += 4) {
-        blurred.data[k + 3] = Math.max(blurred.data[k + 3], Math.round(core.data[k + 3] * 0.92));
-        if (blurred.data[k + 3] > 0) {
-            blurred.data[k] = RIVER_RGB[0];
-            blurred.data[k + 1] = RIVER_RGB[1];
-            blurred.data[k + 2] = RIVER_RGB[2];
-        }
-    }
-    for (let j = 0; j < soft.height; j++) {
-        for (let i = 0; i < soft.width; i++) {
-            const x = (i + 0.5) / RES, y = (j + 0.5) / RES;
-            const k = (j * soft.width + i) * 4;
-            if (blurred.data[k + 3] === 0) continue;
-            if (finite(lakeField(x, y)) <= 0 || fieldAt(x, y) <= 0) blurred.data[k + 3] = 0;
-        }
-    }
-    sctx.putImageData(blurred, 0, 0);
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(soft, 0, 0);
-    ctx.restore();
-}
-
-function lakeCentroid(loops: Pt[][]): Pt | null {
-    let x = 0, y = 0, n = 0;
-    for (const loop of loops) {
-        if (loop.length < 8) continue;
-        for (const p of loop) {
-            x += p.x;
-            y += p.y;
-            n++;
-        }
-    }
-    return n ? { x: x / n, y: y / n } : null;
-}
-
-function lakeLooksRound(loops: Pt[][], center: Pt) {
-    const radii: number[] = [];
-    for (const loop of loops) {
-        for (const p of loop) radii.push(Math.hypot(p.x - center.x, p.y - center.y));
-    }
-    if (radii.length < 12) return false;
-    const mean = radii.reduce((sum, r) => sum + r, 0) / radii.length;
-    if (mean < 1) return false;
-    const variance = radii.reduce((sum, r) => sum + (r - mean) * (r - mean), 0) / radii.length;
-    return Math.sqrt(variance) / mean < 0.28;
-}
-
-/** Unit direction from the river into the lake, from the last 2W of the chain. */
-function riverIntoLake(chain: RiverChain, mouth: RiverMouth, lakeField: WaterField, center: Pt | null, round: boolean): Pt {
-    const pts = chain.pts;
-    const mouthPt = mouth.atStart ? pts[0] : pts[pts.length - 1];
-    const span = 2 * mouth.width;
-    let walked = 0;
-    let upstream = mouthPt;
-    if (mouth.atStart) {
-        for (let i = 1; i < pts.length; i++) {
-            walked += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-            upstream = pts[i];
-            if (walked >= span) break;
-        }
-    } else {
-        for (let i = pts.length - 2; i >= 0; i--) {
-            walked += Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
-            upstream = pts[i];
-            if (walked >= span) break;
-        }
-    }
-    let dx = mouthPt.x - upstream.x, dy = mouthPt.y - upstream.y;
-    const mag = Math.hypot(dx, dy) || 1;
-    dx /= mag;
-    dy /= mag;
-    const ahead = finite(lakeField(mouth.x + dx * 0.8, mouth.y + dy * 0.8));
-    const behind = finite(lakeField(mouth.x - dx * 0.8, mouth.y - dy * 0.8));
-    if (ahead < behind) {
-        dx = -dx;
-        dy = -dy;
-    }
-    if (round && center) {
-        const cx = center.x - mouth.x, cy = center.y - mouth.y;
-        if (dx * cx + dy * cy < -0.15 * Math.hypot(cx, cy)) {
-            dx = -dx;
-            dy = -dy;
-        }
-    }
-    return { x: dx, y: dy };
-}
-
-function chainForMouth(chains: RiverChain[], mouth: RiverMouth) {
-    return chains.find(chain => chain.mouths?.some(item => item === mouth || (
-        item.atStart === mouth.atStart && Math.hypot(item.x - mouth.x, item.y - mouth.y) < 0.2
-    )));
-}
-
-function paintMouthFlowLines(
-    ctx: CanvasRenderingContext2D,
-    mouths: RiverMouth[],
-    chains: RiverChain[],
-    lakeLoops: Pt[][],
-    lakeField: WaterField,
-    fieldAt: WaterField,
-    rng: () => number
-) {
-    ctx.save();
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.lineWidth = 0.05 * WATER_U;
-    const center = lakeCentroid(lakeLoops);
-    const round = center ? lakeLooksRound(lakeLoops, center) : false;
-    mouths.forEach(mouth => {
-        if (mouth.flow !== "in") return;
-        const chain = chainForMouth(chains, mouth);
-        const dir = chain
-            ? riverIntoLake(chain, mouth, lakeField, center, round)
-            : { x: mouth.dx, y: mouth.dy };
-        const count = 5 + Math.floor(rng() * 3);
-        // side is d rotated a quarter turn, so a positive offset and a positive rotation share a side.
-        const side = { x: -dir.y, y: dir.x };
-        const W = mouth.width;
-        for (let i = 0; i < count; i++) {
-            const t = count === 1 ? 0 : i / (count - 1) - 0.5;
-            const len = (1.5 + rng() * 2) * W;
-            const build = (sign: number) => {
-                const angle = sign * t * (70 * Math.PI) / 180;
-                const c = Math.cos(angle), s = Math.sin(angle);
-                const dx = dir.x * c + side.x * s;
-                const dy = dir.y * c + side.y * s;
-                let startX = mouth.x + side.x * (t * 0.8 * W);
-                let startY = mouth.y + side.y * (t * 0.8 * W);
-                if (finite(lakeField(startX, startY)) <= 0.08) {
-                    startX += dir.x * 0.35 * W;
-                    startY += dir.y * 0.35 * W;
-                }
-                const endX = startX + dx * len;
-                const endY = startY + dy * len;
-                const signed = (x: number, y: number) => (x - mouth.x) * side.x + (y - mouth.y) * side.y;
-                return { dx, dy, startX, startY, endX, endY, signed };
-            };
-            const opensOut = (line: { startX: number; startY: number; endX: number; endY: number; signed: (x: number, y: number) => number }) => {
-                const start = line.signed(line.startX, line.startY);
-                const end = line.signed(line.endX, line.endY);
-                return start * end > 0 && Math.abs(end) > Math.abs(start);
-            };
-            let line = build(1);
-            const middle = Math.abs(t) < 1e-6;
-            if (!middle && !opensOut(line)) line = build(-1);
-            if (!middle && !opensOut(line)) continue;
-            const pts: Pt[] = [];
-            const steps = Math.max(12, Math.round(len / (0.1 * W)));
-            for (let s = 0; s <= steps; s++) {
-                const u = s / steps;
-                const x = line.startX + (line.endX - line.startX) * u;
-                const y = line.startY + (line.endY - line.startY) * u;
-                if (finite(lakeField(x, y)) <= 0.04 || fieldAt(x, y) <= 0) break;
-                pts.push({ x, y });
-            }
-            if (pts.length < 6) continue;
-            const dash = 0.42 * mouth.width;
-            const gap = 0.22 * mouth.width;
-            let walked = 0;
-            let drawing = true;
-            let budget = dash * (0.7 + rng() * 0.5);
-            ctx.beginPath();
-            ctx.moveTo(pts[0].x, pts[0].y);
-            const flush = (alpha: number) => {
-                ctx.strokeStyle = `rgba(${INK_RGB[0]},${INK_RGB[1]},${INK_RGB[2]},${alpha})`;
-                ctx.stroke();
-                ctx.beginPath();
-            };
-            for (let i = 1; i < pts.length; i++) {
-                const seg = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-                walked += seg;
-                const fade = 0.88 * (1 - walked / len);
-                if (drawing) ctx.lineTo(pts[i].x, pts[i].y);
-                else ctx.moveTo(pts[i].x, pts[i].y);
-                budget -= seg;
-                if (budget <= 0) {
-                    if (drawing) flush(Math.max(0.08, fade));
-                    drawing = !drawing;
-                    budget = drawing ? dash * (0.65 + rng() * 0.55) : gap * (0.7 + rng() * 0.6);
-                    ctx.moveTo(pts[i].x, pts[i].y);
-                }
-            }
-            if (drawing) flush(0.12);
-        }
-    });
-    ctx.restore();
 }
