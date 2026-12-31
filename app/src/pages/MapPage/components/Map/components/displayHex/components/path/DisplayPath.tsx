@@ -12,7 +12,7 @@ interface Props {
   hex: RenderedHex;
   hexesPerRow: number;
   /**
-   * `belowWater` draws rivers and mountain sprites under the lake canvas.
+   * `belowWater` draws mountain sprites under the lake canvas.
    * `roads` draws road strokes above the water.
    * Omit to draw every stroke and mountain together.
    */
@@ -32,7 +32,7 @@ function layersForPass(paths: PathLayers | undefined, pass: Props["pass"]): Path
     return strokes.roads?.length ? { roads: strokes.roads } : undefined;
   }
   if (pass === "belowWater") {
-    const { roads: _roads, ...rest } = strokes;
+    const { roads: _roads, rivers: _rivers, ...rest } = strokes;
     return rest;
   }
   return strokes;
