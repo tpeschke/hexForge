@@ -15,10 +15,32 @@ export interface RiverSample extends RiverPt {
     outline: number;
     /** 1 away from a fading dead end, 0 at the tip. */
     fade: number;
+    /** Trumpet bank points at a lake mouth. */
+    bankL?: RiverPt;
+    bankR?: RiverPt;
+}
+
+export type MouthFlow = "in" | "out" | "unknown";
+
+export interface RiverMouth {
+    atStart: boolean;
+    flow: MouthFlow;
+    /** Local river width at the shore, before the flare. */
+    width: number;
+    /** Full width where the banks meet the shore. */
+    flared: number;
+    x: number;
+    y: number;
+    /** Unit direction into the lake. */
+    dx: number;
+    dy: number;
+    /** Shoreline samples from the left bank landing to the right bank landing. */
+    shore?: RiverPt[];
 }
 
 export interface RiverChain {
     pts: RiverSample[];
+    mouths?: RiverMouth[];
 }
 
 export interface RiverEndContext {
@@ -902,20 +924,33 @@ export function chainBankPoints(chain: RiverChain, ink: boolean) {
     const right: RiverPt[] = [];
     const pts = chain.pts;
     for (let i = 0; i < pts.length; i++) {
+        const p = pts[i];
         const t = tangentAt(pts, i);
         const nx = -t.y, ny = t.x;
-        const extra = ink ? pts[i].outline : 0;
-        left.push({ x: pts[i].x + nx * (pts[i].left + extra), y: pts[i].y + ny * (pts[i].left + extra) });
-        right.push({ x: pts[i].x - nx * (pts[i].right + extra), y: pts[i].y - ny * (pts[i].right + extra) });
+        const extra = ink ? p.outline : 0;
+        if (p.bankL && p.bankR) {
+            left.push(expandBank(p, p.bankL, extra));
+            right.push(expandBank(p, p.bankR, extra));
+            continue;
+        }
+        left.push({ x: p.x + nx * (p.left + extra), y: p.y + ny * (p.left + extra) });
+        right.push({ x: p.x - nx * (p.right + extra), y: p.y - ny * (p.right + extra) });
     }
     return { left, right };
+}
+
+function expandBank(center: RiverPt, bank: RiverPt, extra: number): RiverPt {
+    if (extra <= 0) return { x: bank.x, y: bank.y };
+    const dx = bank.x - center.x, dy = bank.y - center.y;
+    const m = Math.hypot(dx, dy) || 1;
+    return { x: bank.x + (dx / m) * extra, y: bank.y + (dy / m) * extra };
 }
 
 export function riverChainBounds(chains: RiverChain[]) {
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     for (const chain of chains) {
         for (const p of chain.pts) {
-            const pad = Math.max(p.left, p.right) + p.outline + 2;
+            const pad = Math.max(p.left, p.right, p.bankL ? Math.hypot(p.bankL.x - p.x, p.bankL.y - p.y) : 0, p.bankR ? Math.hypot(p.bankR.x - p.x, p.bankR.y - p.y) : 0) + p.outline + 2;
             minX = Math.min(minX, p.x - pad);
             minY = Math.min(minY, p.y - pad);
             maxX = Math.max(maxX, p.x + pad);

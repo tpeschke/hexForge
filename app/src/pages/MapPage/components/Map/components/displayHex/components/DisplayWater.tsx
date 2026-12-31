@@ -13,7 +13,8 @@ import {
     type LakeSource,
     type WaterBody,
 } from "./lakeUtils/waterBodies";
-import { makeRiverChainField } from "./lakeUtils/riverChains";
+import { makeRiverChainField, type RiverEndContext } from "./lakeUtils/riverChains";
+import { makeMouthRiverField, prepareLakeMouths } from "./lakeUtils/riverMouths";
 import { invalidateCanvasMask } from "./GeoUtils/checkingCollision";
 import type { RenderedHex } from "@hexforge/common/interfaces/hex";
 import { useMapLoadOptional, useMapLoadUnit } from "../mapLoad";
@@ -212,9 +213,16 @@ function WaterBodyCanvas({
             }
             return best;
         };
-        const riverField: WaterField = makeRiverChainField(body.rivers.chains);
         const seed = renderSeed * 7919 + hashId(body.id);
         const warpedLake = warpWaterField(lakeField, seed);
+        const ends = localEnds(body.ends, body.x, body.y);
+        // Cut against the drawn lake shore, then flare each mouth.
+        const preparedMouths = prepareLakeMouths(body.rivers.chains, warpedLake, ends);
+        const riverField: WaterField = makeMouthRiverField(
+            preparedMouths.chains,
+            preparedMouths.mouths,
+            makeRiverChainField(preparedMouths.chains)
+        );
         // Rivers are already smoothed and meandered; warping them again would
         // pull the banks off the drawn chain.
         const combined: WaterField = (x, y) => Math.max(warpedLake(x, y), riverField(x, y));
@@ -225,7 +233,8 @@ function WaterBodyCanvas({
             field: combined,
             lakeField: warpedLake,
             riverField,
-            riverChains: body.rivers.chains,
+            riverChains: preparedMouths.chains,
+            mouths: preparedMouths.mouths,
             marshMask,
             seed,
             RES: res,
@@ -286,6 +295,14 @@ function WaterBodyCanvas({
             }}
         />
     );
+}
+
+function localEnds(ends: RiverEndContext, ox: number, oy: number): RiverEndContext {
+    return {
+        reachesLake: (x, y) => ends.reachesLake(x + ox, y + oy),
+        reachesMapEdge: (x, y) => ends.reachesMapEdge(x + ox, y + oy),
+        reachesMountains: (x, y) => ends.reachesMountains(x + ox, y + oy),
+    };
 }
 
 function hashId(id: string) {

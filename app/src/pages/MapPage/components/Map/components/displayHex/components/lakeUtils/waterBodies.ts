@@ -48,6 +48,8 @@ export interface WaterBody {
     lakes: LakeSource[];
     rivers: RiverGeom;
     marshOnly: boolean;
+    /** River-end tests in map coordinates. */
+    ends: RiverEndContext;
 }
 
 function dirFromAngle(angle: number): Pt {
@@ -236,6 +238,7 @@ function finishBodies(
                 junctions: rivers.junctions.map(j => ({ ...j, x: j.x - x, y: j.y - y })),
             },
             marshOnly,
+            ends,
         });
     }
     return bodies;
@@ -363,7 +366,8 @@ function riverEndContext(
             if (x < lake.x - RIVER_W || y < lake.y - RIVER_W || x > lake.x + lake.w + RIVER_W || y > lake.y + lake.h + RIVER_W) {
                 return false;
             }
-            return sampleLake(lake, x, y) > -RIVER_W;
+            // Lake fields are sampled in the lake's own box, same as hitsLake.
+            return sampleLake(lake, x - lake.x, y - lake.y) > -RIVER_W;
         }),
         reachesMapEdge: (x, y) => outer.some(seg => nearSeg(x, y, seg.a, seg.b) < RIVER_W * 0.85),
         reachesMountains: (x, y) => mountains.some(c => Math.hypot(x - c.x, y - c.y) < HEX_W + 2)
