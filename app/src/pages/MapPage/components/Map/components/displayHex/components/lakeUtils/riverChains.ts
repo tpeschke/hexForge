@@ -11,7 +11,7 @@ export interface RiverSample extends RiverPt {
     left: number;
     /** Distance from the centerline to the right bank, along the chain direction. */
     right: number;
-    /** Outline expansion past the bank. Shrinks with a dead-end taper. */
+    /** Outline expansion past the bank. Falls to 0 through a fading end. */
     outline: number;
     /** 1 away from a fading dead end, 0 at the tip. */
     fade: number;
@@ -38,15 +38,48 @@ export interface RiverMouth {
     shore?: RiverPt[];
 }
 
+export interface RiverFinger {
+    pts: { x: number; y: number; half: number }[];
+    minX: number;
+    minY: number;
+    maxX: number;
+    maxY: number;
+}
+
+export interface RiverDelta {
+    atStart: boolean;
+    /** Sample index at the upstream start of the end section. */
+    sectionIndex: number;
+    tipIndex: number;
+    /** River width just before the end section. */
+    W: number;
+    /** End-section length, measured back from the tip. */
+    L: number;
+    x: number;
+    y: number;
+    /** Unit flow direction at the end, pointing outward. */
+    dx: number;
+    dy: number;
+    fingers: RiverFinger[];
+}
+
 export interface RiverChain {
     pts: RiverSample[];
     mouths?: RiverMouth[];
+    /** Dead end that should fan out and fade. */
+    deltaStart?: boolean;
+    deltaEnd?: boolean;
+    deltas?: RiverDelta[];
 }
 
 export interface RiverEndContext {
     reachesLake: (x: number, y: number) => boolean;
     reachesMapEdge: (x: number, y: number) => boolean;
     reachesMountains: (x: number, y: number) => boolean;
+    /** Dead end sits on forest, hills, or mountains. */
+    tapersAt: (x: number, y: number) => boolean;
+    /** Dead end sits on an open water tile. Leave that end unchanged. */
+    onWaterTile: (x: number, y: number) => boolean;
 }
 
 const MERGE = 0.5 * RIVER_W;
@@ -58,8 +91,11 @@ const MEANDER_WAVE = 5 * RIVER_W;
 const MEANDER_FADE = 2 * RIVER_W;
 const JUNCTION_BLEND = 3 * RIVER_W;
 const STRAIGHT_LIMIT = 3 * RIVER_W;
-const TAPER = 8 * RIVER_W;
-const FADE = 5 * RIVER_W;
+const DELTA_SPAN = 6;
+const DELTA_WIDE = 2.5;
+const FINGER_MIN = 1;
+const FINGER_MAX = 3;
+const FINGER_SPREAD = (60 * Math.PI) / 180;
 const BANK_NOISE = 0.08 * RIVER_W;
 const CUT = 4 * RIVER_W;
 const MERGE_MIN = 3 * RIVER_W;
@@ -664,7 +700,7 @@ function baseWidth(s: number, seed: number, bend: number) {
     return clamp(width, 0.55 * RIVER_W, 1.7 * RIVER_W);
 }
 
-function isTerminal(
+function isDeltaEnd(
     p: RiverPt,
     endCount: Map<string, number>,
     ends: RiverEndContext | undefined
@@ -673,13 +709,15 @@ function isTerminal(
     if (!ends) return true;
     if (ends.reachesLake(p.x, p.y)) return false;
     if (ends.reachesMapEdge(p.x, p.y)) return false;
+    if (ends.onWaterTile(p.x, p.y)) return false;
     if (ends.reachesMountains(p.x, p.y)) return false;
     return true;
 }
 
 /**
  * Turn template river polylines into smoothed, meandering chains.
- * Junctions stay connected, crowded meetings are staggered, and dead ends taper.
+ * Junctions stay connected and crowded meetings are staggered.
+ * Open dead ends are marked so they can fan out and fade.
  */
 export function buildRiverChains(lines: RiverPt[][], seed: number, ends?: RiverEndContext): RiverChain[] {
     const guides = extractChains(buildGraph(lines));
@@ -698,7 +736,6 @@ export function buildRiverChains(lines: RiverPt[][], seed: number, ends?: RiverE
             endCount.set(k, (endCount.get(k) ?? 0) + 1);
         }
     }
-
     const widthSeed = seed + 17;
     const chains: RiverChain[] = staggered.map((pts, index) => {
         const s = arcLengths(pts);
@@ -711,7 +748,11 @@ export function buildRiverChains(lines: RiverPt[][], seed: number, ends?: RiverE
             outline: OUTLINE,
             fade: 1,
         }));
-        return { pts: samples };
+        return {
+            pts: samples,
+            deltaStart: pts.length >= 2 && isDeltaEnd(pts[0], endCount, ends),
+            deltaEnd: pts.length >= 2 && isDeltaEnd(pts[pts.length - 1], endCount, ends),
+        };
     });
 
     const junctionWidth = new Map<string, { sum: number; n: number }>();
@@ -732,8 +773,6 @@ export function buildRiverChains(lines: RiverPt[][], seed: number, ends?: RiverE
         if (pts.length < 2) continue;
         const s = arcLengths(pts);
         const total = s[s.length - 1];
-        const startDead = isTerminal(pts[0], endCount, ends);
-        const endDead = isTerminal(pts[pts.length - 1], endCount, ends);
         const startJ = junctionWidth.get(keyOf(pts[0]));
         const endJ = junctionWidth.get(keyOf(pts[pts.length - 1]));
         const startW = startJ ? startJ.sum / startJ.n : 0;
@@ -748,26 +787,207 @@ export function buildRiverChains(lines: RiverPt[][], seed: number, ends?: RiverE
                 const t = smoothstep(0, JUNCTION_BLEND, total - s[i]);
                 width = endW + (width - endW) * t;
             }
-            const distDead = Math.min(startDead ? s[i] : Infinity, endDead ? total - s[i] : Infinity);
-            const taper = Number.isFinite(distDead) ? smoothstep(0, TAPER, distDead) : 1;
-            width *= taper;
-            const fade = Number.isFinite(distDead) ? smoothstep(0, FADE, distDead) : 1;
             const junctionFade = Math.min(
                 startJ ? smoothstep(0, JUNCTION_BLEND, s[i]) : 1,
                 endJ ? smoothstep(0, JUNCTION_BLEND, total - s[i]) : 1
             );
-            const bankFade = junctionFade * (taper > 0.15 ? 1 : taper / 0.15);
             const half = width / 2;
             pts[i].width = width;
-            pts[i].left = Math.max(0, half + noise11(s[i] / (3.2 * RIVER_W), widthSeed + 200 + c) * BANK_NOISE * bankFade);
-            pts[i].right = Math.max(0, half + noise11(s[i] / (3.2 * RIVER_W), widthSeed + 700 + c) * BANK_NOISE * bankFade);
+            pts[i].left = Math.max(0, half + noise11(s[i] / (3.2 * RIVER_W), widthSeed + 200 + c) * BANK_NOISE * junctionFade);
+            pts[i].right = Math.max(0, half + noise11(s[i] / (3.2 * RIVER_W), widthSeed + 700 + c) * BANK_NOISE * junctionFade);
             const outlineScale = width <= 1e-3 ? 0 : Math.max(HAIRLINE / OUTLINE, clamp(width / RIVER_W, 0, 1.7));
             pts[i].outline = width <= 1e-3 ? 0 : Math.max(HAIRLINE, OUTLINE * outlineScale);
-            pts[i].fade = fade;
+            pts[i].fade = 1;
         }
     }
 
     return chains.filter(c => c.pts.length >= 2 && pathLength(c.pts) > 0.4);
+}
+
+function outwardAt(pts: RiverSample[], atStart: boolean): RiverPt {
+    const t = atStart ? tangentAt(pts, 0) : tangentAt(pts, pts.length - 1);
+    return atStart ? { x: -t.x, y: -t.y } : t;
+}
+
+function sectionIndex(pts: RiverSample[], atStart: boolean, L: number) {
+    const s = arcLengths(pts);
+    const total = s[s.length - 1];
+    if (atStart) {
+        for (let i = 0; i < pts.length; i++) if (s[i] >= L) return i;
+        return pts.length - 1;
+    }
+    for (let i = pts.length - 1; i >= 0; i--) if (total - s[i] >= L) return i;
+    return 0;
+}
+
+function buildFingers(delta: Omit<RiverDelta, "fingers">, seed: number): RiverFinger[] {
+    const rand = mulberry32(seed);
+    const count = 5 + Math.floor(rand() * 3);
+    const fingers: RiverFinger[] = [];
+    const nx = -delta.dy, ny = delta.dx;
+    const span = delta.W * DELTA_WIDE * 0.92;
+    const spacing = span / Math.max(1, count - 1);
+    for (let i = 0; i < count; i++) {
+        const slot = count === 1 ? 0.5 : i / (count - 1);
+        const angle = (slot - 0.5) * FINGER_SPREAD + (rand() - 0.5) * 0.06;
+        const len = delta.W * (FINGER_MIN + rand() * (FINGER_MAX - FINGER_MIN));
+        const dir = {
+            x: delta.dx * Math.cos(angle) - delta.dy * Math.sin(angle),
+            y: delta.dx * Math.sin(angle) + delta.dy * Math.cos(angle),
+        };
+        const across = (slot - 0.5) * span;
+        // Roots sit back inside the channel and overlap, so the tip never closes on a straight bar.
+        const back = delta.W * (0.45 + rand() * 0.2);
+        const root = {
+            x: delta.x + nx * across - delta.dx * back,
+            y: delta.y + ny * across - delta.dy * back,
+        };
+        const half0 = Math.max(delta.W * 0.13, spacing * 0.48) * (0.9 + rand() * 0.18);
+        const steps = Math.max(6, Math.ceil((len + back) / (RIVER_W / 5)));
+        const pts: RiverFinger["pts"] = [];
+        for (let s = 0; s <= steps; s++) {
+            const t = s / steps;
+            const wobble = Math.sin(t * Math.PI) * (rand() - 0.5) * delta.W * 0.12;
+            pts.push({
+                x: root.x + dir.x * (len + back) * t + nx * wobble,
+                y: root.y + dir.y * (len + back) * t + ny * wobble,
+                half: half0 * Math.pow(1 - t, 1.35),
+            });
+        }
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const p of pts) {
+            minX = Math.min(minX, p.x - p.half);
+            minY = Math.min(minY, p.y - p.half);
+            maxX = Math.max(maxX, p.x + p.half);
+            maxY = Math.max(maxY, p.y + p.half);
+        }
+        fingers.push({ pts, minX, minY, maxX, maxY });
+    }
+    return fingers;
+}
+
+/** Widen open dead ends and grow the fading fingers. Safe to call again after mouths are cut. */
+export function attachRiverDeltas(chains: RiverChain[], seed: number) {
+    chains.forEach((chain, chainIndex) => {
+        const pts = chain.pts;
+        if (chain.deltas) return;
+        chain.deltas = [];
+        if (pts.length < 2) return;
+        const ends = [
+            { atStart: true, on: !!chain.deltaStart && !chain.mouths?.some(m => m.atStart) },
+            { atStart: false, on: !!chain.deltaEnd && !chain.mouths?.some(m => !m.atStart) },
+        ];
+        const s = arcLengths(pts);
+        const total = s[s.length - 1];
+        const endCount = ends.filter(end => end.on).length;
+        for (const end of ends) {
+            if (!end.on) continue;
+            const tipIndex = end.atStart ? 0 : pts.length - 1;
+            let W = Math.max(0.55 * RIVER_W, pts[tipIndex].width);
+            const room = endCount > 1 ? total * 0.46 : Math.max(W * 2.5, total - W);
+            let L = Math.min(DELTA_SPAN * W, room);
+            let startIndex = sectionIndex(pts, end.atStart, L);
+            W = Math.max(0.55 * RIVER_W, pts[startIndex].width);
+            L = Math.min(DELTA_SPAN * W, endCount > 1 ? total * 0.46 : Math.max(W * 2.5, total - W));
+            startIndex = sectionIndex(pts, end.atStart, L);
+            for (let i = 0; i < pts.length; i++) {
+                const dist = end.atStart ? s[i] : total - s[i];
+                if (dist > L) continue;
+                const t = smoothstep(0, 1, 1 - dist / L);
+                const width = W + (W * DELTA_WIDE - W) * t;
+                const scale = pts[i].width > 1e-3 ? width / pts[i].width : 1;
+                pts[i].width = width;
+                pts[i].left *= scale;
+                pts[i].right *= scale;
+                pts[i].fade = 1;
+            }
+            // Keep the upstream outline, then thin it and drop it by halfway.
+            for (let i = 0; i < pts.length; i++) {
+                const dist = end.atStart ? s[i] : total - s[i];
+                if (dist >= L) continue;
+                if (dist > L * 0.5) pts[i].outline = 0;
+                else pts[i].outline *= 1 - dist / (L * 0.5);
+            }
+            const tip = pts[tipIndex];
+            const dir = outwardAt(pts, end.atStart);
+            const delta: RiverDelta = {
+                atStart: end.atStart,
+                sectionIndex: startIndex,
+                tipIndex,
+                W,
+                L,
+                x: tip.x,
+                y: tip.y,
+                dx: dir.x,
+                dy: dir.y,
+                fingers: [],
+            };
+            delta.fingers = buildFingers(delta, seed + chainIndex * 97 + (end.atStart ? 3 : 11));
+            chain.deltas.push(delta);
+        }
+    });
+}
+
+function nearDeltaWater(chain: RiverChain, delta: RiverDelta, x: number, y: number) {
+    const vx = x - delta.x, vy = y - delta.y;
+    const reach = delta.L + delta.W * (FINGER_MAX + 1.2);
+    if (vx * vx + vy * vy > reach * reach) return false;
+    const alongTip = vx * delta.dx + vy * delta.dy;
+    const lateral = Math.abs(vx * -delta.dy + vy * delta.dx);
+    if (alongTip > -delta.L - delta.W && alongTip < delta.W * (FINGER_MAX + 0.4) && lateral < delta.W * 2.3) {
+        return true;
+    }
+    for (const finger of delta.fingers) {
+        if (fingerInside(finger, x, y) > -delta.W * 0.35) return true;
+    }
+    // Stay with this chain's end section even where the banks wander off the tip axis.
+    const from = delta.atStart ? 0 : delta.sectionIndex;
+    const to = delta.atStart ? delta.sectionIndex : chain.pts.length - 1;
+    for (let i = from + 1; i <= to; i++) {
+        const hit = distToSeg(x, y, chain.pts[i - 1], chain.pts[i]);
+        const half = Math.max(chain.pts[i - 1].left, chain.pts[i - 1].right, chain.pts[i].left, chain.pts[i].right);
+        if (hit.d < half + delta.W * 0.45) return true;
+    }
+    return false;
+}
+
+function deltaAlphaAt(delta: RiverDelta, x: number, y: number, seed: number) {
+    const vx = x - delta.x, vy = y - delta.y;
+    const back = -(vx * delta.dx + vy * delta.dy);
+    const along = delta.L - back;
+    // Hold the stated stops, then fall to 0 before the finger tips.
+    // Shortest fingers end about 1W past the tip; longer ones dissolve sooner
+    // along this same mask because they have already narrowed.
+    const fadeEnd = delta.L + delta.W * 1.85;
+    let a = 1;
+    if (along > 0 && along <= delta.L * 0.5) {
+        a = 1 - 0.4 * smoothstep(0, delta.L * 0.5, along);
+    } else if (along > delta.L * 0.5) {
+        a = 0.6 * (1 - smoothstep(delta.L * 0.5, fadeEnd, along));
+    }
+    const n = fbm(x * 0.16, y * 0.16, seed);
+    a = clamp(a + n * 0.08 * smoothstep(0.15, 0.85, 1 - a), 0, 1);
+    return a;
+}
+
+/** Along-flow opacity for a fan-and-fade end. 1 outside the end section. */
+export function riverDeltaAlpha(chain: RiverChain, x: number, y: number, seed: number) {
+    if (!chain.deltas?.length) return 1;
+    let alpha = 1;
+    for (let d = 0; d < chain.deltas.length; d++) {
+        const delta = chain.deltas[d];
+        if (!nearDeltaWater(chain, delta, x, y)) continue;
+        alpha = Math.min(alpha, deltaAlphaAt(delta, x, y, seed + d * 17));
+    }
+    return alpha;
+}
+
+export function riverDeltaReach(chain: RiverChain) {
+    let reach = 0;
+    for (const delta of chain.deltas ?? []) {
+        reach = Math.max(reach, delta.W * (DELTA_WIDE * 0.5 + FINGER_MAX + 0.6));
+    }
+    return reach;
 }
 
 function distToSeg(px: number, py: number, a: RiverPt, b: RiverPt) {
@@ -784,7 +1004,7 @@ function distToSeg(px: number, py: number, a: RiverPt, b: RiverPt) {
 
 type Seg = { a: RiverSample; b: RiverSample; pts: RiverSample[]; i: number; bendA: number; bendB: number };
 
-const FIELD_REACH = RIVER_W * 1.25;
+const FIELD_REACH = RIVER_W * 5.2;
 
 function signedBend(pts: RiverSample[], i: number) {
     const a = tangentAt(pts, Math.max(0, i - 3));
@@ -879,20 +1099,57 @@ export function makeRiverLook(chains: RiverChain[]) {
     };
 }
 
+function pastDeltaTip(chain: RiverChain, segIndex: number, x: number, y: number) {
+    for (const delta of chain.deltas ?? []) {
+        const tipSeg = delta.atStart ? 1 : chain.pts.length - 1;
+        if (segIndex !== tipSeg) continue;
+        const along = (x - delta.x) * delta.dx + (y - delta.y) * delta.dy;
+        if (along > 0.02) return true;
+    }
+    return false;
+}
+
+function fingerInside(finger: RiverFinger, x: number, y: number) {
+    let best = -Infinity;
+    if (!finger.pts.length) return best;
+    if (x < finger.minX - 1.5 || x > finger.maxX + 1.5 || y < finger.minY - 1.5 || y > finger.maxY + 1.5) return best;
+    for (let i = 1; i < finger.pts.length; i++) {
+        const a = finger.pts[i - 1], b = finger.pts[i];
+        const hit = distToSeg(x, y, a, b);
+        const half = a.half + (b.half - a.half) * hit.t;
+        // Keep the point sharp: do not grow a round cap past the finger tip.
+        if (i === finger.pts.length - 1 && hit.t >= 0.999) {
+            const dx = b.x - a.x, dy = b.y - a.y;
+            if ((x - b.x) * dx + (y - b.y) * dy > 0) {
+                best = Math.max(best, -hit.d);
+                continue;
+            }
+        }
+        best = Math.max(best, half - hit.d);
+    }
+    return best;
+}
+
 /** Signed distance: positive inside the variable, uneven banks. */
 export function makeRiverChainField(chains: RiverChain[]) {
     const nearby = forNearbySegments(chains, () => {});
     return (x: number, y: number) => {
         const list = nearby(x, y);
-        if (!list.length) return -Infinity;
         let best = -Infinity;
         for (const seg of list) {
+            const chain = chains.find(item => item.pts === seg.pts);
+            if (chain && pastDeltaTip(chain, seg.i, x, y)) continue;
             const hit = distToSeg(x, y, seg.a, seg.b);
             const left = seg.a.left + (seg.b.left - seg.a.left) * hit.t;
             const right = seg.a.right + (seg.b.right - seg.a.right) * hit.t;
             const lateral = (hit.side >= 0 ? 1 : -1) * hit.d;
             const inside = lateral >= 0 ? left - lateral : right + lateral;
             best = Math.max(best, inside);
+        }
+        for (const chain of chains) {
+            for (const delta of chain.deltas ?? []) {
+                for (const finger of delta.fingers) best = Math.max(best, fingerInside(finger, x, y));
+            }
         }
         return best;
     };
@@ -949,12 +1206,23 @@ function expandBank(center: RiverPt, bank: RiverPt, extra: number): RiverPt {
 export function riverChainBounds(chains: RiverChain[]) {
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     for (const chain of chains) {
+        const extra = riverDeltaReach(chain);
         for (const p of chain.pts) {
-            const pad = Math.max(p.left, p.right, p.bankL ? Math.hypot(p.bankL.x - p.x, p.bankL.y - p.y) : 0, p.bankR ? Math.hypot(p.bankR.x - p.x, p.bankR.y - p.y) : 0) + p.outline + 2;
+            const pad = Math.max(p.left, p.right, p.bankL ? Math.hypot(p.bankL.x - p.x, p.bankL.y - p.y) : 0, p.bankR ? Math.hypot(p.bankR.x - p.x, p.bankR.y - p.y) : 0) + p.outline + 2 + extra;
             minX = Math.min(minX, p.x - pad);
             minY = Math.min(minY, p.y - pad);
             maxX = Math.max(maxX, p.x + pad);
             maxY = Math.max(maxY, p.y + pad);
+        }
+        for (const delta of chain.deltas ?? []) {
+            for (const finger of delta.fingers) {
+                for (const p of finger.pts) {
+                    minX = Math.min(minX, p.x - p.half - 2);
+                    minY = Math.min(minY, p.y - p.half - 2);
+                    maxX = Math.max(maxX, p.x + p.half + 2);
+                    maxY = Math.max(maxY, p.y + p.half + 2);
+                }
+            }
         }
     }
     if (!Number.isFinite(minX)) return null;

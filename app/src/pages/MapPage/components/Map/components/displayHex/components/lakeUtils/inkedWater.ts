@@ -1,6 +1,6 @@
 import { UNIT } from "@hexforge/common/interfaces/render/pathTypes";
 import { fbm } from "./lakeGeometry";
-import { chainBankPoints, makeRiverFadeField, RIVER_W, type RiverChain, type RiverMouth } from "./riverChains";
+import { chainBankPoints, makeRiverFadeField, riverDeltaAlpha, RIVER_W, type RiverChain, type RiverDelta, type RiverMouth } from "./riverChains";
 import { inMouthOpening, mouthCurrentFade } from "./riverMouths";
 import type { WaterBlurImage } from "./waterBlur";
 
@@ -417,7 +417,7 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
 
     // Rivers are drawn on their own layer so a dead-end fade can mask the
     // whole stroke, including outline, current lines, and stipple.
-    const riverLayer = paintRiverLayer(w, h, RES, riverChains, lakeField, mouths);
+    const riverLayer = paintRiverLayer(w, h, RES, riverChains, lakeField, mouths, seed);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(riverLayer, 0, 0);
@@ -534,7 +534,8 @@ function paintRiverLayer(
     RES: number,
     chains: RiverChain[],
     lakeField: WaterField,
-    mouths: RiverMouth[]
+    mouths: RiverMouth[],
+    seed: number
 ) {
     const canvas = document.createElement("canvas");
     canvas.width = Math.ceil(w * RES);
@@ -547,9 +548,20 @@ function paintRiverLayer(
     drawRiverPolygons(ctx, chains, true);
     ctx.fillStyle = INKED_WATER.riverFill;
     drawRiverPolygons(ctx, chains, false);
+    drawRiverDeltas(ctx, chains, seed);
     applyRiverFade(ctx, canvas, chains, RES);
+    applyDeltaFade(ctx, canvas, chains, RES, seed);
     clearRiverInsideLake(canvas, lakeField, mouths, RES);
     openMouthInk(canvas, chains, mouths, lakeField, RES);
+    if (mouths.length && chains.some(chain => chain.deltas?.length)) {
+        const ctx = canvas.getContext("2d")!;
+        ctx.save();
+        ctx.scale(RES, RES);
+        drawRiverDeltas(ctx, chains, seed);
+        ctx.restore();
+        applyDeltaFade(ctx, canvas, chains, RES, seed);
+        clearRiverInsideLake(canvas, lakeField, mouths, RES);
+    }
     return canvas;
 }
 
@@ -631,10 +643,12 @@ function paintRiverInk(
     if (loops.length) clipToWater(ctx, loops);
     ctx.fillStyle = `rgba(${INK_RGB[0]},${INK_RGB[1]},${INK_RGB[2]},0.75)`;
     drawRiverChainCurrents(ctx, chains, fieldAt, bankAt, rng, seed);
+    drawDeltaFingerCurrents(ctx, chains, seed);
     ctx.restore();
     ctx.fillStyle = INKED_WATER.ink;
     drawRiverBankDots(ctx, chains, fieldAt, lakeField, rng);
     applyRiverFade(ctx, canvas, chains, RES);
+    applyDeltaFade(ctx, canvas, chains, RES, seed);
     return canvas;
 }
 
@@ -692,6 +706,7 @@ function stampWaterBlur(
     }
     lctx.putImageData(img, 0, 0);
     applyRiverFade(lctx, layer, chains, RES);
+    applyDeltaFade(lctx, layer, chains, RES, seed);
 
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -708,6 +723,189 @@ function blurredStamp(image: HTMLImageElement, sizePx: number, blurPx: number) {
     ctx.filter = `blur(${blurPx}px)`;
     ctx.drawImage(image, pad, pad, sizePx, sizePx);
     return { canvas, pad };
+}
+
+function deltaBodyRange(chain: RiverChain) {
+    let i0 = 0;
+    let i1 = chain.pts.length - 1;
+    for (const delta of chain.deltas ?? []) {
+        if (delta.atStart) i0 = Math.max(i0, delta.sectionIndex);
+        else i1 = Math.min(i1, delta.sectionIndex);
+    }
+    return { i0, i1 };
+}
+
+function drawRiverDeltas(ctx: CanvasRenderingContext2D, chains: RiverChain[], seed: number) {
+    for (let c = 0; c < chains.length; c++) {
+        const chain = chains[c];
+        for (const delta of chain.deltas ?? []) {
+            ctx.fillStyle = INKED_WATER.riverFill;
+            fillDeltaChannel(ctx, chain, delta);
+            for (const finger of delta.fingers) fillFinger(ctx, finger);
+            strokeDeltaBanks(ctx, chain, delta, seed + c * 31);
+        }
+    }
+}
+
+function fillDeltaChannel(ctx: CanvasRenderingContext2D, chain: RiverChain, delta: RiverDelta) {
+    const banks = chainBankPoints(chain, false);
+    const start = delta.sectionIndex;
+    // Stop short of the tip. Overlapping finger roots cover this cut, so the
+    // water never ends on a straight bank-to-bank edge.
+    const cut = deltaCutIndex(chain, delta);
+    if (delta.atStart) {
+        if (start - cut < 1) return;
+        ctx.beginPath();
+        ctx.moveTo(banks.left[start].x, banks.left[start].y);
+        for (let i = start - 1; i >= cut; i--) ctx.lineTo(banks.left[i].x, banks.left[i].y);
+        ctx.lineTo(banks.right[cut].x, banks.right[cut].y);
+        for (let i = cut + 1; i <= start; i++) ctx.lineTo(banks.right[i].x, banks.right[i].y);
+        ctx.closePath();
+        ctx.fill();
+        return;
+    }
+    if (cut - start < 1) return;
+    ctx.beginPath();
+    ctx.moveTo(banks.left[start].x, banks.left[start].y);
+    for (let i = start + 1; i <= cut; i++) ctx.lineTo(banks.left[i].x, banks.left[i].y);
+    ctx.lineTo(banks.right[cut].x, banks.right[cut].y);
+    for (let i = cut - 1; i >= start; i--) ctx.lineTo(banks.right[i].x, banks.right[i].y);
+    ctx.closePath();
+    ctx.fill();
+}
+
+function deltaCutIndex(chain: RiverChain, delta: RiverDelta) {
+    const stop = delta.W * 0.28;
+    if (delta.atStart) {
+        let dist = 0;
+        for (let i = 1; i <= delta.sectionIndex; i++) {
+            dist += Math.hypot(chain.pts[i].x - chain.pts[i - 1].x, chain.pts[i].y - chain.pts[i - 1].y);
+            if (dist >= stop) return i;
+        }
+        return Math.min(delta.sectionIndex, 1);
+    }
+    let dist = 0;
+    for (let i = chain.pts.length - 1; i > delta.sectionIndex; i--) {
+        dist += Math.hypot(chain.pts[i].x - chain.pts[i - 1].x, chain.pts[i].y - chain.pts[i - 1].y);
+        if (dist >= stop) return i - 1;
+    }
+    return Math.max(delta.sectionIndex, chain.pts.length - 2);
+}
+
+function fillFinger(ctx: CanvasRenderingContext2D, finger: { pts: { x: number; y: number; half: number }[] }) {
+    if (finger.pts.length < 2) return;
+    const left: Pt[] = [];
+    const right: Pt[] = [];
+    for (let i = 0; i < finger.pts.length; i++) {
+        const a = finger.pts[Math.max(0, i - 1)];
+        const b = finger.pts[Math.min(finger.pts.length - 1, i + 1)];
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const m = Math.hypot(dx, dy) || 1;
+        const nx = -dy / m, ny = dx / m;
+        const p = finger.pts[i];
+        left.push({ x: p.x + nx * p.half, y: p.y + ny * p.half });
+        right.push({ x: p.x - nx * p.half, y: p.y - ny * p.half });
+    }
+    ctx.beginPath();
+    ctx.moveTo(left[0].x, left[0].y);
+    for (let i = 1; i < left.length; i++) ctx.lineTo(left[i].x, left[i].y);
+    for (let i = right.length - 1; i >= 0; i--) ctx.lineTo(right[i].x, right[i].y);
+    ctx.closePath();
+    ctx.fill();
+}
+
+function alongDelta(chain: RiverChain, delta: RiverDelta, index: number) {
+    let dist = 0;
+    if (delta.atStart) {
+        for (let i = delta.sectionIndex; i > index; i--) {
+            dist += Math.hypot(chain.pts[i].x - chain.pts[i - 1].x, chain.pts[i].y - chain.pts[i - 1].y);
+        }
+        return dist;
+    }
+    for (let i = delta.sectionIndex + 1; i <= index; i++) {
+        dist += Math.hypot(chain.pts[i].x - chain.pts[i - 1].x, chain.pts[i].y - chain.pts[i - 1].y);
+    }
+    return dist;
+}
+
+function strokeDeltaBanks(ctx: CanvasRenderingContext2D, chain: RiverChain, delta: RiverDelta, seed: number) {
+    const banks = chainBankPoints(chain, true);
+    const strokeSide = (bank: Pt[]) => {
+        const step = delta.atStart ? -1 : 1;
+        let i = delta.sectionIndex;
+        let drawing = false;
+        let run = 0;
+        let dash = true;
+        ctx.strokeStyle = INKED_WATER.ink;
+        ctx.lineCap = "butt";
+        ctx.lineJoin = "round";
+        while (delta.atStart ? i >= 0 : i < chain.pts.length) {
+            const along = alongDelta(chain, delta, i);
+            if (along > delta.L * 0.5) break;
+            const width = Math.max(0.05, (chain.pts[delta.sectionIndex].outline || 0.35) * (1 - Math.max(0, along) / (delta.L * 0.5)));
+            if (dash) {
+                if (!drawing) {
+                    ctx.beginPath();
+                    ctx.moveTo(bank[i].x, bank[i].y);
+                    drawing = true;
+                } else ctx.lineTo(bank[i].x, bank[i].y);
+            } else if (drawing) {
+                ctx.lineWidth = width;
+                ctx.stroke();
+                drawing = false;
+            }
+            run += RIVER_W / 8;
+            const limit = dash ? (0.34 + ((seed + i) % 4) * 0.04) * delta.W : 0.2 * delta.W;
+            if (run >= limit) {
+                if (drawing) {
+                    ctx.lineWidth = width;
+                    ctx.stroke();
+                    drawing = false;
+                }
+                dash = !dash;
+                run = 0;
+            }
+            i += step;
+        }
+        if (drawing) {
+            ctx.lineWidth = Math.max(0.035, delta.W * 0.015);
+            ctx.stroke();
+        }
+    };
+    strokeSide(banks.left);
+    strokeSide(banks.right);
+}
+
+function applyDeltaFade(
+    ctx: CanvasRenderingContext2D,
+    canvas: HTMLCanvasElement,
+    chains: RiverChain[],
+    RES: number,
+    seed: number
+) {
+    if (!chains.some(chain => chain.deltas?.length)) return;
+    const mask = document.createElement("canvas");
+    mask.width = canvas.width;
+    mask.height = canvas.height;
+    const mctx = mask.getContext("2d")!;
+    const img = mctx.createImageData(mask.width, mask.height);
+    for (let j = 0; j < mask.height; j++) {
+        for (let i = 0; i < mask.width; i++) {
+            const x = (i + 0.5) / RES, y = (j + 0.5) / RES;
+            let alpha = 1;
+            for (const chain of chains) alpha = Math.min(alpha, riverDeltaAlpha(chain, x, y, seed));
+            const k = (j * mask.width + i) * 4;
+            img.data[k] = 255;
+            img.data[k + 1] = 255;
+            img.data[k + 2] = 255;
+            img.data[k + 3] = Math.round(clamp01(alpha) * 255);
+        }
+    }
+    mctx.putImageData(img, 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.drawImage(mask, 0, 0);
+    ctx.globalCompositeOperation = "source-over";
 }
 
 function applyRiverFade(
@@ -743,17 +941,50 @@ function drawRiverPolygons(ctx: CanvasRenderingContext2D, chains: RiverChain[], 
     for (const chain of chains) {
         if (chain.pts.length < 2) continue;
         const { left, right } = chainBankPoints(chain, ink);
+        const { i0, i1 } = deltaBodyRange(chain);
+        if (i1 - i0 < 1) continue;
         const startMouth = chain.mouths?.find(mouth => mouth.atStart);
         const endMouth = chain.mouths?.find(mouth => !mouth.atStart);
+        const sliced = i0 > 0 || i1 < chain.pts.length - 1;
+        if (ink && sliced) {
+            ctx.strokeStyle = INKED_WATER.ink;
+            const bodyOutline = Math.max(
+                chain.pts[i0].outline,
+                chain.pts[i1].outline,
+                chain.pts[Math.floor((i0 + i1) / 2)].outline,
+                0.12
+            );
+            ctx.lineWidth = bodyOutline;
+            ctx.lineCap = "butt";
+            ctx.beginPath();
+            ctx.moveTo(left[i0].x, left[i0].y);
+            for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(left[i].x, left[i].y);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(right[i0].x, right[i0].y);
+            for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(right[i].x, right[i].y);
+            ctx.stroke();
+            if (i0 === 0 || i1 === chain.pts.length - 1) {
+                // The open end that is not a delta still needs its bank join.
+                const join = i0 === 0 ? 0 : chain.pts.length - 1;
+                if ((join === 0 && !chain.deltaStart) || (join === chain.pts.length - 1 && !chain.deltaEnd)) {
+                    ctx.beginPath();
+                    ctx.moveTo(left[join].x, left[join].y);
+                    ctx.lineTo(right[join].x, right[join].y);
+                    ctx.stroke();
+                }
+            }
+            continue;
+        }
         ctx.beginPath();
-        ctx.moveTo(left[0].x, left[0].y);
-        for (let i = 1; i < left.length; i++) ctx.lineTo(left[i].x, left[i].y);
-        if (endMouth?.shore?.length) {
+        ctx.moveTo(left[i0].x, left[i0].y);
+        for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(left[i].x, left[i].y);
+        if (endMouth?.shore?.length && i1 === chain.pts.length - 1) {
             const shore = endMouth.shore;
             for (let i = 1; i < shore.length - 1; i++) ctx.lineTo(shore[i].x, shore[i].y);
         }
-        for (let i = right.length - 1; i >= 0; i--) ctx.lineTo(right[i].x, right[i].y);
-        if (startMouth?.shore?.length) {
+        for (let i = i1; i >= i0; i--) ctx.lineTo(right[i].x, right[i].y);
+        if (startMouth?.shore?.length && i0 === 0) {
             const shore = startMouth.shore;
             for (let i = shore.length - 2; i > 0; i--) ctx.lineTo(shore[i].x, shore[i].y);
         }
@@ -782,6 +1013,7 @@ function drawRiverChainCurrents(
                 const bank = side < 0 ? p.left : p.right;
                 const offset = bank - INKED_WATER.currentOffset;
                 if (offset < 0.08 * WATER_U || p.fade < 0.08) return null;
+                if (inDeltaLastHalf(chains[c], i)) return null;
                 const q = { x: p.x - (dy / m) * side * offset, y: p.y + (dx / m) * side * offset };
                 if (mouthCurrentFade(chains[c], i) < 0.04) return null;
                 if (fieldAt(q.x, q.y) <= 0) return null;
@@ -800,7 +1032,7 @@ function drawRiverChainCurrents(
                     wobbleLine(frag, seed + c * 19 + side * 7 + start, INKED_WATER.wobble),
                     rng,
                     1,
-                    (x, y) => nearestMouthFade(chains[c], x, y)
+                    (x, y) => Math.min(nearestMouthFade(chains[c], x, y), riverDeltaAlpha(chains[c], x, y, seed))
                 );
             }
         }
@@ -932,6 +1164,51 @@ function sliceAlong(pts: Pt[], from: number, to: number): Pt[] {
     return out;
 }
 
+function inDeltaLastHalf(chain: RiverChain, index: number) {
+    for (const delta of chain.deltas ?? []) {
+        if (alongDelta(chain, delta, index) > delta.L * 0.5 && (
+            delta.atStart ? index <= delta.sectionIndex : index >= delta.sectionIndex
+        )) return true;
+    }
+    return false;
+}
+
+function drawDeltaFingerCurrents(ctx: CanvasRenderingContext2D, chains: RiverChain[], seed: number) {
+    ctx.fillStyle = `rgba(${INK_RGB[0]},${INK_RGB[1]},${INK_RGB[2]},0.72)`;
+    ctx.lineCap = "butt";
+    for (let c = 0; c < chains.length; c++) {
+        for (let d = 0; d < (chains[c].deltas?.length ?? 0); d++) {
+            const delta = chains[c].deltas![d];
+            for (let f = 0; f < delta.fingers.length; f++) {
+                const finger = delta.fingers[f];
+                if (finger.pts.length < 4) continue;
+                const pts = finger.pts.map(p => ({ x: p.x, y: p.y }));
+                const total = pathLength(pts);
+                let dist = ((seed + c * 13 + f * 7) % 5) * 0.15;
+                // Currents follow the finger, then break into short fading dashes.
+                while (dist < total * 0.72) {
+                    const dashLen = Math.min(total * 0.16, 0.55 * delta.W);
+                    const dash = sliceAlong(pts, dist, Math.min(total * 0.78, dist + dashLen));
+                    if (dash.length >= 2) {
+                        const mid = dash[Math.floor(dash.length / 2)];
+                        const fade = riverDeltaAlpha(chains[c], mid.x, mid.y, seed);
+                        if (fade > 0.06) {
+                            ctx.globalAlpha = fade * 0.8;
+                            drawTaperedDash(ctx, dash, INKED_WATER.currentWidth * 0.75);
+                        }
+                    }
+                    dist += dashLen + 0.28 * delta.W + ((f + d) % 3) * 0.08 * delta.W;
+                }
+                ctx.globalAlpha = 1;
+            }
+        }
+    }
+}
+
+function bankOutsideDeltaTail(chain: RiverChain, bank: Pt[]) {
+    return bank.filter((_, i) => !inDeltaLastHalf(chain, i));
+}
+
 function drawRiverBankDots(
     ctx: CanvasRenderingContext2D,
     chains: RiverChain[],
@@ -942,11 +1219,13 @@ function drawRiverBankDots(
     for (const chain of chains) {
         if (chain.pts.length < 2) continue;
         const banks = chainBankPoints(chain, true);
-        drawBankClusters(ctx, banks.left, false, fieldAt, lakeField, rng, (x, y, nx, ny) => {
-            return nearestBankOffset(banks.left, x, y, nx, ny);
+        const left = bankOutsideDeltaTail(chain, banks.left);
+        const right = bankOutsideDeltaTail(chain, banks.right);
+        drawBankClusters(ctx, left, false, fieldAt, lakeField, rng, (x, y, nx, ny) => {
+            return nearestBankOffset(left, x, y, nx, ny);
         });
-        drawBankClusters(ctx, banks.right, false, fieldAt, lakeField, rng, (x, y, nx, ny) => {
-            return nearestBankOffset(banks.right, x, y, nx, ny);
+        drawBankClusters(ctx, right, false, fieldAt, lakeField, rng, (x, y, nx, ny) => {
+            return nearestBankOffset(right, x, y, nx, ny);
         });
     }
 }
