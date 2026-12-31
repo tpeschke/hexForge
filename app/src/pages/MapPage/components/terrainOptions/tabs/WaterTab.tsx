@@ -24,6 +24,8 @@ interface Props {
   toggleTerrain: (terrain: Terrain, subtype?: SubtypeTypes) => void;
   coastlineToPaint: CoastlinePaintValue | null;
   toggleCoastline: (value: CoastlinePaintValue | null) => void;
+  isRemovingIslands: boolean;
+  toggleRemoveIslands: () => void;
 }
 
 const WATER_OPTIONS: WaterOption[] = [
@@ -38,6 +40,8 @@ export default function WaterTab({
   toggleTerrain,
   coastlineToPaint,
   toggleCoastline,
+  isRemovingIslands,
+  toggleRemoveIslands,
 }: Props) {
   return (
     <div className="water-tab">
@@ -48,6 +52,7 @@ export default function WaterTab({
             type="button"
             onClick={() => toggleTerrain(terrain, subtype)}
             disabled={
+              !isRemovingIslands &&
               terrainToPaint?.background === terrain &&
               terrainToPaint?.subtype === subtype
             }
@@ -55,7 +60,20 @@ export default function WaterTab({
             {label}
           </button>
         ))}
+        <button
+          type="button"
+          className="delete"
+          disabled={isRemovingIslands}
+          onClick={() => toggleRemoveIslands()}
+          title="Turn Island, Large Island, and Archipelago hexes back into water"
+        >
+          Remove Islands
+        </button>
       </div>
+      <p>
+        Remove Islands turns Island, Large Island, and Archipelago hexes back
+        into water.
+      </p>
 
       <div className="coastline-section">
         <h3 className="coastline-heading">Coastline</h3>

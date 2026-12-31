@@ -18,6 +18,8 @@ interface Props {
   setIsPaintingLandmark: Function;
   coastlineToPaint: CoastlinePaintValue | null;
   setCoastlineToPaint: Function;
+  isRemovingIslands: boolean;
+  setIsRemovingIslands: Function;
   addLabel: Function;
 }
 
@@ -30,6 +32,8 @@ export default function TerrainOptions({
   setIsPaintingLandmark,
   coastlineToPaint,
   setCoastlineToPaint,
+  isRemovingIslands,
+  setIsRemovingIslands,
   addLabel,
 }: Props) {
   const [tab, setTab] = useState<0 | 1 | 2 | 3>(1);
@@ -38,6 +42,7 @@ export default function TerrainOptions({
     setIsPaintingPath(null);
     setIsPaintingLandmark(null);
     setCoastlineToPaint(null);
+    setIsRemovingIslands(false);
 
     setTerrainToPaint({
       background: terrain,
@@ -49,6 +54,7 @@ export default function TerrainOptions({
     setTerrainToPaint(null);
     setIsPaintingLandmark(null);
     setCoastlineToPaint(null);
+    setIsRemovingIslands(false);
 
     setIsPaintingPath(option);
   };
@@ -57,6 +63,7 @@ export default function TerrainOptions({
     setTerrainToPaint(null);
     setIsPaintingPath(null);
     setCoastlineToPaint(null);
+    setIsRemovingIslands(false);
 
     setIsPaintingLandmark(landmark);
   };
@@ -65,7 +72,16 @@ export default function TerrainOptions({
     setTerrainToPaint(null);
     setIsPaintingPath(null);
     setIsPaintingLandmark(null);
+    setIsRemovingIslands(false);
     setCoastlineToPaint(value);
+  };
+
+  const toggleRemoveIslands = () => {
+    setTerrainToPaint(null);
+    setIsPaintingPath(null);
+    setIsPaintingLandmark(null);
+    setCoastlineToPaint(null);
+    setIsRemovingIslands(true);
   };
 
   return (
@@ -104,6 +120,8 @@ export default function TerrainOptions({
               toggleTerrain={toggleTerrain}
               coastlineToPaint={coastlineToPaint}
               toggleCoastline={toggleCoastline}
+              isRemovingIslands={isRemovingIslands}
+              toggleRemoveIslands={toggleRemoveIslands}
             />
           )}
           {tab === 1 && (

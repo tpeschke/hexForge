@@ -68,6 +68,10 @@
   min-width: 100px;
 }
 
+.terrain-palette .tab-to-display .water-tab > p {
+  text-align: left;
+}
+
 .terrain-palette .tab-to-display .coastline-section {
   display: flex;
   flex-direction: column;

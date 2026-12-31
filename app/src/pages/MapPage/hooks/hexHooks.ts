@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createInitialHexes } from "../utilities/createInitialHexes";
 import updateHexStyles, {
+  isIslandHex,
+  removeIslandFromWater,
   updateLandmarkHexStyle,
   updateLandmarkLabel as applyLandmarkLabel,
 } from "../utilities/updateHexStyles";
@@ -54,6 +56,8 @@ type HookReturn = [
     LandmarkBackgrounds | "remove" | null,
     Function,
     CoastlinePaintValue | null,
+    Function,
+    boolean,
     Function
   ],
   [TerrainWithSubtype | null, Function]
@@ -99,6 +103,8 @@ export default function hexHooks(
   const [coastlineToPaint, setCoastlineToPaint] =
     useState<CoastlinePaintValue | null>(null);
 
+  const [isRemovingIslands, setIsRemovingIslands] = useState(false);
+
   const [previousHexIndex, setPreviousHexIndex] = useState<number | null>(null);
   /** Island-chain hexes painted in the current mouse stroke (for mesh linking). */
   const islandStrokeRef = useRef<Set<number>>(new Set());
@@ -117,6 +123,22 @@ export default function hexHooks(
     clickOverride?: boolean,
     paintEvent?: HexPaintEvent
   ) => {
+    if ((isPainting || clickOverride) && isRemovingIslands) {
+      setPreviousHexIndex(null);
+      islandStrokeRef.current = new Set();
+      const target = rawHexes.find((h) => h.id === id);
+      if (target && isIslandHex(target)) {
+        const withTerrain = rawHexes.map(removeIslandFromWater(id));
+        setRawHexes(
+          sanitizeCoastalFacings(
+            clearIslandLinks(withTerrain, index, hexesPerRow),
+            hexesPerRow
+          )
+        );
+      }
+      return;
+    }
+
     if ((isPainting || clickOverride) && coastlineToPaint != null) {
       setPreviousHexIndex(null);
       islandStrokeRef.current = new Set();
@@ -214,6 +236,8 @@ export default function hexHooks(
       setIsPaintingLandmark,
       coastlineToPaint,
       setCoastlineToPaint,
+      isRemovingIslands,
+      setIsRemovingIslands,
     ],
     [terrainToPaint, setTerrainToPaint],
   ];
