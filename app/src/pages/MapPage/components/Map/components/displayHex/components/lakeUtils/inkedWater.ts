@@ -1560,7 +1560,19 @@ function drawIslandRipples(
     }
 }
 
+function pointInLoop(loop: Pt[], x: number, y: number) {
+    let inside = false;
+    for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
+        const a = loop[i], b = loop[j];
+        const crosses = (a.y > y) !== (b.y > y)
+            && x < ((b.x - a.x) * (y - a.y)) / ((b.y - a.y) || 1e-9) + a.x;
+        if (crosses) inside = !inside;
+    }
+    return inside;
+}
+
 function isIslandLoop(loop: Pt[], fieldAt: WaterField) {
+    if (loop.length < 6) return false;
     let cx = 0, cy = 0;
     for (const p of loop) {
         cx += p.x;
@@ -1568,7 +1580,20 @@ function isIslandLoop(loop: Pt[], fieldAt: WaterField) {
     }
     cx /= loop.length;
     cy /= loop.length;
-    return fieldAt(cx, cy) < 0;
+    // A bent river outline can have its centroid on land. That land is outside
+    // the loop, so the contour is a shore, not an island.
+    if (fieldAt(cx, cy) >= 0 || !pointInLoop(loop, cx, cy)) return false;
+    let wet = 0;
+    let seen = 0;
+    const step = Math.max(1, Math.floor(loop.length / 8));
+    for (let i = 0; i < loop.length; i += step) {
+        const p = loop[i];
+        const dx = p.x - cx, dy = p.y - cy;
+        const m = Math.hypot(dx, dy) || 1;
+        seen++;
+        if (fieldAt(p.x + (dx / m) * 1.4, p.y + (dy / m) * 1.4) > 0) wet++;
+    }
+    return seen > 0 && wet >= seen * 0.6;
 }
 
 function drawReeds(
