@@ -13,11 +13,34 @@ import {
   isWaterIslandSubtype,
 } from "@hexforge/common/interfaces/hexInnards/terrain";
 
-function isIslandHex(hex: HexInfo): boolean {
+export function isIslandHex(hex: HexInfo): boolean {
   return (
     hex.groundCover.background === WATER &&
     isWaterIslandSubtype(hex.groundCover.subtype)
   );
+}
+
+/**
+ * Turn an Island / Large Island / Archipelago hex back into plain water.
+ * Nested land cover and island coastline go with the island. Rivers, roads,
+ * and landmarks stay. Other hexes are left unchanged.
+ */
+export function removeIslandFromWater(id: string) {
+  return (hex: HexInfo): HexInfo => {
+    if (hex.id !== id || !isIslandHex(hex)) {
+      return hex;
+    }
+
+    return {
+      ...hex,
+      groundCover: {
+        ...hex.groundCover,
+        subtype: undefined,
+        islandTerrain: undefined,
+        islandCoastline: undefined,
+      },
+    };
+  };
 }
 
 function toIslandLandCover(
