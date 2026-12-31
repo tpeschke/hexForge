@@ -1,0 +1,892 @@
+import { UNIT } from "@hexforge/common/interfaces/render/pathTypes";
+import { fbm } from "./lakeGeometry";
+
+/** Map drawing unit: one river-lattice step. */
+export const WATER_U = UNIT;
+
+export const INKED_WATER = {
+    ink: "#15160F",
+    riverFill: "#425F73",
+    lakeFill: "#3B5668",
+    lakeDark: "#324958",
+    lakeLight: "#436176",
+    outlineWidth: 0.24 * WATER_U,
+    currentWidth: 0.05 * WATER_U,
+    currentOffset: 0.22 * WATER_U,
+    lakeCurrentOffset: 0.45 * WATER_U,
+    wobble: 0.04 * WATER_U,
+    blend: 3 * WATER_U,
+    waveletClear: 1.5 * WATER_U,
+} as const;
+
+type RGB = [number, number, number];
+type Pt = { x: number; y: number };
+
+const INK_RGB = hexToRgb(INKED_WATER.ink);
+const RIVER_RGB = hexToRgb(INKED_WATER.riverFill);
+const LAKE_RGB = hexToRgb(INKED_WATER.lakeFill);
+const LAKE_DARK_RGB = hexToRgb(INKED_WATER.lakeDark);
+const LAKE_LIGHT_RGB = hexToRgb(INKED_WATER.lakeLight);
+
+function hexToRgb(hex: string): RGB {
+    const n = parseInt(hex.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+const mix = (a: RGB, b: RGB, t: number): RGB => [
+    a[0] + (b[0] - a[0]) * t,
+    a[1] + (b[1] - a[1]) * t,
+    a[2] + (b[2] - a[2]) * t,
+];
+const smooth = (a: number, b: number, v: number) => {
+    const t = clamp01((v - a) / (b - a || 1));
+    return t * t * (3 - 2 * t);
+};
+
+function mulberry32(seed: number) {
+    let a = seed >>> 0;
+    return () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+export type WaterField = (x: number, y: number) => number;
+
+export interface InkedWaterPaint {
+    w: number;
+    h: number;
+    /** Combined water field after the shared bank warp. > 0 is water. */
+    field: WaterField;
+    lakeField: WaterField;
+    riverField: WaterField;
+    marshMask: WaterField;
+    seed: number;
+    RES: number;
+}
+
+function finite(v: number) {
+    return Number.isFinite(v) ? v : -1e6;
+}
+
+/** Domain-warp a field once so outline, fill, clip and offsets share one bank. */
+export function warpWaterField(field: WaterField, seed: number): WaterField {
+    const amp = INKED_WATER.wobble;
+    const scale = 1 / (3.2 * WATER_U);
+    return (x, y) => {
+        const wx = x + fbm(x * scale, y * scale, seed + 17) * amp;
+        const wy = y + fbm(x * scale, y * scale, seed + 91) * amp;
+        return finite(field(wx, wy));
+    };
+}
+
+function sampleGrid(grid: Float32Array, gw: number, gh: number, x: number, y: number) {
+    const fx = Math.max(0, Math.min(gw - 1.001, x));
+    const fy = Math.max(0, Math.min(gh - 1.001, y));
+    const i = Math.floor(fx), j = Math.floor(fy);
+    const u = fx - i, v = fy - j;
+    const a = grid[j * gw + i], b = grid[j * gw + i + 1];
+    const c = grid[(j + 1) * gw + i], d = grid[(j + 1) * gw + i + 1];
+    return a * (1 - u) * (1 - v) + b * u * (1 - v) + c * (1 - u) * v + d * u * v;
+}
+
+function buildFieldGrid(field: WaterField, w: number, h: number, RES: number) {
+    const gw = Math.ceil(w * RES) + 1;
+    const gh = Math.ceil(h * RES) + 1;
+    const grid = new Float32Array(gw * gh);
+    for (let j = 0; j < gh; j++) {
+        for (let i = 0; i < gw; i++) {
+            grid[j * gw + i] = field(i / RES, j / RES);
+        }
+    }
+    return { grid, gw, gh };
+}
+
+/** Distance in map px to the nearest bank. Positive inside water. */
+function distanceToBank(mask: Uint8Array, gw: number, gh: number, RES: number) {
+    const inf = 1e6;
+    const dist = new Float32Array(gw * gh);
+    for (let k = 0; k < dist.length; k++) dist[k] = mask[k] ? inf : 0;
+
+    const at = (i: number, j: number) => dist[j * gw + i];
+    const set = (i: number, j: number, v: number) => {
+        const k = j * gw + i;
+        if (v < dist[k]) dist[k] = v;
+    };
+
+    for (let j = 0; j < gh; j++) {
+        for (let i = 0; i < gw; i++) {
+            if (!mask[j * gw + i]) continue;
+            if (i > 0) set(i, j, at(i - 1, j) + 1);
+            if (j > 0) set(i, j, at(i, j - 1) + 1);
+            if (i > 0 && j > 0) set(i, j, at(i - 1, j - 1) + 1.414);
+            if (i + 1 < gw && j > 0) set(i, j, at(i + 1, j - 1) + 1.414);
+        }
+    }
+    for (let j = gh - 1; j >= 0; j--) {
+        for (let i = gw - 1; i >= 0; i--) {
+            if (!mask[j * gw + i]) continue;
+            if (i + 1 < gw) set(i, j, at(i + 1, j) + 1);
+            if (j + 1 < gh) set(i, j, at(i, j + 1) + 1);
+            if (i + 1 < gw && j + 1 < gh) set(i, j, at(i + 1, j + 1) + 1.414);
+            if (i > 0 && j + 1 < gh) set(i, j, at(i - 1, j + 1) + 1.414);
+        }
+    }
+
+    const mapDist = new Float32Array(gw * gh);
+    for (let k = 0; k < dist.length; k++) {
+        mapDist[k] = mask[k] ? dist[k] / RES : 0;
+    }
+    return mapDist;
+}
+
+function marchingContours(grid: Float32Array, gw: number, gh: number, RES: number): Pt[][] {
+    const segs: [Pt, Pt][] = [];
+    const lerp = (x0: number, y0: number, v0: number, x1: number, y1: number, v1: number): Pt => {
+        const t = v0 === v1 ? 0.5 : v0 / (v0 - v1);
+        return { x: (x0 + (x1 - x0) * t) / RES, y: (y0 + (y1 - y0) * t) / RES };
+    };
+
+    for (let j = 0; j < gh - 1; j++) {
+        for (let i = 0; i < gw - 1; i++) {
+            const v0 = grid[j * gw + i];
+            const v1 = grid[j * gw + i + 1];
+            const v2 = grid[(j + 1) * gw + i + 1];
+            const v3 = grid[(j + 1) * gw + i];
+            const idx = (v0 > 0 ? 1 : 0) | (v1 > 0 ? 2 : 0) | (v2 > 0 ? 4 : 0) | (v3 > 0 ? 8 : 0);
+            if (idx === 0 || idx === 15) continue;
+
+            const top = () => lerp(i, j, v0, i + 1, j, v1);
+            const right = () => lerp(i + 1, j, v1, i + 1, j + 1, v2);
+            const bot = () => lerp(i, j + 1, v3, i + 1, j + 1, v2);
+            const left = () => lerp(i, j, v0, i, j + 1, v3);
+
+            const pair = (a: Pt, b: Pt) => segs.push([a, b]);
+            switch (idx) {
+                case 1: case 14: pair(left(), top()); break;
+                case 2: case 13: pair(top(), right()); break;
+                case 3: case 12: pair(left(), right()); break;
+                case 4: case 11: pair(right(), bot()); break;
+                case 6: case 9: pair(top(), bot()); break;
+                case 7: case 8: pair(left(), bot()); break;
+                case 5: pair(left(), top()); pair(right(), bot()); break;
+                case 10: pair(top(), right()); pair(left(), bot()); break;
+            }
+        }
+    }
+
+    return stitch(segs);
+}
+
+function stitch(segs: [Pt, Pt][]): Pt[][] {
+    const SNAP = 0.08;
+    const verts: Pt[] = [];
+    const buckets = new Map<string, number[]>();
+    const bucketKey = (p: Pt) => `${Math.floor(p.x / SNAP)}:${Math.floor(p.y / SNAP)}`;
+    const findVert = (p: Pt) => {
+        const bx = Math.floor(p.x / SNAP), by = Math.floor(p.y / SNAP);
+        for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+                const list = buckets.get(`${bx + dx}:${by + dy}`);
+                if (!list) continue;
+                for (const i of list) {
+                    if (Math.hypot(verts[i].x - p.x, verts[i].y - p.y) <= SNAP) return i;
+                }
+            }
+        }
+        const id = verts.length;
+        verts.push({ x: p.x, y: p.y });
+        const k = bucketKey(p);
+        const list = buckets.get(k);
+        if (list) list.push(id);
+        else buckets.set(k, [id]);
+        return id;
+    };
+
+    const edges: [number, number][] = [];
+    const adj = new Map<number, number[]>();
+    const addAdj = (v: number, e: number) => {
+        const list = adj.get(v);
+        if (list) list.push(e);
+        else adj.set(v, [e]);
+    };
+
+    for (const [a, b] of segs) {
+        if (Math.hypot(a.x - b.x, a.y - b.y) < 1e-4) continue;
+        const ia = findVert(a), ib = findVert(b);
+        if (ia === ib) continue;
+        const ei = edges.length;
+        edges.push([ia, ib]);
+        addAdj(ia, ei);
+        addAdj(ib, ei);
+    }
+
+    const used = new Uint8Array(edges.length);
+    const loops: Pt[][] = [];
+
+    for (let start = 0; start < edges.length; start++) {
+        if (used[start]) continue;
+        used[start] = 1;
+        const [a, b] = edges[start];
+        const ids = [a, b];
+        let prevEdge = start;
+        let cur = b;
+        let closed = false;
+        for (let n = 0; n < edges.length; n++) {
+            const opts = adj.get(cur) ?? [];
+            let nextEdge = -1;
+            let nextVert = -1;
+            for (const ei of opts) {
+                if (used[ei] || ei === prevEdge) continue;
+                const [ea, eb] = edges[ei];
+                nextEdge = ei;
+                nextVert = ea === cur ? eb : ea;
+                break;
+            }
+            if (nextEdge < 0) break;
+            used[nextEdge] = 1;
+            ids.push(nextVert);
+            prevEdge = nextEdge;
+            cur = nextVert;
+            if (cur === a) {
+                closed = true;
+                break;
+            }
+        }
+        if (!closed || ids.length < 6) continue;
+        const pts = ids.map(i => verts[i]);
+        let jump = false;
+        for (let i = 1; i < pts.length; i++) {
+            if (Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y) > 2.2) {
+                jump = true;
+                break;
+            }
+        }
+        if (!jump) loops.push(pts);
+    }
+    return loops;
+}
+
+function resample(pts: Pt[], step: number): Pt[] {
+    if (pts.length < 2) return pts;
+    const out: Pt[] = [pts[0]];
+    let carry = 0;
+    for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i];
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const len = Math.hypot(dx, dy);
+        if (len < 1e-6) continue;
+        let d = step - carry;
+        while (d <= len) {
+            const t = d / len;
+            out.push({ x: a.x + dx * t, y: a.y + dy * t });
+            d += step;
+        }
+        carry = len - (d - step);
+    }
+    const last = pts[pts.length - 1];
+    const tail = out[out.length - 1];
+    if (Math.hypot(last.x - tail.x, last.y - tail.y) > step * 0.35) out.push(last);
+    return out;
+}
+
+function pathLength(pts: Pt[]) {
+    let len = 0;
+    for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    return len;
+}
+
+function wobbleLine(pts: Pt[], seed: number, amp: number): Pt[] {
+    return pts.map((p, i) => {
+        const n1 = fbm(p.x / (1.6 * WATER_U), p.y / (1.6 * WATER_U), seed);
+        const n2 = fbm(p.x / (1.6 * WATER_U), p.y / (1.6 * WATER_U), seed + 23);
+        const fade = pts.length < 3 ? 1 : Math.sin((i / (pts.length - 1)) * Math.PI);
+        return { x: p.x + n1 * amp * fade, y: p.y + n2 * amp * fade };
+    });
+}
+
+function strokeBank(ctx: CanvasRenderingContext2D, pts: Pt[], seed: number) {
+    if (pts.length < 2) return;
+    for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i];
+        const vary = 1 + 0.15 * fbm(((a.x + b.x) / 2) / (2.4 * WATER_U), ((a.y + b.y) / 2) / (2.4 * WATER_U), seed);
+        ctx.lineWidth = INKED_WATER.outlineWidth * vary;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+    }
+}
+
+function drawTaperedDash(ctx: CanvasRenderingContext2D, pts: Pt[], width: number) {
+    if (pts.length < 2) return;
+    const left: Pt[] = [];
+    const right: Pt[] = [];
+    const last = pts.length - 1;
+    for (let i = 0; i < pts.length; i++) {
+        const p0 = pts[Math.max(0, i - 1)];
+        const p1 = pts[Math.min(last, i + 1)];
+        const tx = p1.x - p0.x, ty = p1.y - p0.y;
+        const m = Math.hypot(tx, ty) || 1;
+        const nx = -ty / m, ny = tx / m;
+        const t = i / last;
+        const taper = Math.sin(Math.PI * t);
+        const hw = (width / 2) * Math.max(0.08, taper);
+        left.push({ x: pts[i].x + nx * hw, y: pts[i].y + ny * hw });
+        right.push({ x: pts[i].x - nx * hw, y: pts[i].y - ny * hw });
+    }
+    ctx.beginPath();
+    ctx.moveTo(left[0].x, left[0].y);
+    for (const p of left) ctx.lineTo(p.x, p.y);
+    for (let i = right.length - 1; i >= 0; i--) ctx.lineTo(right[i].x, right[i].y);
+    ctx.closePath();
+    ctx.fill();
+}
+
+function clipToWater(ctx: CanvasRenderingContext2D, loops: Pt[][]) {
+    ctx.beginPath();
+    for (const loop of loops) {
+        if (loop.length < 3) continue;
+        ctx.moveTo(loop[0].x, loop[0].y);
+        for (let i = 1; i < loop.length; i++) ctx.lineTo(loop[i].x, loop[i].y);
+        ctx.closePath();
+    }
+    ctx.clip("evenodd");
+}
+
+function inwardNormal(field: WaterField, x: number, y: number): Pt | null {
+    const e = 0.6;
+    const gx = field(x + e, y) - field(x - e, y);
+    const gy = field(x, y + e) - field(x, y - e);
+    const m = Math.hypot(gx, gy);
+    return m > 1e-4 ? { x: gx / m, y: gy / m } : null;
+}
+
+function isLakeBank(lakeField: WaterField, riverField: WaterField, x: number, y: number) {
+    return finite(lakeField(x, y)) >= finite(riverField(x, y)) - 0.4;
+}
+
+/**
+ * Paint rivers and lakes as one inked water body.
+ * Geometry comes from the supplied fields; this only changes the drawing.
+ */
+export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWaterPaint) {
+    const { w, h, field, lakeField, riverField, marshMask, seed, RES } = paint;
+    const rng = mulberry32(seed * 997 + 13);
+    const { grid, gw, gh } = buildFieldGrid(field, w, h, RES);
+    const fieldAt = (x: number, y: number) => sampleGrid(grid, gw, gh, x * RES, y * RES);
+
+    const mask = new Uint8Array(gw * gh);
+    for (let k = 0; k < grid.length; k++) mask[k] = grid[k] > 0 ? 1 : 0;
+    const bankDist = distanceToBank(mask, gw, gh, RES);
+    const bankAt = (x: number, y: number) => sampleGrid(bankDist, gw, gh, x * RES, y * RES);
+
+    const loops = marchingContours(grid, gw, gh, RES).map(loop => resample(loop, 0.18));
+
+    ctx.save();
+    ctx.scale(RES, RES);
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+
+    // 1a. Stroke the union banks, including island holes, before the fill.
+    ctx.strokeStyle = INKED_WATER.ink;
+    for (const loop of loops) {
+        strokeBank(ctx, loop, seed + 5);
+    }
+
+    // 1b/2. Fill the union on top of the stroke, leaving a 0.12U outline outside.
+    const W = Math.ceil(w * RES), H = Math.ceil(h * RES);
+    const img = ctx.createImageData(W, H);
+    const patches = makeLakePatches(lakeField, fieldAt, bankAt, w, h, seed, rng);
+
+    for (let j = 0; j < H; j++) {
+        for (let i = 0; i < W; i++) {
+            const x = (i + 0.5) / RES, y = (j + 0.5) / RES;
+            const f = fieldAt(x, y);
+            if (f <= 0) continue;
+            const marsh = marshMask(x, y);
+            if (marsh > 0.92) continue;
+
+            let r = 0, g = 0, b = 0, A = 0;
+            const over = (c: RGB, a: number) => {
+                if (a <= 0) return;
+                const outA = a + A * (1 - a);
+                r = (c[0] * a + r * A * (1 - a)) / outA;
+                g = (c[1] * a + g * A * (1 - a)) / outA;
+                b = (c[2] * a + b * A * (1 - a)) / outA;
+                A = outA;
+            };
+
+            if (f > 0) {
+                const lf = finite(lakeField(x, y));
+                const rf = finite(riverField(x, y));
+                let col: RGB;
+                if (lf > 0 && rf > 0) {
+                    col = mix(RIVER_RGB, LAKE_RGB, smooth(0, INKED_WATER.blend, lf));
+                } else if (lf > 0) {
+                    col = LAKE_RGB;
+                } else if (rf > 0 && lf > -INKED_WATER.blend) {
+                    col = mix(LAKE_RGB, RIVER_RGB, smooth(0, INKED_WATER.blend, -lf));
+                } else {
+                    col = rf > 0 ? RIVER_RGB : LAKE_RGB;
+                }
+                if (lf > 0) {
+                    for (const p of patches) {
+                        const d = Math.hypot(x - p.x, y - p.y) / p.r;
+                        const a = (1 - smooth(0.15, 1, d)) * 0.5;
+                        col = mix(col, p.dark ? LAKE_DARK_RGB : LAKE_LIGHT_RGB, a);
+                    }
+                }
+                over(col, clamp01(f * RES + 0.5) * (1 - marsh));
+            }
+
+            const k = (j * W + i) * 4;
+            img.data[k] = r;
+            img.data[k + 1] = g;
+            img.data[k + 2] = b;
+            img.data[k + 3] = A * 255;
+        }
+    }
+
+    ctx.restore();
+    ctx.drawImage(bitmapFrom(img), 0, 0);
+    ctx.save();
+    ctx.scale(RES, RES);
+
+    // 3. Current lines, clipped to water.
+    ctx.save();
+    if (loops.length) clipToWater(ctx, loops);
+    ctx.fillStyle = `rgba(${INK_RGB[0]},${INK_RGB[1]},${INK_RGB[2]},0.75)`;
+    drawCurrentLines(ctx, loops, fieldAt, lakeField, riverField, bankAt, rng, seed);
+    drawRiverBendDashes(ctx, riverField, lakeField, fieldAt, bankAt, w, h, rng, seed);
+    ctx.restore();
+
+    // 4. Open-water wavelets in lakes.
+    ctx.save();
+    if (loops.length) clipToWater(ctx, loops);
+    ctx.fillStyle = `rgba(${INK_RGB[0]},${INK_RGB[1]},${INK_RGB[2]},0.7)`;
+    drawWavelets(ctx, lakeField, fieldAt, bankAt, marshMask, w, h, rng, seed);
+    ctx.restore();
+
+    // 5. Island ripple arcs.
+    ctx.save();
+    if (loops.length) clipToWater(ctx, loops);
+    ctx.fillStyle = `rgba(${INK_RGB[0]},${INK_RGB[1]},${INK_RGB[2]},0.8)`;
+    drawIslandRipples(ctx, loops, fieldAt, bankAt, rng, seed);
+    ctx.restore();
+
+    // 6. Bank stipple on land.
+    ctx.fillStyle = INKED_WATER.ink;
+    drawStipple(ctx, loops, fieldAt, lakeField, riverField, rng, seed);
+
+    // 7. Reeds on lake banks.
+    ctx.strokeStyle = INKED_WATER.ink;
+    ctx.fillStyle = INKED_WATER.ink;
+    drawReeds(ctx, loops, fieldAt, lakeField, riverField, rng, seed);
+
+    ctx.restore();
+}
+
+function bitmapFrom(img: ImageData) {
+    const c = document.createElement("canvas");
+    c.width = img.width;
+    c.height = img.height;
+    c.getContext("2d")!.putImageData(img, 0, 0);
+    return c;
+}
+
+function makeLakePatches(
+    lakeField: WaterField,
+    fieldAt: WaterField,
+    bankAt: WaterField,
+    w: number,
+    h: number,
+    seed: number,
+    rng: () => number
+) {
+    const patches: { x: number; y: number; r: number; dark: boolean }[] = [];
+    const tries = 80;
+    for (let n = 0; n < tries && patches.length < 5; n++) {
+        const x = rng() * w, y = rng() * h;
+        if (finite(lakeField(x, y)) <= 0 || fieldAt(x, y) <= 0) continue;
+        if (bankAt(x, y) < 1.4 * WATER_U) continue;
+        if (patches.some(p => Math.hypot(p.x - x, p.y - y) < p.r * 0.7)) continue;
+        patches.push({
+            x, y,
+            r: (2.4 + rng() * 3.2) * WATER_U,
+            dark: rng() < 0.5,
+        });
+    }
+    void seed;
+    return patches;
+}
+
+function drawCurrentLines(
+    ctx: CanvasRenderingContext2D,
+    loops: Pt[][],
+    fieldAt: WaterField,
+    lakeField: WaterField,
+    riverField: WaterField,
+    bankAt: WaterField,
+    rng: () => number,
+    seed: number
+) {
+    for (const loop of loops) {
+        const pts = resample(loop, 0.18 * WATER_U);
+        walkOffsetDashes(ctx, pts, INKED_WATER.currentOffset, fieldAt, bankAt, rng, seed, 1);
+        const lakeish = pts.filter(p => isLakeBank(lakeField, riverField, p.x, p.y)).length > pts.length * 0.45;
+        if (lakeish) {
+            walkOffsetDashes(ctx, pts, INKED_WATER.lakeCurrentOffset, fieldAt, bankAt, rng, seed + 41, 0.5);
+        }
+    }
+}
+
+function walkOffsetDashes(
+    ctx: CanvasRenderingContext2D,
+    pts: Pt[],
+    offset: number,
+    fieldAt: WaterField,
+    bankAt: WaterField,
+    rng: () => number,
+    seed: number,
+    density: number
+) {
+    const shifted: (Pt | null)[] = pts.map(p => {
+        const n = inwardNormal(fieldAt, p.x, p.y);
+        if (!n) return null;
+        const q = { x: p.x + n.x * offset, y: p.y + n.y * offset };
+        if (fieldAt(q.x, q.y) <= 0) return null;
+        if (bankAt(q.x, q.y) < 0.8 * offset) return null;
+        return q;
+    });
+
+    let i = 0;
+    while (i < shifted.length) {
+        while (i < shifted.length && !shifted[i]) i++;
+        const start = i;
+        while (i < shifted.length && shifted[i]) i++;
+        const frag = shifted.slice(start, i).filter((p): p is Pt => !!p);
+        if (frag.length < 3) continue;
+        dashFragment(ctx, wobbleLine(frag, seed + start, INKED_WATER.wobble), rng, density);
+    }
+}
+
+function dashFragment(
+    ctx: CanvasRenderingContext2D,
+    pts: Pt[],
+    rng: () => number,
+    density: number
+) {
+    const total = pathLength(pts);
+    if (total < 0.8 * WATER_U) return;
+    let dist = rng() * 0.6 * WATER_U;
+    while (dist < total - 0.4 * WATER_U) {
+        if (density < 1 && rng() > density) {
+            dist += (0.8 + rng() * 2.2) * WATER_U;
+            continue;
+        }
+        const dashLen = (0.8 + rng() * 2.2) * WATER_U;
+        const gap = (0.3 + rng() * 1.2) * WATER_U;
+        if (dist + 0.8 * WATER_U > total) break;
+        const dash = sliceAlong(pts, dist, Math.min(total, dist + dashLen));
+        if (pathLength(dash) >= 0.8 * WATER_U) drawTaperedDash(ctx, dash, INKED_WATER.currentWidth);
+        dist += dashLen + gap;
+    }
+}
+
+function sliceAlong(pts: Pt[], from: number, to: number): Pt[] {
+    const out: Pt[] = [];
+    let walked = 0;
+    for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i];
+        const seg = Math.hypot(b.x - a.x, b.y - a.y);
+        const next = walked + seg;
+        if (next >= from && walked <= to && seg > 1e-6) {
+            const t0 = clamp01((from - walked) / seg);
+            const t1 = clamp01((to - walked) / seg);
+            if (out.length === 0) out.push({ x: a.x + (b.x - a.x) * t0, y: a.y + (b.y - a.y) * t0 });
+            out.push({ x: a.x + (b.x - a.x) * t1, y: a.y + (b.y - a.y) * t1 });
+        }
+        walked = next;
+        if (walked > to) break;
+    }
+    return out;
+}
+
+function drawRiverBendDashes(
+    ctx: CanvasRenderingContext2D,
+    riverField: WaterField,
+    lakeField: WaterField,
+    fieldAt: WaterField,
+    bankAt: WaterField,
+    w: number,
+    h: number,
+    rng: () => number,
+    seed: number
+) {
+    const step = 0.55 * WATER_U;
+    for (let y = step; y < h - step; y += step) {
+        for (let x = step; x < w - step; x += step) {
+            if (finite(riverField(x, y)) <= 0.15) continue;
+            if (finite(lakeField(x, y)) > 0.2) continue;
+            if (fieldAt(x, y) <= 0) continue;
+            const bank = bankAt(x, y);
+            if (bank < 0.28 * WATER_U || bank > 0.7 * WATER_U) continue;
+            const n = inwardNormal(fieldAt, x, y);
+            if (!n) continue;
+            const tx = -n.y, ty = n.x;
+            const bend = Math.abs(
+                fieldAt(x + tx * 1.2, y + ty * 1.2) - fieldAt(x - tx * 1.2, y - ty * 1.2)
+            );
+            if (bend < 0.55 || rng() > 0.08) continue;
+            const len = (0.7 + rng() * 0.7) * WATER_U;
+            const dash = wobbleLine(
+                [
+                    { x: x - tx * len * 0.5, y: y - ty * len * 0.5 },
+                    { x, y },
+                    { x: x + tx * len * 0.5, y: y + ty * len * 0.5 },
+                ],
+                seed + Math.floor(x * 10 + y),
+                INKED_WATER.wobble
+            );
+            drawTaperedDash(ctx, dash, INKED_WATER.currentWidth);
+        }
+    }
+}
+
+function drawWavelets(
+    ctx: CanvasRenderingContext2D,
+    lakeField: WaterField,
+    fieldAt: WaterField,
+    bankAt: WaterField,
+    marshMask: WaterField,
+    w: number,
+    h: number,
+    rng: () => number,
+    seed: number
+) {
+    let lakeArea = 0;
+    const step = 2;
+    for (let y = 0; y < h; y += step) {
+        for (let x = 0; x < w; x += step) {
+            if (finite(lakeField(x, y)) > 0 && marshMask(x, y) < 0.4) lakeArea += step * step;
+        }
+    }
+    const large = 55 * 55;
+    const groups = lakeArea > large * 2.2 ? 4 : lakeArea > large ? 3 : lakeArea > large * 0.45 ? 2 : 0;
+    const placed: Pt[] = [];
+    for (let g = 0; g < groups * 12 && placed.length < groups; g++) {
+        const x = rng() * w, y = rng() * h;
+        if (finite(lakeField(x, y)) <= 0 || fieldAt(x, y) <= 0) continue;
+        if (marshMask(x, y) > 0.3) continue;
+        if (bankAt(x, y) < INKED_WATER.waveletClear) continue;
+        if (placed.some(p => Math.hypot(p.x - x, p.y - y) < 6 * WATER_U)) continue;
+        placed.push({ x, y });
+        const stack = 2 + (rng() < 0.45 ? 1 : 0);
+        for (let s = 0; s < stack; s++) {
+            const len = (1 + rng()) * WATER_U;
+            const yy = y + (s - (stack - 1) / 2) * 0.38 * WATER_U;
+            const tilt = (rng() - 0.5) * 0.18;
+            drawWavelet(ctx, x, yy, len, tilt, seed + g * 17 + s);
+        }
+    }
+}
+
+function drawWavelet(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    len: number,
+    tilt: number,
+    seed: number
+) {
+    const pts: Pt[] = [];
+    const n = 10;
+    for (let i = 0; i <= n; i++) {
+        const t = i / n;
+        const px = x - len / 2 + len * t;
+        const py = y + Math.sin(t * Math.PI * 2) * 0.12 * WATER_U + tilt * (px - x);
+        pts.push({ x: px, y: py });
+    }
+    drawTaperedDash(ctx, wobbleLine(pts, seed, INKED_WATER.wobble), INKED_WATER.currentWidth);
+}
+
+function drawIslandRipples(
+    ctx: CanvasRenderingContext2D,
+    loops: Pt[][],
+    fieldAt: WaterField,
+    bankAt: WaterField,
+    rng: () => number,
+    seed: number
+) {
+    for (const loop of loops) {
+        if (!isIslandLoop(loop, fieldAt)) continue;
+        const pts = resample(loop, 0.2 * WATER_U);
+        if (pts.length < 8) continue;
+        const arcs = 1 + (rng() < 0.55 ? 1 : 0);
+        for (let a = 0; a < arcs; a++) {
+            const offset = (a === 0 ? 0.2 : 0.4) * WATER_U;
+            const start = Math.floor(rng() * pts.length);
+            const span = Math.max(6, Math.floor(pts.length * (0.18 + rng() * 0.22)));
+            const frag: Pt[] = [];
+            for (let i = 0; i < span; i++) {
+                const p = pts[(start + i) % pts.length];
+                const n = inwardNormal(fieldAt, p.x, p.y);
+                if (!n) continue;
+                const q = { x: p.x + n.x * offset, y: p.y + n.y * offset };
+                if (fieldAt(q.x, q.y) <= 0) continue;
+                if (bankAt(q.x, q.y) < 0.8 * offset) continue;
+                frag.push(q);
+            }
+            if (frag.length < 4) continue;
+            dashFragment(ctx, wobbleLine(frag, seed + a * 9, INKED_WATER.wobble), rng, 0.85);
+        }
+    }
+}
+
+function isIslandLoop(loop: Pt[], fieldAt: WaterField) {
+    let cx = 0, cy = 0;
+    for (const p of loop) {
+        cx += p.x;
+        cy += p.y;
+    }
+    cx /= loop.length;
+    cy /= loop.length;
+    return fieldAt(cx, cy) < 0;
+}
+
+function drawStipple(
+    ctx: CanvasRenderingContext2D,
+    loops: Pt[][],
+    fieldAt: WaterField,
+    lakeField: WaterField,
+    riverField: WaterField,
+    rng: () => number,
+    seed: number
+) {
+    void lakeField;
+    void riverField;
+    for (const loop of loops) {
+        const pts = resample(loop, 0.22 * WATER_U);
+        if (pts.length < 6) continue;
+        let i = 0;
+        while (i < pts.length) {
+            const clusterLen = (1 + rng() * 2) * WATER_U;
+            const prefer = bendBias(pts, i, fieldAt);
+            const take = rng() < 0.32 * prefer;
+            let walked = 0;
+            const start = i;
+            while (i < pts.length && walked < clusterLen) {
+                if (i > start) walked += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+                i++;
+            }
+            if (!take) {
+                i += Math.floor((1.2 + rng() * 2.4) * WATER_U / 0.22 / WATER_U);
+                continue;
+            }
+            for (let k = start; k < i && k < pts.length; k += 1 + Math.floor(rng() * 2)) {
+                const p = pts[k];
+                const n = inwardNormal(fieldAt, p.x, p.y);
+                if (!n) continue;
+                const out = 0.2 * WATER_U + rng() * 0.3 * WATER_U;
+                const x = p.x - n.x * out + (rng() - 0.5) * 0.12 * WATER_U;
+                const y = p.y - n.y * out + (rng() - 0.5) * 0.12 * WATER_U;
+                if (fieldAt(x, y) > 0) continue;
+                if (rng() < 0.55) {
+                    ctx.beginPath();
+                    ctx.arc(x, y, 0.035 * WATER_U + rng() * 0.025 * WATER_U, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    const len = (0.1 + rng() * 0.15) * WATER_U;
+                    const ang = Math.atan2(-n.y, -n.x) + (rng() - 0.5) * 0.7;
+                    const x2 = x + Math.cos(ang) * len;
+                    const y2 = y + Math.sin(ang) * len;
+                    if (fieldAt(x2, y2) > 0) continue;
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x2, y2);
+                    ctx.lineWidth = 0.045 * WATER_U;
+                    ctx.strokeStyle = INKED_WATER.ink;
+                    ctx.stroke();
+                }
+            }
+        }
+    }
+    void seed;
+}
+
+function bendBias(pts: Pt[], i: number, fieldAt: WaterField) {
+    const a = pts[Math.max(0, i - 2)];
+    const b = pts[i];
+    const c = pts[Math.min(pts.length - 1, i + 2)];
+    const v1x = b.x - a.x, v1y = b.y - a.y;
+    const v2x = c.x - b.x, v2y = c.y - b.y;
+    const cross = v1x * v2y - v1y * v2x;
+    const n = inwardNormal(fieldAt, b.x, b.y);
+    if (!n) return 1;
+    // Water on the left of travel: negative cross is an outward (convex) bend.
+    const waterLeft = (() => {
+        const tx = c.x - a.x, ty = c.y - a.y;
+        const m = Math.hypot(tx, ty) || 1;
+        return fieldAt(b.x - ty / m, b.y + tx / m) > 0;
+    })();
+    const outward = waterLeft ? cross < 0 : cross > 0;
+    return outward ? 1.7 : 0.55;
+}
+
+function drawReeds(
+    ctx: CanvasRenderingContext2D,
+    loops: Pt[][],
+    fieldAt: WaterField,
+    lakeField: WaterField,
+    riverField: WaterField,
+    rng: () => number,
+    seed: number
+) {
+    const lakeLoops = loops.filter(loop =>
+        loop.some(p => isLakeBank(lakeField, riverField, p.x, p.y) && !isIslandLoop(loop, fieldAt))
+    );
+    if (lakeLoops.length === 0) return;
+    const tufts = 2 + (rng() < 0.5 ? 1 : 0);
+    let placed = 0;
+    for (let t = 0; t < 40 && placed < tufts; t++) {
+        const loop = lakeLoops[Math.floor(rng() * lakeLoops.length)];
+        const p = loop[Math.floor(rng() * loop.length)];
+        if (!isLakeBank(lakeField, riverField, p.x, p.y)) continue;
+        if (isIslandLoop(loop, fieldAt)) continue;
+        placed++;
+        const blades = 5 + Math.floor(rng() * 5);
+        const prev = loop[Math.max(0, loop.indexOf(p) - 1)];
+        const next = loop[Math.min(loop.length - 1, loop.indexOf(p) + 1)];
+        let tx = next.x - prev.x, ty = next.y - prev.y;
+        const tm = Math.hypot(tx, ty) || 1;
+        tx /= tm;
+        ty /= tm;
+        for (let b = 0; b < blades; b++) {
+            const h = (0.5 + rng() * 0.5) * WATER_U;
+            const along = ((b / Math.max(1, blades - 1)) - 0.5) * 0.85 * WATER_U;
+            const x = p.x + tx * along;
+            const baseY = p.y + ty * along;
+            const lean = (rng() - 0.5) * 0.18 * WATER_U;
+            const pts = wobbleLine(
+                [
+                    { x, y: baseY },
+                    { x: x + lean * 0.4, y: baseY - h * 0.55 },
+                    { x: x + lean, y: baseY - h },
+                ],
+                seed + placed * 11 + b,
+                INKED_WATER.wobble * 0.6
+            );
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x, pts[0].y);
+            for (const q of pts) ctx.lineTo(q.x, q.y);
+            ctx.lineWidth = 0.05 * WATER_U;
+            ctx.lineCap = "round";
+            ctx.stroke();
+        }
+    }
+}

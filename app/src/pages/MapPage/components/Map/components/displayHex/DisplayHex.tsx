@@ -83,7 +83,7 @@ export default ({
                 />
 
                 {
-                    // Roads sit above lakes and marshes; rivers stay under the water.
+                    // Roads sit above lakes and marshes; rivers are painted with the water.
                     hexes.map((hex) => (
                         <DisplayPath
                             key={`${hex.id}-road`}
