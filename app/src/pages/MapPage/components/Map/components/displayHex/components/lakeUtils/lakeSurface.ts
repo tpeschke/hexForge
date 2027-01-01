@@ -145,11 +145,28 @@ export function makeInsideMap(
     hexesPerRow: number,
     offset: CenterOffset
 ) {
-    const polys = hexes.map(hex => {
+    const bucket = Math.max(HEX_W, HEX_H);
+    const cells = new Map<string, [number, number][][]>();
+    for (const hex of hexes) {
         const [ox, oy] = hexOrigin(hex.index, hexesPerRow);
-        return hexCorners(ox + offset.dx, oy + offset.dy);
-    });
-    return (mapX: number, mapY: number) => polys.some(poly => pointInPoly(mapX, mapY, poly));
+        const cx = ox + offset.dx, cy = oy + offset.dy;
+        const poly = hexCorners(cx, cy);
+        const key = `${Math.floor(cx / bucket)}:${Math.floor(cy / bucket)}`;
+        const list = cells.get(key);
+        if (list) list.push(poly);
+        else cells.set(key, [poly]);
+    }
+    return (mapX: number, mapY: number) => {
+        const gx = Math.floor(mapX / bucket), gy = Math.floor(mapY / bucket);
+        for (let y = gy - 1; y <= gy + 1; y++) {
+            for (let x = gx - 1; x <= gx + 1; x++) {
+                const list = cells.get(`${x}:${y}`);
+                if (!list) continue;
+                for (const poly of list) if (pointInPoly(mapX, mapY, poly)) return true;
+            }
+        }
+        return false;
+    };
 }
 
 function fingerprint(req: LakeSurfaceRequest) {
@@ -193,11 +210,14 @@ function remember(key: string, surface: LakeSurface) {
  * Lake color with shore-distance depth and painted-paper texture.
  * Cached by map geometry and seed so pan, zoom, and redraw stay stable.
  */
-export function getLakeSurface(req: LakeSurfaceRequest): LakeSurface {
+export async function getLakeSurface(
+    req: LakeSurfaceRequest,
+    yieldFn: () => Promise<void> = async () => {},
+): Promise<LakeSurface> {
     const key = fingerprint(req);
     const hit = cache.get(key);
     if (hit) return hit;
-    const surface = buildLakeSurface(req);
+    const surface = await buildLakeSurface(req, yieldFn);
     remember(key, surface);
     return surface;
 }
@@ -210,7 +230,10 @@ export function sampleLakeSurface(surface: LakeSurface, i: number, j: number): R
     return [surface.rgb[p], surface.rgb[p + 1], surface.rgb[p + 2]];
 }
 
-function buildLakeSurface(req: LakeSurfaceRequest): LakeSurface {
+async function buildLakeSurface(
+    req: LakeSurfaceRequest,
+    yieldFn: () => Promise<void>,
+): Promise<LakeSurface> {
     const { w, h, RES, seed, originX, originY, lakeField, riverField, insideMap } = req;
     const width = Math.ceil(w * RES);
     const height = Math.ceil(h * RES);
@@ -226,15 +249,15 @@ function buildLakeSurface(req: LakeSurfaceRequest): LakeSurface {
                 cover[k] = 1;
             }
         }
+        if (j > 0 && j % 32 === 0) await yieldFn();
     }
-
-    const dist = shoreDistance(lake, width, height, RES, (i, j) => {
+    const dist = await shoreDistance(lake, width, height, RES, (i, j) => {
         const x = (i + 0.5) / RES, y = (j + 0.5) / RES;
         if (lake[j * width + i]) return false;
         // River water is not land, and the map edge is not a shore.
         if (finite(riverField(x, y)) > 0) return false;
         return insideMap(originX + x, originY + y);
-    });
+    }, yieldFn);
 
     const depth = depthScale(lake, dist, width, height);
     const rgb = new Uint8ClampedArray(width * height * 3);
@@ -254,22 +277,24 @@ function buildLakeSurface(req: LakeSurfaceRequest): LakeSurface {
             rgb[p + 1] = col[1];
             rgb[p + 2] = col[2];
         }
+        if (j > 0 && j % 32 === 0) await yieldFn();
     }
 
-    if (req.images.blurs.length) applyMottling(rgb, lake, width, height, RES, originX, originY, seed, req.images.blurs);
-    if (req.images.textures.length) applyBrushStrokes(rgb, lake, width, height, RES, originX, originY, seed, req.images.textures);
-    applyGrain(rgb, lake, width, height, RES, originX, originY, seed);
+    if (req.images.blurs.length) await applyMottling(rgb, lake, width, height, RES, originX, originY, seed, req.images.blurs, yieldFn);
+    if (req.images.textures.length) await applyBrushStrokes(rgb, lake, width, height, RES, originX, originY, seed, req.images.textures, yieldFn);
+    await applyGrain(rgb, lake, width, height, RES, originX, originY, seed, yieldFn);
 
     return { width, height, rgb, cover };
 }
 
 /** Distance in map px to the nearest land seed. Off-map cells and river water are not seeds. */
-function shoreDistance(
+async function shoreDistance(
     lake: Uint8Array,
     width: number,
     height: number,
     RES: number,
-    isLand: (i: number, j: number) => boolean
+    isLand: (i: number, j: number) => boolean,
+    yieldFn: () => Promise<void>,
 ) {
     const inf = 1e6;
     const dist = new Float32Array(width * height);
@@ -278,6 +303,7 @@ function shoreDistance(
             const k = j * width + i;
             dist[k] = lake[k] ? inf : isLand(i, j) ? 0 : inf;
         }
+        if (j > 0 && j % 32 === 0) await yieldFn();
     }
 
     const at = (i: number, j: number) => dist[j * width + i];
@@ -295,6 +321,7 @@ function shoreDistance(
                 if (i > 0 && j > 0) set(i, j, at(i - 1, j - 1) + 1.414);
                 if (i + 1 < width && j > 0) set(i, j, at(i + 1, j - 1) + 1.414);
             }
+            if (j > 0 && j % 48 === 0) await yieldFn();
         }
         for (let j = height - 1; j >= 0; j--) {
             for (let i = width - 1; i >= 0; i--) {
@@ -304,6 +331,7 @@ function shoreDistance(
                 if (i + 1 < width && j + 1 < height) set(i, j, at(i + 1, j + 1) + 1.414);
                 if (i > 0 && j + 1 < height) set(i, j, at(i - 1, j + 1) + 1.414);
             }
+            if (j % 48 === 0) await yieldFn();
         }
     }
 
@@ -358,7 +386,41 @@ function stampLayer(width: number, height: number) {
     return { canvas, ctx: canvas.getContext("2d")! };
 }
 
-function forEachStamp(
+let stampScratch: HTMLCanvasElement | null = null;
+
+/** Blur one stamp on a small canvas, then place it. Same transform order as the old full-canvas stamp. */
+function drawBlurredStamp(
+    dest: CanvasRenderingContext2D,
+    image: HTMLImageElement,
+    cx: number,
+    cy: number,
+    dw: number,
+    dh: number,
+    rotate: number,
+    flip: boolean,
+    blurPx: number,
+    alpha: number,
+) {
+    const pad = Math.ceil(blurPx * 3) + 2;
+    const span = Math.ceil(Math.hypot(dw, dh)) + pad * 2;
+    if (!stampScratch) stampScratch = document.createElement("canvas");
+    if (stampScratch.width !== span || stampScratch.height !== span) {
+        stampScratch.width = span;
+        stampScratch.height = span;
+    }
+    const ctx = stampScratch.getContext("2d")!;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, span, span);
+    ctx.translate(span / 2, span / 2);
+    ctx.rotate(rotate);
+    if (flip) ctx.scale(-1, 1);
+    ctx.filter = `blur(${blurPx}px)`;
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(image, -dw / 2, -dh / 2, dw, dh);
+    dest.drawImage(stampScratch, cx - span / 2, cy - span / 2);
+}
+
+async function forEachStamp(
     wPx: number,
     hPx: number,
     RES: number,
@@ -366,25 +428,29 @@ function forEachStamp(
     originY: number,
     cell: number,
     seed: number,
-    visit: (mapX: number, mapY: number, rand: (n: number) => number) => void
+    visit: (mapX: number, mapY: number, rand: (n: number) => number) => void,
+    yieldFn: () => Promise<void>,
 ) {
     const mapW = wPx / RES, mapH = hPx / RES;
     const x0 = Math.floor((originX - cell) / cell);
     const y0 = Math.floor((originY - cell) / cell);
     const x1 = Math.ceil((originX + mapW + cell) / cell);
     const y1 = Math.ceil((originY + mapH + cell) / cell);
+    let stamps = 0;
     for (let gy = y0; gy <= y1; gy++) {
         for (let gx = x0; gx <= x1; gx++) {
             const rand = (n: number) => hash(gx, gy, seed + n * 19);
             const mapX = (gx + rand(1)) * cell;
             const mapY = (gy + rand(2)) * cell;
             visit(mapX, mapY, rand);
+            stamps++;
+            if (stamps % 6 === 0) await yieldFn();
         }
     }
 }
 
 /** Soft blotches from the land blur shapes, 6W to 10W across, at 3% lightness. */
-function applyMottling(
+async function applyMottling(
     rgb: Uint8ClampedArray,
     lake: Uint8Array,
     width: number,
@@ -393,13 +459,14 @@ function applyMottling(
     originX: number,
     originY: number,
     seed: number,
-    blurs: HTMLImageElement[]
+    blurs: HTMLImageElement[],
+    yieldFn: () => Promise<void>,
 ) {
     const light = stampLayer(width, height);
     const dark = stampLayer(width, height);
     const cell = 8 * W;
 
-    forEachStamp(width, height, RES, originX, originY, cell, seed + 811, (mapX, mapY, rand) => {
+    await forEachStamp(width, height, RES, originX, originY, cell, seed + 811, (mapX, mapY, rand) => {
         const image = blurs[Math.floor(rand(3) * blurs.length) % blurs.length];
         const size = (6 + rand(4) * 4) * W * RES;
         const aspect = image.naturalHeight / Math.max(1, image.naturalWidth);
@@ -408,15 +475,19 @@ function applyMottling(
         const cx = (mapX - originX) * RES;
         const cy = (mapY - originY) * RES;
         const ctx = rand(5) < 0.5 ? light.ctx : dark.ctx;
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(rand(6) * Math.PI * 2);
-        if (rand(7) < 0.5) ctx.scale(-1, 1);
-        ctx.filter = `blur(${(0.55 + rand(8) * 0.35) * W * RES}px)`;
-        ctx.globalAlpha = 0.7;
-        ctx.drawImage(image, -dw / 2, -dh / 2, dw, dh);
-        ctx.restore();
-    });
+        drawBlurredStamp(
+            ctx,
+            image,
+            cx,
+            cy,
+            dw,
+            dh,
+            rand(6) * Math.PI * 2,
+            rand(7) < 0.5,
+            (0.55 + rand(8) * 0.35) * W * RES,
+            0.7,
+        );
+    }, yieldFn);
 
     const lightA = light.ctx.getImageData(0, 0, width, height).data;
     const darkA = dark.ctx.getImageData(0, 0, width, height).data;
@@ -433,7 +504,7 @@ function applyMottling(
 }
 
 /** Short texture strokes, kept roughly horizontal, at 6% to 8% opacity. */
-function applyBrushStrokes(
+async function applyBrushStrokes(
     rgb: Uint8ClampedArray,
     lake: Uint8Array,
     width: number,
@@ -442,13 +513,14 @@ function applyBrushStrokes(
     originX: number,
     originY: number,
     seed: number,
-    textures: HTMLImageElement[]
+    textures: HTMLImageElement[],
+    yieldFn: () => Promise<void>,
 ) {
     const light = stampLayer(width, height);
     const dark = stampLayer(width, height);
     const cell = 2.4 * W;
 
-    forEachStamp(width, height, RES, originX, originY, cell, seed + 1201, (mapX, mapY, rand) => {
+    await forEachStamp(width, height, RES, originX, originY, cell, seed + 1201, (mapX, mapY, rand) => {
         if (rand(3) < 0.28) return;
         const image = textures[Math.floor(rand(4) * textures.length) % textures.length];
         // Scale the stamp so the marks inside it land near 1W–3W long and about 0.2W wide.
@@ -458,15 +530,19 @@ function applyBrushStrokes(
         const cy = (mapY - originY) * RES;
         const tilt = ((rand(7) - 0.5) * 16 * Math.PI) / 180;
         const ctx = rand(9) < 0.5 ? light.ctx : dark.ctx;
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(tilt);
-        if (rand(8) < 0.5) ctx.scale(-1, 1);
-        ctx.filter = `blur(${0.04 * W * RES}px)`;
-        ctx.globalAlpha = 0.06 + rand(10) * 0.02;
-        ctx.drawImage(image, -dw / 2, -dh / 2, dw, dh);
-        ctx.restore();
-    });
+        drawBlurredStamp(
+            ctx,
+            image,
+            cx,
+            cy,
+            dw,
+            dh,
+            tilt,
+            rand(8) < 0.5,
+            0.04 * W * RES,
+            0.06 + rand(10) * 0.02,
+        );
+    }, yieldFn);
 
     const lightA = light.ctx.getImageData(0, 0, width, height).data;
     const darkA = dark.ctx.getImageData(0, 0, width, height).data;
@@ -485,7 +561,7 @@ function applyBrushStrokes(
 }
 
 /** Fine paper grain, 1 to 2 map pixels, lightness varied by 2%. */
-function applyGrain(
+async function applyGrain(
     rgb: Uint8ClampedArray,
     lake: Uint8Array,
     width: number,
@@ -493,7 +569,8 @@ function applyGrain(
     RES: number,
     originX: number,
     originY: number,
-    seed: number
+    seed: number,
+    yieldFn: () => Promise<void>,
 ) {
     for (let j = 0; j < height; j++) {
         for (let i = 0; i < width; i++) {
@@ -510,5 +587,6 @@ function applyGrain(
             rgb[p + 1] = shifted[1];
             rgb[p + 2] = shifted[2];
         }
+        if (j > 0 && j % 32 === 0) await yieldFn();
     }
 }

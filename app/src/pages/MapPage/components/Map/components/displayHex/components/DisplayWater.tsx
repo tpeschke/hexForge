@@ -8,6 +8,7 @@ import { paintLake } from "./lakeUtils/lakeRender";
 import { paintInkedWater, paintMarshRiver, warpWaterField, type WaterField } from "./lakeUtils/inkedWater";
 import { loadLakeTextureImages } from "./lakeUtils/waterBlur";
 import { makeInsideMap, type LakeTextureImages } from "./lakeUtils/lakeSurface";
+import { cachedRaster, rasterizeField, rememberRaster, yieldToFrame } from "./lakeUtils/waterRaster";
 import {
     groupWaterBodies,
     lakeSourcesFrom,
@@ -30,6 +31,14 @@ interface Props {
 
 const RES = 3;
 const MARSH_RES = 2;
+
+/** One water body paints at a time so the loading overlay can keep updating. */
+let waterPaintTail = Promise.resolve();
+function enqueueWaterPaint(task: () => Promise<void>) {
+    const run = waterPaintTail.then(task, task);
+    waterPaintTail = run.then(() => {}, () => {});
+    return run;
+}
 const NUDGE_X = 0;
 const NUDGE_Y = 0;
 
@@ -87,27 +96,48 @@ export default ({ hexes, hexesPerRow, renderSeed = 0, marshColors }: Props) => {
         [waterHexes]
     );
 
-    const prepared = useMemo(() => {
-        if (!offset) return [] as PreparedLake[];
-        return lakeSourcesFrom(lakes, landmarkLakes, marshIds).map(src => {
-            if (src.kind === "pond" && src.pond) {
-                return {
-                    ...src,
-                    field: makeLandmarkLakeField(src.pond, { seed: renderSeed }),
-                    marshMask: () => 0,
-                };
+    const [prepared, setPrepared] = useState<PreparedLake[] | null>(null);
+
+    useEffect(() => {
+        let live = true;
+        if (!offset) {
+            setPrepared(null);
+            return;
+        }
+        setPrepared(null);
+        const sources = lakeSourcesFrom(lakes, landmarkLakes, marshIds);
+        (async () => {
+            // Let the map commit and the overlay leave "Generating map data"
+            // before the lake fields start.
+            await yieldToFrame();
+            if (!live) return;
+            const built: PreparedLake[] = [];
+            for (const src of sources) {
+                if (!live) return;
+                if (src.kind === "pond" && src.pond) {
+                    built.push({
+                        ...src,
+                        field: makeLandmarkLakeField(src.pond, { seed: renderSeed }),
+                        marshMask: () => 0,
+                    });
+                } else {
+                    const marshLake = src.lake.polys.length > 0 && src.lake.marshPolys.length === src.lake.polys.length;
+                    const shape = { seed: renderSeed, yieldToFrame };
+                    built.push({
+                        ...src,
+                        // Marsh water stayed on the inset wetland shore. Lake outlines
+                        // spill farther into neighbouring land and read as extra water.
+                        field: marshLake
+                            ? await makeMarshField(src.lake, shape)
+                            : await makeLakeField(src.lake, shape),
+                        marshMask: makeMarshMask(src.lake),
+                    });
+                }
+                await yieldToFrame();
             }
-            const marshLake = src.lake.polys.length > 0 && src.lake.marshPolys.length === src.lake.polys.length;
-            return {
-                ...src,
-                // Marsh water stayed on the inset wetland shore. Lake outlines
-                // spill farther into neighbouring land and read as extra water.
-                field: marshLake
-                    ? makeMarshField(src.lake, { seed: renderSeed })
-                    : makeLakeField(src.lake, { seed: renderSeed }),
-                marshMask: makeMarshMask(src.lake),
-            };
-        });
+            if (live) setPrepared(built);
+        })();
+        return () => { live = false; };
     }, [offset, lakes, landmarkLakes, marshIds, renderSeed]);
 
     const [lakeImages, setLakeImages] = useState<LakeTextureImages | null>(null);
@@ -129,8 +159,8 @@ export default ({ hexes, hexesPerRow, renderSeed = 0, marshColors }: Props) => {
     );
 
     const bodies = useMemo(() => {
-        if (!offset) return [] as WaterBody[];
-        const byKey = new Map(prepared.map(p => [`${p.kind}${p.id}`, p]));
+        if (!offset || !prepared) return [] as WaterBody[];
+        const byKey = new Map((prepared ?? []).map(p => [`${p.kind}${p.id}`, p]));
         return groupWaterBodies(
             prepared,
             hexes,
@@ -142,9 +172,9 @@ export default ({ hexes, hexesPerRow, renderSeed = 0, marshColors }: Props) => {
     }, [offset, prepared, hexes, hexesPerRow, renderSeed]);
 
     useEffect(() => {
-        if (!sealStep || !offset) return;
+        if (!sealStep || prepared === null) return;
         sealStep("water");
-    }, [sealStep, offset, bodies.length]);
+    }, [sealStep, prepared, bodies.length]);
 
     return (
         <>
@@ -152,7 +182,7 @@ export default ({ hexes, hexesPerRow, renderSeed = 0, marshColors }: Props) => {
                 <WaterBodyCanvas
                     key={body.id}
                     body={body}
-                    prepared={prepared}
+                    prepared={prepared ?? []}
                     renderSeed={renderSeed}
                     marshColors={marshColors}
                     lakeImages={lakeImages}
@@ -190,9 +220,13 @@ function WaterBodyCanvas({
         const canvas = ref.current;
         if (!canvas) return;
         if (!body.marshOnly && (!lakeImages || !insideMap)) return;
+        let live = true;
         const ctx = canvas.getContext("2d")!;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
+        setPainted(false);
 
+        enqueueWaterPaint(async () => {
+        if (!live) return;
         if (body.marshOnly && body.lakes.length === 1) {
             const src = prepared.find(p => p.kind === body.lakes[0].kind && p.id === body.lakes[0].id);
             if (src) {
@@ -210,6 +244,7 @@ function WaterBodyCanvas({
                     "marsh"
                 );
             }
+            if (!live) return;
             invalidateCanvasMask(canvas);
             setPainted(true);
             return;
@@ -240,19 +275,27 @@ function WaterBodyCanvas({
             return best;
         };
         const seed = renderSeed * 7919 + hashId(body.id);
-        const warpedLake = warpWaterField(lakeField, seed);
+        const cacheKey = `${body.id}|${seed}|${body.w}|${body.h}|${res}|${lakePaintKey(lakes)}|${body.rivers.lines.length}`;
+        let warpedLake = cachedRaster(`${cacheKey}|warp`);
+        if (!warpedLake) {
+            warpedLake = await rasterizeField(warpWaterField(lakeField, seed), body.w, body.h, 1, yieldToFrame);
+            rememberRaster(`${cacheKey}|warp`, warpedLake);
+        }
+        if (!live) return;
         // Narrow rings around islands are channels. Rebuild those shores as
         // rivers before mouths and lake paint see the field.
         const channels = rebuildIslandChannels(warpedLake, body.w, body.h, seed);
         const lakeShore = channels.field;
+        const marshGrid = await rasterizeField(marshMask, body.w, body.h, 1, yieldToFrame);
+        if (!live) return;
         // Marshes are wet ground, not a lake shore. Rivers keep going through them.
         // Keep the hidden marsh value on the same scale as a shore distance so
         // mouth snapping cannot jump across the map.
-        const openWater: WaterField = (x, y) => (marshMask(x, y) > 0.22 ? -8 : lakeShore(x, y));
+        const openWater: WaterField = (x, y) => (marshGrid(x, y) > 0.22 ? -8 : lakeShore(x, y));
         const ends = localEnds(body.ends, body.x, body.y);
         const mouthEnds: RiverEndContext = {
             ...ends,
-            reachesLake: (x, y) => marshMask(x, y) <= 0.22 && ends.reachesLake(x, y),
+            reachesLake: (x, y) => marshGrid(x, y) <= 0.22 && ends.reachesLake(x, y),
         };
         // Cut against the drawn lake shore, then flare each mouth.
         const preparedMouths = prepareLakeMouths(body.rivers.chains, openWater, mouthEnds);
@@ -262,29 +305,35 @@ function WaterBodyCanvas({
             preparedMouths.mouths,
             makeRiverChainField(preparedMouths.chains)
         );
-        const riverField: WaterField = (x, y) => Math.max(mouthRiver(x, y), channels.riverField(x, y));
+        const riverRaw: WaterField = (x, y) => Math.max(mouthRiver(x, y), channels.riverField(x, y));
+        const riverField = await rasterizeField(riverRaw, body.w, body.h, 1 / res, yieldToFrame);
+        const channelWeight = await rasterizeField(channels.weight, body.w, body.h, 1 / res, yieldToFrame);
+        const lakePaint = await rasterizeField(channels.lakeField, body.w, body.h, 1 / res, yieldToFrame);
+        if (!live) return;
         const riverChains = preparedMouths.chains.concat(channels.chains);
         // Rivers are already smoothed and meandered; warping them again would
         // pull the banks off the drawn chain.
         const combined: WaterField = (x, y) => Math.max(lakeShore(x, y), riverField(x, y));
+        const combinedGrid = await rasterizeField(combined, body.w, body.h, 1 / res, yieldToFrame);
+        if (!live) return;
 
-        paintInkedWater(ctx, {
+        await paintInkedWater(ctx, {
             w: body.w,
             h: body.h,
-            field: combined,
-            lakeField: channels.lakeField,
+            field: combinedGrid,
+            lakeField: lakePaint,
             riverField,
             riverChains,
             mouths: preparedMouths.mouths,
-            channelWeight: channels.weight,
-            marshMask,
+            channelWeight,
+            marshMask: marshGrid,
             seed,
             RES: res,
             originX: body.x,
             originY: body.y,
             insideMap: insideMap ?? undefined,
             lakeImages: lakeImages ?? { blurs: [], textures: [] },
-        });
+        }, yieldToFrame);
 
         const hasMarsh = lakes.some(l => l.kind === "lake" && l.lake.marshPolys.length > 0);
         if (hasMarsh) {
@@ -320,13 +369,16 @@ function WaterBodyCanvas({
                 riverChains,
                 channels.lakeField,
                 preparedMouths.mouths,
-                marshMask,
+                marshGrid,
                 seed
             );
         }
 
+        if (!live) return;
         invalidateCanvasMask(canvas);
         setPainted(true);
+        });
+        return () => { live = false; };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [body, prepared, renderSeed, colorKey, lakeImages, insideMap]);
 
@@ -361,6 +413,29 @@ function localEnds(ends: RiverEndContext, ox: number, oy: number): RiverEndConte
         tapersAt: (x, y) => ends.tapersAt(x + ox, y + oy),
         onWaterTile: (x, y) => ends.onWaterTile(x + ox, y + oy),
     };
+}
+
+function lakePaintKey(lakes: PreparedLake[]) {
+    return lakes.map(lake => {
+        const coast = Object.entries(lake.lake.outline?.coast ?? {})
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([key, state]) => `${key}:${state}`)
+            .join(",");
+        const islands = lake.lake.islands
+            .map(island => `${island.center[0].toFixed(1)},${island.center[1].toFixed(1)},${island.roughness}`)
+            .join(";");
+        return [
+            lake.kind,
+            lake.id,
+            lake.lake.hexIds.join("."),
+            lake.lake.islands.length,
+            lake.lake.islandMasses.length,
+            lake.lake.archipelagos.length,
+            lake.lake.marshPolys.length,
+            islands,
+            coast,
+        ].join("/");
+    }).join("|");
 }
 
 function hashId(id: string) {

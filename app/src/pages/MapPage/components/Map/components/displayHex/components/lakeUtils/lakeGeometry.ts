@@ -218,6 +218,10 @@ const edgeKey = (a: Pt, b: Pt) => `${Math.round(a[0] + b[0])},${Math.round(a[1] 
 
 const outlineCache = new WeakMap<Lake, { seed: number; loops: Pt[][]; path: string; grid: Float32Array; gw: number; gh: number }>();
 
+async function pauseBand(j: number, yieldFn?: () => Promise<void>, band = 16) {
+    if (yieldFn && j > 0 && j % band === 0) await yieldFn();
+}
+
 /** Even-odd scanline fill of the outline loops. */
 function fillLoops(loops: Pt[][], gw: number, gh: number) {
     const inside = new Uint8Array(gw * gh);
@@ -289,15 +293,15 @@ function shoreDistance(inside: Uint8Array, gw: number, gh: number) {
 }
 
 /** Outline loops in lake-local pixels, cached until the lake object or seed changes. */
-export function lakeOutline(lake: Lake, seed: number) {
+export async function lakeOutline(lake: Lake, seed: number, yieldFn?: () => Promise<void>) {
     const hit = outlineCache.get(lake);
     if (hit && hit.seed === seed) return hit;
     const src = lake.outline ?? { water: [], coast: {}, rivers: [], shiftX: 0, shiftY: 0 };
     const loops = (src.water.length
-        ? buildLakeLoops(
+        ? await buildLakeLoops(
             src.water,
             (q, r, edge) => src.coast[`${q},${r},${edge}`] ?? "mid",
-            { R: HEX_W, seed, rivers: src.rivers },
+            { R: HEX_W, seed, rivers: src.rivers, yieldFn },
         )
         : []
     ).map(loop => loop.map(([x, y]) => [x + src.shiftX, y + src.shiftY] as Pt));
@@ -698,6 +702,52 @@ function distToSeg(px: number, py: number, { a, b }: Edge) {
     return Math.hypot(px - (a[0] + t * dx), py - (a[1] + t * dy));
 }
 
+type Box = { minX: number; minY: number; maxX: number; maxY: number };
+
+function polyBounds(poly: Pt[]): Box {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const [x, y] of poly) {
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+    }
+    return { minX, minY, maxX, maxY };
+}
+
+function polysBounds(polys: Pt[][], pad: number): Box {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const poly of polys) {
+        for (const [x, y] of poly) {
+            if (x < minX) minX = x;
+            if (y < minY) minY = y;
+            if (x > maxX) maxX = x;
+            if (y > maxY) maxY = y;
+        }
+    }
+    return { minX: minX - pad, minY: minY - pad, maxX: maxX + pad, maxY: maxY + pad };
+}
+
+function inBox(x: number, y: number, box: Box) {
+    return x >= box.minX && x <= box.maxX && y >= box.minY && y <= box.maxY;
+}
+
+function anyPolyContains(x: number, y: number, polys: Pt[][], bounds: Box[]) {
+    for (let n = 0; n < polys.length; n++) {
+        if (!inBox(x, y, bounds[n])) continue;
+        if (inPoly(x, y, polys[n])) return true;
+    }
+    return false;
+}
+
+/** World radius outside which this blob cannot be land, plus `pad`. */
+function blobInfluence(b: IslandBlob, pad: number) {
+    const radial = 1 + Math.abs(b.a1) + Math.abs(b.a2) + Math.abs(b.a3) + 0.94 * b.noiseAmp;
+    const stretch = Math.max(b.sx, b.sy);
+    const warp = b.r0 * (0.16 + b.noiseAmp) * 0.94 * Math.SQRT2;
+    return b.r0 * stretch * radial + warp + 0.94 * Math.abs(b.shore) + pad + 12;
+}
+
 /** Flat-to-flat size of one hex — max fjord depth at roughness 10. */
 const HEX_DEPTH = HEX_H * 2;
 
@@ -960,6 +1010,8 @@ export interface LakeShapeOptions {
     islandMassGap?: number;
     /** Water ring inside land-facing hex edges for large island masses. */
     islandMassLandMargin?: number;
+    /** Lets the loading overlay paint between row bands. */
+    yieldToFrame?: () => Promise<void>;
 }
 
 /** One land blob used to carve an island (or a satellite) out of water. */
@@ -1016,7 +1068,7 @@ function sampleGrid(grid: Float32Array, gw: number, gh: number, x: number, y: nu
 }
 
 /** > 0 means water. Coordinates are relative to the lake's bounding box. */
-export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
+export async function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     const islandRadius = opts.islandRadius ?? 10.5;
     // Water margin from the (warped) exterior. Soft overhang + deep fjords
     // break the hex silhouette; the gap corridor still keeps strokes apart.
@@ -1026,7 +1078,7 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     const islandMassGap = opts.islandMassGap ?? 8;
     const seed = (opts.seed ?? 0) * 7919 + lake.id + 1;
     const outlineSeed = opts.seed ?? 0;
-    const outline = lakeOutline(lake, outlineSeed);
+    const outline = await lakeOutline(lake, outlineSeed, opts.yieldToFrame);
     const gw = outline.gw, gh = outline.gh;
 
     const pushIslandBlob = (
@@ -1616,18 +1668,33 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         return Math.max(coast, core, sealed);
     };
 
+    const islandPad = islandMassBlur * 2 + 16;
+    const massReach = islandMasses.map(m => polysBounds(m.polys, 180));
+
     /** Large Island / single-Island land (heavy blur). Archipelago is separate. */
     const rawIslandLand = (x: number, y: number) => {
-        let land = -Infinity;
-        for (const blob of islandBlobs) {
+        const gi = Math.max(0, Math.min(gw - 1, Math.round(x)));
+        const gj = Math.max(0, Math.min(gh - 1, Math.round(y)));
+        const depth = Math.max(8, outline.grid[gj * gw + gi]) + islandPad;
+        let land = -1e6;
+        let hit = false;
+        for (let n = 0; n < islandBlobs.length; n++) {
+            const blob = islandBlobs[n];
+            const dx = x - blob.cx, dy = y - blob.cy;
+            const reach = blobInfluence(blob, depth);
+            if (dx * dx + dy * dy > reach * reach) continue;
             land = Math.max(land, blobEdge(x, y, blob));
+            hit = true;
         }
         for (let m = 0; m < islandMasses.length; m++) {
+            if (!inBox(x, y, massReach[m])) continue;
             land = Math.max(
                 land,
                 massLand(x, y, islandMasses[m], massMeta[m], seed + 4400 * (m + 1))
             );
+            hit = true;
         }
+        if (!hit) return land;
         let gapDist = Infinity;
         for (const mass of islandMasses) {
             for (const e of mass.gapEdges) {
@@ -1649,11 +1716,20 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     /** Archipelago islets only — thinner land margin, light blur later. */
     const archipelagoLandMargin = 6.5;
     const rawArchipelagoLand = (x: number, y: number) => {
-        let land = -Infinity;
-        for (const blob of archipelagoBlobs) {
+        const gi = Math.max(0, Math.min(gw - 1, Math.round(x)));
+        const gj = Math.max(0, Math.min(gh - 1, Math.round(y)));
+        const depth = Math.max(8, outline.grid[gj * gw + gi]) + islandPad;
+        let land = -1e6;
+        let hit = false;
+        for (let n = 0; n < archipelagoBlobs.length; n++) {
+            const blob = archipelagoBlobs[n];
+            const dx = x - blob.cx, dy = y - blob.cy;
+            const reach = blobInfluence(blob, depth);
+            if (dx * dx + dy * dy > reach * reach) continue;
             land = Math.max(land, blobEdge(x, y, blob));
+            hit = true;
         }
-        if (!Number.isFinite(land)) return land;
+        if (!hit) return land;
 
         let gapDist = Infinity;
         let archLandDist = Infinity;
@@ -1698,6 +1774,7 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                 for (let i = 0; i < gw; i++) {
                     rawLand[j * gw + i] = rawIslandLand(i, j);
                 }
+                await pauseBand(j, opts.yieldToFrame);
             }
             const blurredMain =
                 islandMassBlur > 0
@@ -1714,6 +1791,7 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                 for (let i = 0; i < gw; i++) {
                     rawArch[j * gw + i] = rawArchipelagoLand(i, j);
                 }
+                await pauseBand(j, opts.yieldToFrame);
             }
             const blurredArch =
                 archipelagoBlur > 0
@@ -1763,6 +1841,7 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                         );
                     }
                 }
+                await pauseBand(j, opts.yieldToFrame);
             }
         }
 
@@ -1794,7 +1873,7 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
 }
 
 /** Marsh-only wetland field from the inset shore generator. > 0 means wet. */
-export function makeMarshField(lake: Lake, opts: LakeShapeOptions = {}) {
+export async function makeMarshField(lake: Lake, opts: LakeShapeOptions = {}) {
     const inset = opts.inset ?? 9;
     const channel = opts.channelRadius ?? 13;
     const channelWobble = opts.channelWobble ?? 3;
@@ -1838,23 +1917,78 @@ export function makeMarshField(lake: Lake, opts: LakeShapeOptions = {}) {
     const smoothChance =
         opts.smoothChance ?? (peakShoreRoughness >= 8 ? 0 : meanLake.smoothChance);
 
-    const nearestShore = (x: number, y: number) => {
+    const lakePolyBounds = lake.polys.map(polyBounds);
+    const shoreBucket = 28;
+    let shoreMinX = Infinity, shoreMinY = Infinity, shoreMaxX = -Infinity, shoreMaxY = -Infinity;
+    for (const e of lake.shoreEdges) {
+        shoreMinX = Math.min(shoreMinX, e.a[0], e.b[0]);
+        shoreMinY = Math.min(shoreMinY, e.a[1], e.b[1]);
+        shoreMaxX = Math.max(shoreMaxX, e.a[0], e.b[0]);
+        shoreMaxY = Math.max(shoreMaxY, e.a[1], e.b[1]);
+    }
+    if (!Number.isFinite(shoreMinX)) {
+        shoreMinX = 0; shoreMinY = 0; shoreMaxX = lake.w; shoreMaxY = lake.h;
+    }
+    const shoreCols = Math.max(1, Math.ceil((shoreMaxX - shoreMinX) / shoreBucket) + 3);
+    const shoreRows = Math.max(1, Math.ceil((shoreMaxY - shoreMinY) / shoreBucket) + 3);
+    const shoreX0 = shoreMinX - shoreBucket;
+    const shoreY0 = shoreMinY - shoreBucket;
+    const shoreCells: number[][] = Array.from({ length: shoreCols * shoreRows }, () => []);
+    for (let n = 0; n < lake.shoreEdges.length; n++) {
+        const e = lake.shoreEdges[n];
+        const gx0 = Math.max(0, Math.floor((Math.min(e.a[0], e.b[0]) - shoreX0) / shoreBucket));
+        const gx1 = Math.min(shoreCols - 1, Math.floor((Math.max(e.a[0], e.b[0]) - shoreX0) / shoreBucket));
+        const gy0 = Math.max(0, Math.floor((Math.min(e.a[1], e.b[1]) - shoreY0) / shoreBucket));
+        const gy1 = Math.min(shoreRows - 1, Math.floor((Math.max(e.a[1], e.b[1]) - shoreY0) / shoreBucket));
+        for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) shoreCells[gy * shoreCols + gx].push(n);
+    }
+    const shoreStamp = new Uint32Array(Math.max(1, lake.shoreEdges.length));
+    let shoreGen = 1;
+
+    const nearestShoreIndex = (x: number, y: number) => {
         let best = Infinity;
-        let edge: ShoreEdge | null = null;
-        let roughness: CoastlineRoughness = DEFAULT_COASTLINE;
-        let outwardRoom = 0;
-        let waterReach = 0.4;
-        for (const e of lake.shoreEdges) {
-            const d = distToSeg(x, y, e);
-            if (d < best) {
-                best = d;
-                edge = e;
-                roughness = e.roughness;
-                outwardRoom = e.outwardRoom;
-                waterReach = e.waterReach;
+        let bestN = -1;
+        if (lake.shoreEdges.length === 0) return { dist: best, n: bestN };
+        const bx = Math.max(0, Math.min(shoreCols - 1, Math.floor((x - shoreX0) / shoreBucket)));
+        const by = Math.max(0, Math.min(shoreRows - 1, Math.floor((y - shoreY0) / shoreBucket)));
+        const gen = shoreGen++;
+        if (shoreGen > 0xfffffffe) { shoreStamp.fill(0); shoreGen = 1; }
+        const maxRing = shoreCols + shoreRows;
+        for (let ring = 0; ring <= maxRing; ring++) {
+            for (let gy = by - ring; gy <= by + ring; gy++) {
+                if (gy < 0 || gy >= shoreRows) continue;
+                for (let gx = bx - ring; gx <= bx + ring; gx++) {
+                    if (gx < 0 || gx >= shoreCols) continue;
+                    if (ring > 0 && gx !== bx - ring && gx !== bx + ring && gy !== by - ring && gy !== by + ring) continue;
+                    for (const n of shoreCells[gy * shoreCols + gx]) {
+                        if (shoreStamp[n] === gen) continue;
+                        shoreStamp[n] = gen;
+                        const d = distToSeg(x, y, lake.shoreEdges[n]);
+                        if (d < best || (d === best && n < bestN)) { best = d; bestN = n; }
+                    }
+                }
+            }
+            if (best <= ring * shoreBucket) break;
+        }
+        if (bestN < 0) {
+            for (let n = 0; n < lake.shoreEdges.length; n++) {
+                const d = distToSeg(x, y, lake.shoreEdges[n]);
+                if (d < best) { best = d; bestN = n; }
             }
         }
-        return { dist: best, edge, roughness, outwardRoom, waterReach };
+        return { dist: best, n: bestN };
+    };
+
+    const nearestShore = (x: number, y: number) => {
+        const hit = nearestShoreIndex(x, y);
+        const edge = hit.n >= 0 ? lake.shoreEdges[hit.n] : null;
+        return {
+            dist: hit.dist,
+            edge,
+            roughness: edge?.roughness ?? DEFAULT_COASTLINE,
+            outwardRoom: edge?.outwardRoom ?? 0,
+            waterReach: edge?.waterReach ?? 0.4,
+        };
     };
 
     const { segs: shoreSegs, totalLen: shoreLen } = buildShorePerimeter(
@@ -2526,18 +2660,33 @@ export function makeMarshField(lake: Lake, opts: LakeShapeOptions = {}) {
         return Math.max(coast, core, sealed);
     };
 
+    const islandPad = islandMassBlur * 2 + 16;
+    const massReach = islandMasses.map(m => polysBounds(m.polys, 180));
+
     /** Large Island / single-Island land (heavy blur). Archipelago is separate. */
     const rawIslandLand = (x: number, y: number) => {
-        let land = -Infinity;
-        for (const blob of islandBlobs) {
+        const gi = Math.max(0, Math.min(gw - 1, Math.round(x)));
+        const gj = Math.max(0, Math.min(gh - 1, Math.round(y)));
+        const depth = Math.max(8, blurred[gj * gw + gi]) + islandPad;
+        let land = -1e6;
+        let hit = false;
+        for (let n = 0; n < islandBlobs.length; n++) {
+            const blob = islandBlobs[n];
+            const dx = x - blob.cx, dy = y - blob.cy;
+            const reach = blobInfluence(blob, depth);
+            if (dx * dx + dy * dy > reach * reach) continue;
             land = Math.max(land, blobEdge(x, y, blob));
+            hit = true;
         }
         for (let m = 0; m < islandMasses.length; m++) {
+            if (!inBox(x, y, massReach[m])) continue;
             land = Math.max(
                 land,
                 massLand(x, y, islandMasses[m], massMeta[m], seed + 4400 * (m + 1))
             );
+            hit = true;
         }
+        if (!hit) return land;
         let gapDist = Infinity;
         let landDist = Infinity;
         for (const mass of islandMasses) {
@@ -2566,11 +2715,20 @@ export function makeMarshField(lake: Lake, opts: LakeShapeOptions = {}) {
     /** Archipelago islets only — thinner land margin, light blur later. */
     const archipelagoLandMargin = 6.5;
     const rawArchipelagoLand = (x: number, y: number) => {
-        let land = -Infinity;
-        for (const blob of archipelagoBlobs) {
+        const gi = Math.max(0, Math.min(gw - 1, Math.round(x)));
+        const gj = Math.max(0, Math.min(gh - 1, Math.round(y)));
+        const depth = Math.max(8, blurred[gj * gw + gi]) + islandPad;
+        let land = -1e6;
+        let hit = false;
+        for (let n = 0; n < archipelagoBlobs.length; n++) {
+            const blob = archipelagoBlobs[n];
+            const dx = x - blob.cx, dy = y - blob.cy;
+            const reach = blobInfluence(blob, depth);
+            if (dx * dx + dy * dy > reach * reach) continue;
             land = Math.max(land, blobEdge(x, y, blob));
+            hit = true;
         }
-        if (!Number.isFinite(land)) return land;
+        if (!hit) return land;
 
         let gapDist = Infinity;
         let archLandDist = Infinity;
@@ -2604,7 +2762,7 @@ export function makeMarshField(lake: Lake, opts: LakeShapeOptions = {}) {
         );
         const scale = opts.noiseScale ?? local.noiseScale;
         const wobble = opts.wobble ?? local.wobble;
-        const inside = lake.polys.some(p => inPoly(x, y, p));
+        const inside = anyPolyContains(x, y, lake.polys, lakePolyBounds);
         const sAlong = perimeterS(x, y);
 
         // Fractal edge pattern on every shore (fills between the structured cuts).
@@ -2700,7 +2858,7 @@ export function makeMarshField(lake: Lake, opts: LakeShapeOptions = {}) {
                 mouth.point[0] + inx * 4,
                 mouth.point[1] + iny * 4,
             ];
-            if (!lake.polys.some(p => inPoly(probe[0], probe[1], p))) {
+            if (!anyPolyContains(probe[0], probe[1], lake.polys, lakePolyBounds)) {
                 inx = -inx;
                 iny = -iny;
             }
@@ -2733,9 +2891,10 @@ export function makeMarshField(lake: Lake, opts: LakeShapeOptions = {}) {
     for (let j = 0; j < gh; j++) {
         for (let i = 0; i < gw; i++) {
             const k = j * gw + i;
-            insideGrid[k] = lake.polys.some(p => inPoly(i, j, p)) ? 1 : 0;
+            insideGrid[k] = anyPolyContains(i, j, lake.polys, lakePolyBounds) ? 1 : 0;
             grid[k] = raw(i, j);
         }
+        await pauseBand(j, opts.yieldToFrame);
     }
 
     // Keep outside water only when flood-fill-connected to inside water so
@@ -2782,6 +2941,7 @@ export function makeMarshField(lake: Lake, opts: LakeShapeOptions = {}) {
                 }
                 blurred[k] = grid[k] + (blurred[k] - grid[k]) * m;
             }
+            await pauseBand(j, opts.yieldToFrame);
         }
     }
 
@@ -2802,6 +2962,7 @@ export function makeMarshField(lake: Lake, opts: LakeShapeOptions = {}) {
                 for (let i = 0; i < gw; i++) {
                     rawLand[j * gw + i] = rawIslandLand(i, j);
                 }
+                await pauseBand(j, opts.yieldToFrame);
             }
             const blurredMain =
                 islandMassBlur > 0
@@ -2818,6 +2979,7 @@ export function makeMarshField(lake: Lake, opts: LakeShapeOptions = {}) {
                 for (let i = 0; i < gw; i++) {
                     rawArch[j * gw + i] = rawArchipelagoLand(i, j);
                 }
+                await pauseBand(j, opts.yieldToFrame);
             }
             const blurredArch =
                 archipelagoBlur > 0
@@ -2875,6 +3037,7 @@ export function makeMarshField(lake: Lake, opts: LakeShapeOptions = {}) {
                         );
                     }
                 }
+                await pauseBand(j, opts.yieldToFrame);
             }
         }
     }
@@ -2887,7 +3050,7 @@ export function makeMarshField(lake: Lake, opts: LakeShapeOptions = {}) {
     // neighbouring hexes (the canvas is padded for this).
     return (x: number, y: number) => {
         const water = sampleGrid(blurred, gw, gh, x, y);
-        const inside = lake.polys.some(p => inPoly(x, y, p));
+        const inside = anyPolyContains(x, y, lake.polys, lakePolyBounds);
         if (!inside) {
             // Drop weak fringes; keep solid fjord fingers into neighbouring hexes.
             if (!(water > 2.5)) return -Infinity;
@@ -2914,11 +3077,13 @@ export function makeMarshMask(lake: Lake, radius = 12) {
     const gw = Math.ceil(lake.w) + 1, gh = Math.ceil(lake.h) + 1;
     const ind = new Float32Array(gw * gh);
     const wgt = new Float32Array(gw * gh);
+    const marshBounds = lake.marshPolys.map(polyBounds);
+    const lakeBounds = lake.polys.map(polyBounds);
     for (let j = 0; j < gh; j++) {
         for (let i = 0; i < gw; i++) {
             const k = j * gw + i;
-            if (lake.marshPolys.some(p => inPoly(i, j, p))) { ind[k] = 1; wgt[k] = 1; }
-            else if (lake.polys.some(p => inPoly(i, j, p))) { wgt[k] = 1; }
+            if (anyPolyContains(i, j, lake.marshPolys, marshBounds)) { ind[k] = 1; wgt[k] = 1; }
+            else if (anyPolyContains(i, j, lake.polys, lakeBounds)) { wgt[k] = 1; }
         }
     }
     const r = Math.max(1, Math.round(radius));

@@ -33,20 +33,50 @@ function segDist(px: number, py: number, a: Pt, b: Pt): [number, number] {
   const t = Math.max(0, Math.min(1, ((px-a[0])*dx + (py-a[1])*dy) / (dx*dx+dy*dy || 1)));
   return [Math.hypot(px-a[0]-t*dx, py-a[1]-t*dy), t];
 }
+function segDistSq(px: number, py: number, ax: number, ay: number, bx: number, by: number) {
+  const dx = bx-ax, dy = by-ay;
+  let t = ((px-ax)*dx + (py-ay)*dy) / (dx*dx+dy*dy || 1);
+  if (t < 0) t = 0; else if (t > 1) t = 1;
+  const qx = px-ax-t*dx, qy = py-ay-t*dy;
+  return qx*qx + qy*qy;
+}
+function nearestSegBrute(x: number, y: number, segs: Seg[]) {
+  let best = Infinity;
+  for (let n = 0; n < segs.length; n++) {
+    const d = segDistSq(x, y, segs[n].a[0], segs[n].a[1], segs[n].b[0], segs[n].b[1]);
+    if (d < best) best = d;
+  }
+  return Math.sqrt(best);
+}
+function nearestPointBrute(x: number, y: number, pts: Pt[]) {
+  let best = Infinity;
+  for (let n = 0; n < pts.length; n++) {
+    const dx = x - pts[n][0], dy = y - pts[n][1];
+    const d = dx*dx + dy*dy;
+    if (d < best) best = d;
+  }
+  return Math.sqrt(best);
+}
+
+type ShoreEdge = { a: Pt; b: Pt; q: number; r: number; i: number; type: CoastState };
+type Seg = { a: Pt; b: Pt };
 
 /**
  * water:   [[q,r], ...] axial coords
  * coast:   (q, r, edgeIndex) => 'smooth' | 'mid' | 'jagged'
  * returns: closed loops of [x,y]. Fill them all as ONE path with fill-rule evenodd.
  */
-export function buildLakes(
+export async function buildLakes(
   water: [number, number][],
   coast: (q: number, r: number, edge: number) => CoastState,
-  { R = 45, seed = 1, cell = R/22 }: { R?: number; seed?: number; rivers?: Pt[][]; cell?: number } = {},
+  { R = 45, seed = 1, cell = R/22, yieldFn }: { R?: number; seed?: number; rivers?: Pt[][]; cell?: number; yieldFn?: () => Promise<void> } = {},
 ) {
+  const pause = async (j: number, band = 16) => {
+    if (yieldFn && j > 0 && j % band === 0) await yieldFn();
+  };
   const key = (q: number, r: number) => q + ',' + r;
   const wet = new Set(water.map(([q,r]) => key(q,r)));
-  const edges: { a: Pt; b: Pt; q: number; r: number; i: number; type: CoastState }[] = [], waterC: Pt[] = [], landC = new Map<string, Pt>();
+  const edges: ShoreEdge[] = [], waterC: Pt[] = [], landC = new Map<string, Pt>();
   for (const [q,r] of water) {
     const c = center(q,r,R); waterC.push(c);
     DIRS.forEach(([dq,dr], i) => {
@@ -100,35 +130,41 @@ export function buildLakes(
   const W = Math.ceil((Math.max(...xs)+pad-x0)/cell)+1, H = Math.ceil((Math.max(...ys)+pad-y0)/cell)+1;
 
   // 1. signed distance to the hex shape (+ inside water)
+  const waterSegs = waterL.map(([a, b]) => ({ a, b }));
+  const landSegs = landL.map(([a, b]) => ({ a, b }));
+  const edgeDist = new Float64Array(edges.length);
   let d = new Float64Array(W*H);
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-    const x = x0+i*cell, y = y0+j*cell;
-    let m = Infinity; for (const e of edges) m = Math.min(m, segDist(x,y,e.a,e.b)[0]);
-    let n = Infinity, inside = false;
-    for (const [q,r] of water) { const c = center(q,r,R), h = Math.hypot(x-c[0],y-c[1]);
-      if (h < n) { n = h; } }
-    // inside if the nearest hex (cube rounding) is water
-    const fq = (2/3*x)/R, fr = (-x/3 + S3/3*y)/R;
-    let rq = Math.round(fq), rr = Math.round(fr); const rs = Math.round(-fq-fr);
-    const eq = Math.abs(rq-fq), er = Math.abs(rr-fr), es = Math.abs(rs+fq+fr);
-    if (eq > er && eq > es) rq = -rr-rs; else if (er > es) rr = -rq-rs;
-    inside = wet.has(key(rq,rr));
-    d[j*W+i] = inside ? m : -m;
+  for (let j = 0; j < H; j++) {
+    for (let i = 0; i < W; i++) {
+      const x = x0+i*cell, y = y0+j*cell;
+      const m = nearestSegBrute(x, y, edges);
+      // inside if the nearest hex (cube rounding) is water
+      const fq = (2/3*x)/R, fr = (-x/3 + S3/3*y)/R;
+      let rq = Math.round(fq), rr = Math.round(fr); const rs = Math.round(-fq-fr);
+      const eq = Math.abs(rq-fq), er = Math.abs(rr-fr), es = Math.abs(rs+fq+fr);
+      if (eq > er && eq > es) rq = -rr-rs; else if (er > es) rr = -rq-rs;
+      const inside = wet.has(key(rq,rr));
+      d[j*W+i] = inside ? m : -m;
+    }
+    await pause(j);
   }
 
   // 2. gaussian blur: removes every hex corner
   const sig = .42*R/cell, rad = Math.ceil(3*sig);
   const ker: number[] = []; let sum = 0;
   for (let k = -rad; k <= rad; k++) { const v = Math.exp(-k*k/(2*sig*sig)); ker.push(v); sum += v; }
-  const blur = (src: Float64Array, horiz: boolean) => { const out = new Float64Array(W*H);
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { let s = 0;
-      for (let k = -rad; k <= rad; k++) {
-        const ii = horiz ? Math.max(0,Math.min(W-1,i+k)) : i, jj = horiz ? j : Math.max(0,Math.min(H-1,j+k));
-        s += src[jj*W+ii]*ker[k+rad];
-      }
-      out[j*W+i] = s/sum; }
+  const blur = async (src: Float64Array, horiz: boolean) => { const out = new Float64Array(W*H);
+    for (let j = 0; j < H; j++) {
+      for (let i = 0; i < W; i++) { let s = 0;
+        for (let k = -rad; k <= rad; k++) {
+          const ii = horiz ? Math.max(0,Math.min(W-1,i+k)) : i, jj = horiz ? j : Math.max(0,Math.min(H-1,j+k));
+          s += src[jj*W+ii]*ker[k+rad];
+        }
+        out[j*W+i] = s/sum; }
+      await pause(j);
+    }
     return out; };
-  d = blur(blur(d, true), false);
+  d = await blur(await blur(d, true), false);
 
   const sample = (x: number, y: number) => {
     const gx = Math.max(0, Math.min(W-1.001, (x-x0)/cell)), gy = Math.max(0, Math.min(H-1.001, (y-y0)/cell));
@@ -137,21 +173,45 @@ export function buildLakes(
   };
 
   // 3. warp + roughness + fjords + rivers + guarantees
+  const fjordReach = fjords.map(fj => {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const p of fj.pts) {
+      if (p[0] < minX) minX = p[0];
+      if (p[1] < minY) minY = p[1];
+      if (p[0] > maxX) maxX = p[0];
+      if (p[1] > maxY) maxY = p[1];
+    }
+    return { fj, minX: minX - fj.w, minY: minY - fj.w, maxX: maxX + fj.w, maxY: maxY + fj.w };
+  });
   const f = new Float64Array(W*H);
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+  for (let j = 0; j < H; j++) {
+    for (let i = 0; i < W; i++) {
     const x = x0+i*cell, y = y0+j*cell, u = x/R, v = y/R;
     // blend the coast style of nearby edges so there are no seams
-    let tw = 0, a1 = 0, a2 = 0, a3 = 0, cut = 0;
-    const dist = edges.map(e => segDist(x,y,e.a,e.b)[0]), near = Math.min(...dist);
-    edges.forEach((e, n) => { const w = Math.exp(-(dist[n]**2 - near**2)/(.2*R*R)), s = STYLE[e.type];
-      tw += w; a1 += w*s.a1; a2 += w*s.a2; a3 += w*s.a3; cut += w*s.cut; });
+    let tw = 0, a1 = 0, a2 = 0, a3 = 0, cut = 0, near2 = Infinity;
+    for (let n = 0; n < edges.length; n++) {
+      const e = edges[n];
+      const dist2 = segDistSq(x, y, e.a[0], e.a[1], e.b[0], e.b[1]);
+      edgeDist[n] = dist2;
+      if (dist2 < near2) near2 = dist2;
+    }
+    // Weights below ~1e-12 cannot change the blended coast style.
+    const far2 = near2 + 0.2 * R * R * 28;
+    for (let n = 0; n < edges.length; n++) {
+      const dist2 = edgeDist[n];
+      if (dist2 > far2) continue;
+      const w = Math.exp(-(dist2 - near2) / (.2 * R * R)), s = STYLE[edges[n].type];
+      tw += w; a1 += w * s.a1; a2 += w * s.a2; a3 += w * s.a3; cut += w * s.cut;
+    }
     a1 /= tw; a2 /= tw; a3 /= tw; cut /= tw;
     // domain warp: bends the whole shape, makes bays and headlands
     const wx = x + R*(a1*noise(u*.7, v*.7, seed)   + a2*noise(u*2.3, v*2.3, seed+2));
     const wy = y + R*(a1*noise(u*.7, v*.7, seed+1) + a2*noise(u*2.3, v*2.3, seed+3));
     let val = sample(wx, wy) - R*cut
             + R*a3*(noise(u*6, v*6, seed+4) + .5*noise(u*13, v*13, seed+5));
-    for (const fj of fjords) {
+    for (const box of fjordReach) {
+      if (wx < box.minX || wy < box.minY || wx > box.maxX || wy > box.maxY) continue;
+      const fj = box.fj;
       const n = fj.pts.length-1;
       for (let k = 0; k < n; k++) {
         const [dd, t] = segDist(wx, wy, fj.pts[k], fj.pts[k+1]);
@@ -164,11 +224,14 @@ export function buildLakes(
     // gameplay guarantees, checked at half-warped points so they never leave straight edges
 
     const hx = (x+wx)/2, hy = (y+wy)/2;
-    for (const c of waterC)     val = Math.max(val, R*.42 - Math.hypot(hx-c[0], hy-c[1]));
-    for (const [a,b] of waterL) val = Math.max(val, R*.22 - segDist(hx,hy,a,b)[0]);
-    for (const c of land)       val = Math.min(val, Math.hypot(hx-c[0], hy-c[1]) - R*.28);
-    for (const [a,b] of landL)  val = Math.min(val, segDist(hx,hy,a,b)[0] - R*.13);
+    // Each guarantee depends only on the nearest center or link.
+    val = Math.max(val, R*.42 - nearestPointBrute(hx, hy, waterC));
+    val = Math.max(val, R*.22 - nearestSegBrute(hx, hy, waterSegs));
+    val = Math.min(val, nearestPointBrute(hx, hy, land) - R*.28);
+    val = Math.min(val, nearestSegBrute(hx, hy, landSegs) - R*.13);
     f[j*W+i] = (i===0||j===0||i===W-1||j===H-1) ? -1 : val;
+    }
+    await pause(j);
   }
 
   // 4. marching squares -> closed loops
