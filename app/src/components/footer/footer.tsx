@@ -48,9 +48,9 @@ export default function Footer() {
   return (
     <div className="footer">
       <div className="socials">
-        {/* Replace with Icons */}
-        <p>Discord</p>
-        <p>Facebook</p>
+        <a href="https://discord.com/invite/G8GVTME" target="_blank">
+          <i className="fa-brands fa-discord"></i>
+        </a>
       </div>
       <div className="other-links">
         {pages.map(({ link, name }, index) => {
