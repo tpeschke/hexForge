@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { type CenterOffset, hexOrigin, buildLakes, makeLakeField, makeMarshMask } from "./lakeUtils/lakeGeometry";
+import { type CenterOffset, hexOrigin, buildLakes, makeLakeField, makeMarshField, makeMarshMask } from "./lakeUtils/lakeGeometry";
 import {
     buildLandmarkLakes,
     makeLandmarkLakeField,
@@ -97,9 +97,14 @@ export default ({ hexes, hexesPerRow, renderSeed = 0, marshColors }: Props) => {
                     marshMask: () => 0,
                 };
             }
+            const marshLake = src.lake.polys.length > 0 && src.lake.marshPolys.length === src.lake.polys.length;
             return {
                 ...src,
-                field: makeLakeField(src.lake, { seed: renderSeed }),
+                // Marsh water stayed on the inset wetland shore. Lake outlines
+                // spill farther into neighbouring land and read as extra water.
+                field: marshLake
+                    ? makeMarshField(src.lake, { seed: renderSeed })
+                    : makeLakeField(src.lake, { seed: renderSeed }),
                 marshMask: makeMarshMask(src.lake),
             };
         });
@@ -191,7 +196,19 @@ function WaterBodyCanvas({
         if (body.marshOnly && body.lakes.length === 1) {
             const src = prepared.find(p => p.kind === body.lakes[0].kind && p.id === body.lakes[0].id);
             if (src) {
-                paintLake(ctx, src.lake, src.field, src.marshMask, renderSeed * 7919 + src.id + 1, MARSH_RES, marshColors);
+                // Mask 1 keeps the marsh body on wetland colours. Mode "marsh"
+                // skips lake beach, foam, and ink, which otherwise paint the
+                // padded canvas edge when the shore mask falls off.
+                paintLake(
+                    ctx,
+                    src.lake,
+                    src.field,
+                    () => 1,
+                    renderSeed * 7919 + src.id + 1,
+                    MARSH_RES,
+                    marshColors,
+                    "marsh"
+                );
             }
             invalidateCanvasMask(canvas);
             setPainted(true);
