@@ -70,7 +70,7 @@ export default function LandmarkTab({
           </div>
         );
       })}
-      <div>
+      <div className="delete-justification">
         <button
           disabled={isPaintingLandmark === "remove"}
           onClick={(_) => toggleLandmark("remove")}
