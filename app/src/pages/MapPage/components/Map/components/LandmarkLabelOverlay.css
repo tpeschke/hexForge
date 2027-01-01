@@ -10,7 +10,7 @@
   pointer-events: auto;
   position: absolute;
   left: 50%;
-  bottom: -8px;
+  bottom: -10px;
   transform: translateX(-50%);
   width: 100%;
   margin: 0;
