@@ -3,6 +3,7 @@ import { fbm } from "./lakeGeometry";
 import { chainBankPoints, makeRiverFadeField, riverDeltaAlpha, RIVER_W, type RiverChain, type RiverDelta, type RiverMouth } from "./riverChains";
 import { inMouthOpening, mouthCurrentFade } from "./riverMouths";
 import type { WaterBlurImage } from "./waterBlur";
+import { getLakeSurface, sampleLakeSurface, type LakeTextureImages } from "./lakeSurface";
 
 /** Map drawing unit: one river-lattice step. */
 export const WATER_U = UNIT;
@@ -73,6 +74,13 @@ export interface InkedWaterPaint {
     RES: number;
     /** Tinted land-blur stamps. Empty until the images have loaded. */
     blurImages?: WaterBlurImage[];
+    /** Map-space origin of this water body, so lake noise stays put while panning. */
+    originX?: number;
+    originY?: number;
+    /** Land inside the hex map. The map edge is not a lake shore. */
+    insideMap?: (mapX: number, mapY: number) => boolean;
+    /** Land blur and texture stamps used for lake mottling and brush marks. */
+    lakeImages?: LakeTextureImages;
 }
 
 function finite(v: number) {
@@ -401,6 +409,18 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
     const loops = marchingContours(grid, gw, gh, RES).map(loop => resample(loop, 0.18));
     const lakeGrid = buildFieldGrid(lakeField, w, h, RES);
     const lakeLoops = marchingContours(lakeGrid.grid, lakeGrid.gw, lakeGrid.gh, RES).map(loop => resample(loop, 0.18));
+    const lakeSurface = getLakeSurface({
+        w,
+        h,
+        RES,
+        seed,
+        originX: paint.originX ?? 0,
+        originY: paint.originY ?? 0,
+        lakeField,
+        riverField,
+        insideMap: paint.insideMap ?? (() => true),
+        images: paint.lakeImages ?? { blurs: [], textures: [] },
+    });
 
     ctx.save();
     ctx.scale(RES, RES);
@@ -448,15 +468,17 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
                 const lf = finite(lakeField(x, y));
                 const rf = finite(riverField(x, y));
                 if (lf <= 0) continue;
+                const lakeCol = sampleLakeSurface(lakeSurface, i, j) ?? LAKE_RGB;
+                const mouthCol = blendMouthIntoLake(lakeCol, mouths, x, y);
                 let col: RGB;
                 if (lf > 0 && rf > 0) {
-                    col = mix(RIVER_RGB, LAKE_RGB, smooth(0, INKED_WATER.blend, lf));
+                    col = mix(RIVER_RGB, mouthCol, smooth(0, INKED_WATER.blend, lf));
                 } else if (lf > 0) {
-                    col = LAKE_RGB;
+                    col = mouthCol;
                 } else if (rf > 0 && lf > -INKED_WATER.blend) {
-                    col = mix(LAKE_RGB, RIVER_RGB, smooth(0, INKED_WATER.blend, -lf));
+                    col = mix(mouthCol, RIVER_RGB, smooth(0, INKED_WATER.blend, -lf));
                 } else {
-                    col = rf > 0 ? RIVER_RGB : LAKE_RGB;
+                    col = rf > 0 ? RIVER_RGB : mouthCol;
                 }
                 over(col, clamp01(f * RES + 0.5) * (1 - marsh));
             }
@@ -474,7 +496,7 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
 
     // Soft land-style stamps across the whole water body, before any ink lines.
     if (blurImages.length) {
-        stampWaterBlur(ctx, w, h, RES, fieldAt, marshMask, riverChains, blurImages, seed);
+        stampWaterBlur(ctx, w, h, RES, fieldAt, lakeField, marshMask, riverChains, blurImages, seed);
     }
 
     ctx.save();
@@ -518,6 +540,17 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
     drawReeds(ctx, lakeLoops, fieldAt, lakeField, riverField, rng, seed, mouths);
 
     ctx.restore();
+}
+
+/** Ease the unchanged river color into the lake surface at each mouth. */
+function blendMouthIntoLake(lakeCol: RGB, mouths: RiverMouth[], x: number, y: number): RGB {
+    let river = 0;
+    for (const mouth of mouths) {
+        const reach = Math.max(mouth.flared, mouth.width, RIVER_W) * 1.6 + INKED_WATER.blend;
+        const d = Math.hypot(x - mouth.x, y - mouth.y);
+        river = Math.max(river, 1 - smooth(0, reach, d));
+    }
+    return river > 0 ? mix(lakeCol, RIVER_RGB, river) : lakeCol;
 }
 
 function bitmapFrom(img: ImageData) {
@@ -659,6 +692,7 @@ function stampWaterBlur(
     h: number,
     RES: number,
     fieldAt: WaterField,
+    lakeField: WaterField,
     marshMask: WaterField,
     chains: RiverChain[],
     stamps: WaterBlurImage[],
@@ -701,7 +735,9 @@ function stampWaterBlur(
             if (img.data[k + 3] === 0) continue;
             const cover = fieldAt(x, y) > 0 ? clamp01(fieldAt(x, y) * RES + 0.5) : 0;
             const marsh = marshMask(x, y) > 0.92 ? 0 : 1;
-            img.data[k + 3] = Math.round(img.data[k + 3] * cover * marsh);
+            // Lakes use their own surface. Leave the older river stamps on the rivers.
+            const lake = finite(lakeField(x, y)) > 0 ? 0 : 1;
+            img.data[k + 3] = Math.round(img.data[k + 3] * cover * marsh * lake);
         }
     }
     lctx.putImageData(img, 0, 0);
