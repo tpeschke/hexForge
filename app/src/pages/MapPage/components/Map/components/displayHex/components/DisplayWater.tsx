@@ -6,7 +6,7 @@ import {
 } from "./lakeUtils/landmarkLake";
 import { paintLake } from "./lakeUtils/lakeRender";
 import { paintInkedWater, paintMarshRiver, warpWaterField, type WaterField } from "./lakeUtils/inkedWater";
-import { loadLakeTextureImages, loadWaterBlurImages, type WaterBlurImage } from "./lakeUtils/waterBlur";
+import { loadLakeTextureImages } from "./lakeUtils/waterBlur";
 import { makeInsideMap, type LakeTextureImages } from "./lakeUtils/lakeSurface";
 import {
     groupWaterBodies,
@@ -104,18 +104,10 @@ export default ({ hexes, hexesPerRow, renderSeed = 0, marshColors }: Props) => {
         });
     }, [offset, lakes, landmarkLakes, marshIds, renderSeed]);
 
-    const [blurImages, setBlurImages] = useState<WaterBlurImage[] | null>(null);
     const [lakeImages, setLakeImages] = useState<LakeTextureImages | null>(null);
 
     useEffect(() => {
         let live = true;
-        loadWaterBlurImages()
-            .then(images => { if (live) setBlurImages(images); })
-            .catch(err => {
-                console.error(err);
-                // Paint the base water even if a stamp fails to load.
-                if (live) setBlurImages([]);
-            });
         loadLakeTextureImages()
             .then(images => { if (live) setLakeImages(images); })
             .catch(err => {
@@ -157,7 +149,6 @@ export default ({ hexes, hexesPerRow, renderSeed = 0, marshColors }: Props) => {
                     prepared={prepared}
                     renderSeed={renderSeed}
                     marshColors={marshColors}
-                    blurImages={blurImages}
                     lakeImages={lakeImages}
                     insideMap={insideMap}
                 />
@@ -171,7 +162,6 @@ function WaterBodyCanvas({
     prepared,
     renderSeed,
     marshColors,
-    blurImages,
     lakeImages,
     insideMap,
 }: {
@@ -179,7 +169,6 @@ function WaterBodyCanvas({
     prepared: PreparedLake[];
     renderSeed: number;
     marshColors: [string, string];
-    blurImages: WaterBlurImage[] | null;
     lakeImages: LakeTextureImages | null;
     insideMap: ((mapX: number, mapY: number) => boolean) | null;
 }) {
@@ -194,7 +183,7 @@ function WaterBodyCanvas({
     useEffect(() => {
         const canvas = ref.current;
         if (!canvas) return;
-        if (!body.marshOnly && (!blurImages || !lakeImages || !insideMap)) return;
+        if (!body.marshOnly && (!lakeImages || !insideMap)) return;
         const ctx = canvas.getContext("2d")!;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -266,7 +255,6 @@ function WaterBodyCanvas({
             marshMask,
             seed,
             RES: res,
-            blurImages: blurImages ?? [],
             originX: body.x,
             originY: body.y,
             insideMap: insideMap ?? undefined,
@@ -315,7 +303,7 @@ function WaterBodyCanvas({
         invalidateCanvasMask(canvas);
         setPainted(true);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [body, prepared, renderSeed, colorKey, blurImages, lakeImages, insideMap]);
+    }, [body, prepared, renderSeed, colorKey, lakeImages, insideMap]);
 
     const cssW = body.marshOnly && body.lakes.length === 1 ? body.lakes[0].w : body.w;
     const cssH = body.marshOnly && body.lakes.length === 1 ? body.lakes[0].h : body.h;

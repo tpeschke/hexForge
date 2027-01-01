@@ -2,7 +2,6 @@ import { UNIT } from "@hexforge/common/interfaces/render/pathTypes";
 import { fbm } from "./lakeGeometry";
 import { chainBankPoints, makeRiverFadeField, riverDeltaAlpha, riverDeltaCovers, RIVER_W, type RiverChain, type RiverDelta, type RiverMouth } from "./riverChains";
 import { inMouthOpening, mouthCurrentFade } from "./riverMouths";
-import type { WaterBlurImage } from "./waterBlur";
 import { getLakeSurface, sampleLakeSurface, type LakeTextureImages } from "./lakeSurface";
 
 /** Map drawing unit: one river-lattice step. */
@@ -11,7 +10,7 @@ export const WATER_U = UNIT;
 export const INKED_WATER = {
     ink: "#15160F",
     riverFill: "#425F73",
-    lakeFill: "#3B5668",
+    lakeFill: "#425F73",
     lakeDark: "#324958",
     lakeLight: "#436176",
     outlineWidth: 0.24 * WATER_U,
@@ -72,8 +71,6 @@ export interface InkedWaterPaint {
     marshMask: WaterField;
     seed: number;
     RES: number;
-    /** Tinted land-blur stamps. Empty until the images have loaded. */
-    blurImages?: WaterBlurImage[];
     /** Map-space origin of this water body, so lake noise stays put while panning. */
     originX?: number;
     originY?: number;
@@ -401,7 +398,6 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
     const { w, h, field, lakeField, riverField, marshMask, seed, RES } = paint;
     const riverChains = paint.riverChains ?? [];
     const mouths = paint.mouths ?? [];
-    const blurImages = paint.blurImages ?? [];
     const rng = mulberry32(seed * 997 + 13);
     const { grid, gw, gh } = buildFieldGrid(field, w, h, RES);
     const fieldAt = (x: number, y: number) => sampleGrid(grid, gw, gh, x * RES, y * RES);
@@ -498,11 +494,6 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
 
     ctx.restore();
     ctx.drawImage(bitmapFrom(img), 0, 0);
-
-    // Soft land-style stamps across the whole water body, before any ink lines.
-    if (blurImages.length) {
-        stampWaterBlur(ctx, w, h, RES, fieldAt, lakeField, riverField, marshMask, riverChains, blurImages, seed);
-    }
 
     ctx.save();
     ctx.scale(RES, RES);
@@ -765,85 +756,6 @@ function paintRiverInk(
     applyRiverFade(ctx, canvas, chains, RES);
     applyDeltaFade(ctx, canvas, chains, RES, seed);
     return canvas;
-}
-
-/** Draw the same tinted, rotated, blurred stamps the land background uses, clipped to water. */
-function stampWaterBlur(
-    ctx: CanvasRenderingContext2D,
-    w: number,
-    h: number,
-    RES: number,
-    fieldAt: WaterField,
-    lakeField: WaterField,
-    riverField: WaterField,
-    marshMask: WaterField,
-    chains: RiverChain[],
-    stamps: WaterBlurImage[],
-    seed: number
-) {
-    const rng = mulberry32(seed * 419 + 29);
-    const layer = document.createElement("canvas");
-    layer.width = Math.ceil(w * RES);
-    layer.height = Math.ceil(h * RES);
-    const lctx = layer.getContext("2d")!;
-    const step = 210;
-    for (let y = -step; y < h + step; y += step) {
-        for (let x = -step; x < w + step; x += step) {
-            const stamp = stamps[Math.floor(rng() * stamps.length)];
-            const size = 350 + rng() * 150;
-            const cx = x + rng() * step;
-            const cy = y + rng() * step;
-            const rotate = rng() * Math.PI * 2;
-            const flip = rng() < 0.5;
-            // Land stamps sit near 0.1–0.3, but these water tints are close to the
-            // base fill, so the opacity is higher or the patches disappear.
-            const opacity = 0.5 + rng() * 0.18;
-            const blurPx = (0.2 + rng() * 0.8) * 16 * RES;
-            const drawn = blurredStamp(stamp.image, size * RES, blurPx);
-            lctx.save();
-            lctx.globalAlpha = opacity;
-            lctx.translate(cx * RES, cy * RES);
-            lctx.rotate(rotate);
-            if (flip) lctx.scale(-1, 1);
-            lctx.drawImage(drawn.canvas, -drawn.canvas.width / 2, -drawn.canvas.height / 2);
-            lctx.restore();
-        }
-    }
-
-    const img = lctx.getImageData(0, 0, layer.width, layer.height);
-    for (let j = 0; j < layer.height; j++) {
-        for (let i = 0; i < layer.width; i++) {
-            const x = (i + 0.5) / RES, y = (j + 0.5) / RES;
-            const k = (j * layer.width + i) * 4;
-            if (img.data[k + 3] === 0) continue;
-            const cover = fieldAt(x, y) > 0 ? clamp01(fieldAt(x, y) * RES + 0.5) : 0;
-            const marsh = marshMask(x, y) > 0.92 ? 0 : 1;
-            // Deep, teal, slate, and pale stamps stay on rivers only. Lakes keep the shore gradient.
-            const onLake = finite(lakeField(x, y)) > -0.6;
-            const river = finite(riverField(x, y)) > 0;
-            const keep = river && !onLake ? 1 : 0;
-            img.data[k + 3] = Math.round(img.data[k + 3] * cover * marsh * keep);
-        }
-    }
-    lctx.putImageData(img, 0, 0);
-    applyRiverFade(lctx, layer, chains, RES);
-    applyDeltaFade(lctx, layer, chains, RES, seed);
-
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.drawImage(layer, 0, 0);
-    ctx.restore();
-}
-
-function blurredStamp(image: HTMLImageElement, sizePx: number, blurPx: number) {
-    const pad = Math.ceil(blurPx * 2) + 2;
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.ceil(sizePx) + pad * 2;
-    canvas.height = Math.ceil(sizePx) + pad * 2;
-    const ctx = canvas.getContext("2d")!;
-    ctx.filter = `blur(${blurPx}px)`;
-    ctx.drawImage(image, pad, pad, sizePx, sizePx);
-    return { canvas, pad };
 }
 
 function deltaBodyRange(chain: RiverChain) {

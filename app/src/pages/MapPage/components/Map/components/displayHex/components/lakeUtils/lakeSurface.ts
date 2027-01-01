@@ -6,13 +6,13 @@ type WaterField = (x: number, y: number) => number;
 
 /** W in the lake-surface spec: the base river width. */
 const W = RIVER_W;
-const SHORE: RGB = [0x4a, 0x6a, 0x7c];
-const CENTER: RGB = [0x2f, 0x47, 0x59];
+const SHORE: RGB = [0x42, 0x5f, 0x73];
+const CENTER: RGB = [0x2c, 0x43, 0x54];
 const MAX_D = 10 * W;
 /** Large enough that the shore-distance wobble only hides rings. */
 const NOISE_SCALE = 10 * W;
 const NOISE_WOBBLE = 0.5 * W;
-const SURFACE_REV = "quiet-2";
+const SURFACE_REV = "shore-425f73";
 
 type RGB = [number, number, number];
 
