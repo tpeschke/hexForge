@@ -47,10 +47,11 @@
 
 .container>.hex p.hex-number {
   position: absolute;
-  color: lightgray;
+  color: black;
   font-size: 10px;
   bottom: 0px;
-  width: 100%;
+  left: calc(50% - 18px);
+  width: 36px;
   text-align: center;
   z-index: 10;
 }

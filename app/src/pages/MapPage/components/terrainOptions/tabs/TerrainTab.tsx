@@ -140,13 +140,13 @@ export default function TerrainTab({
       {terrainOptions.map((option, index) => {
         return (
           <div key={index}>
-            {option.map(option => {
+            {option.map((option, indexOption) => {
               const { type, label } = option
               if (type === 'button') {
                 const { terrain, subtype } = option
                 return (
                   <button
-                    key={label}
+                    key={terrain + label + indexOption}
                     onClick={(_) => toggleTerrain(terrain, subtype)}
                     disabled={
                       (terrainToPaint?.background === terrain &&

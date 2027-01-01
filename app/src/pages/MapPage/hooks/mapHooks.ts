@@ -1,6 +1,6 @@
 import HexInfo from "@hexforge/common/interfaces/hex";
 import { RawMap, RenderedMap } from "@hexforge/common/interfaces/map";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { postHelper } from "../../../utils/requestHelper";
 import { renderMapURL } from "../../../../frontend-config";
 
@@ -8,7 +8,8 @@ type HookReturn = [
   [RenderedMap | null, () => void, number, string | null],
   [number | null, number, (seed: number | null) => void],
   [boolean, () => void],
-  [boolean, (show: boolean) => void]
+  [boolean, (show: boolean) => void],
+  [boolean, () => void]
 ];
 
 export default function mapHooks(
@@ -21,6 +22,7 @@ export default function mapHooks(
   const [renderError, setRenderError] = useState<string | null>(null);
 
   const [displayMap, setDisplayMap] = useState(false);
+  const [showHexPosition, setShowHexPosition] = useState(false);
   const [showHexOnDisplay, setShowHexOnDisplay] = useState(false);
 
   const [userSeed, setUserSeed] = useState<number | null>(null);
@@ -30,6 +32,11 @@ export default function mapHooks(
     () => Math.floor(Math.random() * 100000),
     [toggleSeedRandomSeed]
   );
+
+  const toggleHexPosition = () => {
+    if (!showHexOnDisplay && !showHexOnDisplay) { setShowHexOnDisplay(true) }
+    setShowHexPosition(!showHexPosition)
+  }
 
   const toggleDisplayMap = () => {
     if (!displayMap) {
@@ -76,5 +83,6 @@ export default function mapHooks(
     [userSeed, randomSeed, setUserSeed],
     [displayMap, toggleDisplayMap],
     [showHexOnDisplay, setShowHexOnDisplay],
+    [showHexPosition, toggleHexPosition]
   ];
 }

@@ -10,9 +10,9 @@ import { getMapSize } from "../utils/multiplicationAmounts";
 import DisplayHexBorders from "./components/DisplayHexBorders";
 import { RenderedMap } from "@hexforge/common/interfaces/map";
 import {
-  SealClientSteps,
-  TerrainTextureLoader,
-  useMapLoad,
+    SealClientSteps,
+    TerrainTextureLoader,
+    useMapLoad,
 } from "./mapLoad";
 import "./DisplayHex.css";
 
@@ -21,7 +21,8 @@ interface Props {
     labels: Label[];
     rows: number;
     hexesPerRow: number;
-    showHexOnDisplay: boolean
+    showHexOnDisplay: boolean,
+    showHexPosition: boolean
 }
 
 export default ({
@@ -29,7 +30,8 @@ export default ({
     labels,
     rows,
     hexesPerRow,
-    showHexOnDisplay
+    showHexOnDisplay,
+    showHexPosition
 }: Props) => {
     const { isMapReady } = useMapLoad();
 
@@ -136,16 +138,18 @@ export default ({
 
     const hexBorders = useMemo(() => {
         if (!renderedMap) return null;
+
         return (
             showHexOnDisplay && renderedMap.hexes.map((hex) => (
                 <DisplayHexBorders
                     key={`${hex.id}-border`}
                     hex={hex}
                     hexesPerRow={hexesPerRow}
+                    showHexPosition={showHexPosition}
                 />
+            )
             ))
-        )
-    }, [showHexOnDisplay, renderedMap, hexesPerRow])
+    }, [showHexOnDisplay, showHexPosition, renderedMap, hexesPerRow])
 
     const { container } = getMapSize(rows, hexesPerRow)
 

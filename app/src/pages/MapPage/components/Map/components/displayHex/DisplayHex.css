@@ -25,6 +25,10 @@
   pointer-events: none;
 }
 
+.container>.hex.display-hex-border p.hex-number {
+  color: white;
+}
+
 /* Landmark names sit above sprites (and the optional hex grid) so the text
    stays readable. White h3 look matches display labels. */
 .container>h4.landmark-label {
