@@ -15,6 +15,7 @@ import {
     type WaterBody,
 } from "./lakeUtils/waterBodies";
 import { attachRiverDeltas, makeRiverChainField, type RiverEndContext } from "./lakeUtils/riverChains";
+import { rebuildIslandChannels } from "./lakeUtils/islandChannels";
 import { makeMouthRiverField, prepareLakeMouths } from "./lakeUtils/riverMouths";
 import { invalidateCanvasMask } from "./GeoUtils/checkingCollision";
 import type { RenderedHex } from "@hexforge/common/interfaces/hex";
@@ -223,10 +224,14 @@ function WaterBodyCanvas({
         };
         const seed = renderSeed * 7919 + hashId(body.id);
         const warpedLake = warpWaterField(lakeField, seed);
+        // Narrow rings around islands are channels. Rebuild those shores as
+        // rivers before mouths and lake paint see the field.
+        const channels = rebuildIslandChannels(warpedLake, body.w, body.h, seed);
+        const lakeShore = channels.field;
         // Marshes are wet ground, not a lake shore. Rivers keep going through them.
         // Keep the hidden marsh value on the same scale as a shore distance so
         // mouth snapping cannot jump across the map.
-        const openWater: WaterField = (x, y) => (marshMask(x, y) > 0.22 ? -8 : warpedLake(x, y));
+        const openWater: WaterField = (x, y) => (marshMask(x, y) > 0.22 ? -8 : lakeShore(x, y));
         const ends = localEnds(body.ends, body.x, body.y);
         const mouthEnds: RiverEndContext = {
             ...ends,
@@ -235,23 +240,26 @@ function WaterBodyCanvas({
         // Cut against the drawn lake shore, then flare each mouth.
         const preparedMouths = prepareLakeMouths(body.rivers.chains, openWater, mouthEnds);
         attachRiverDeltas(preparedMouths.chains, seed);
-        const riverField: WaterField = makeMouthRiverField(
+        const mouthRiver: WaterField = makeMouthRiverField(
             preparedMouths.chains,
             preparedMouths.mouths,
             makeRiverChainField(preparedMouths.chains)
         );
+        const riverField: WaterField = (x, y) => Math.max(mouthRiver(x, y), channels.riverField(x, y));
+        const riverChains = preparedMouths.chains.concat(channels.chains);
         // Rivers are already smoothed and meandered; warping them again would
         // pull the banks off the drawn chain.
-        const combined: WaterField = (x, y) => Math.max(warpedLake(x, y), riverField(x, y));
+        const combined: WaterField = (x, y) => Math.max(lakeShore(x, y), riverField(x, y));
 
         paintInkedWater(ctx, {
             w: body.w,
             h: body.h,
             field: combined,
-            lakeField: warpedLake,
+            lakeField: channels.lakeField,
             riverField,
-            riverChains: preparedMouths.chains,
+            riverChains,
             mouths: preparedMouths.mouths,
+            channelWeight: channels.weight,
             marshMask,
             seed,
             RES: res,
@@ -292,8 +300,8 @@ function WaterBodyCanvas({
                 body.w,
                 body.h,
                 res,
-                preparedMouths.chains,
-                warpedLake,
+                riverChains,
+                channels.lakeField,
                 preparedMouths.mouths,
                 marshMask,
                 seed
