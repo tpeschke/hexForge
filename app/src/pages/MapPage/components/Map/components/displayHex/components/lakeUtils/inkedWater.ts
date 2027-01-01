@@ -107,7 +107,13 @@ function sampleGrid(grid: Float32Array, gw: number, gh: number, x: number, y: nu
     return a * (1 - u) * (1 - v) + b * u * (1 - v) + c * (1 - u) * v + d * u * v;
 }
 
-function buildFieldGrid(field: WaterField, w: number, h: number, RES: number) {
+async function buildFieldGridAsync(
+    field: WaterField,
+    w: number,
+    h: number,
+    RES: number,
+    yieldFn: () => Promise<void>,
+) {
     const gw = Math.ceil(w * RES) + 1;
     const gh = Math.ceil(h * RES) + 1;
     const grid = new Float32Array(gw * gh);
@@ -115,6 +121,7 @@ function buildFieldGrid(field: WaterField, w: number, h: number, RES: number) {
         for (let i = 0; i < gw; i++) {
             grid[j * gw + i] = finite(field(i / RES, j / RES));
         }
+        if (j > 0 && j % 24 === 0) await yieldFn();
     }
     return { grid, gw, gh };
 }
@@ -429,13 +436,17 @@ function isLakeBank(lakeField: WaterField, riverField: WaterField, x: number, y:
  * Paint rivers and lakes as one inked water body.
  * Geometry comes from the supplied fields; this only changes the drawing.
  */
-export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWaterPaint) {
+export async function paintInkedWater(
+    ctx: CanvasRenderingContext2D,
+    paint: InkedWaterPaint,
+    yieldFn: () => Promise<void> = async () => {},
+) {
     const { w, h, field, lakeField, riverField, marshMask, seed, RES } = paint;
     const riverChains = paint.riverChains ?? [];
     const mouths = paint.mouths ?? [];
     const channelWeight = paint.channelWeight ?? (() => 0);
     const rng = mulberry32(seed * 997 + 13);
-    const { grid, gw, gh } = buildFieldGrid(field, w, h, RES);
+    const { grid, gw, gh } = await buildFieldGridAsync(field, w, h, RES, yieldFn);
     const fieldAt = (x: number, y: number) => sampleGrid(grid, gw, gh, x * RES, y * RES);
 
     const mask = new Uint8Array(gw * gh);
@@ -443,10 +454,12 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
     const bankDist = distanceToBank(mask, gw, gh, RES);
     const bankAt = (x: number, y: number) => sampleGrid(bankDist, gw, gh, x * RES, y * RES);
 
+    await yieldFn();
     const loops = marchingContours(grid, gw, gh, RES).map(loop => resample(loop, 0.18));
-    const lakeGrid = buildFieldGrid(lakeField, w, h, RES);
+    const lakeGrid = await buildFieldGridAsync(lakeField, w, h, RES, yieldFn);
     const lakeLoops = marchingContours(lakeGrid.grid, lakeGrid.gw, lakeGrid.gh, RES).map(loop => resample(loop, 0.18));
-    const lakeSurface = getLakeSurface({
+    await yieldFn();
+    const lakeSurface = await getLakeSurface({
         w,
         h,
         RES,
@@ -457,7 +470,7 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
         riverField,
         insideMap: paint.insideMap ?? (() => true),
         images: paint.lakeImages ?? { blurs: [], textures: [] },
-    });
+    }, yieldFn);
 
     ctx.save();
     ctx.scale(RES, RES);
@@ -488,6 +501,7 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
     const W = Math.ceil(w * RES), H = Math.ceil(h * RES);
     const img = ctx.createImageData(W, H);
     for (let j = 0; j < H; j++) {
+        if (j > 0 && j % 32 === 0) await yieldFn();
         for (let i = 0; i < W; i++) {
             const x = (i + 0.5) / RES, y = (j + 0.5) / RES;
             const f = fieldAt(x, y);
@@ -538,6 +552,7 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
 
     ctx.restore();
     ctx.drawImage(bitmapFrom(img), 0, 0);
+    await yieldFn();
 
     ctx.save();
     ctx.scale(RES, RES);

@@ -1253,7 +1253,7 @@ function distToSeg(px: number, py: number, a: RiverPt, b: RiverPt) {
     };
 }
 
-type Seg = { a: RiverSample; b: RiverSample; pts: RiverSample[]; i: number; bendA: number; bendB: number };
+type Seg = { a: RiverSample; b: RiverSample; pts: RiverSample[]; i: number; bendA: number; bendB: number; chain: RiverChain };
 
 const FIELD_REACH = RIVER_W * 5.2;
 
@@ -1279,7 +1279,7 @@ function forNearbySegments(chains: RiverChain[], visit: (seg: Seg) => void) {
                 for (let gx = Math.floor(minX / cell); gx <= Math.floor(maxX / cell); gx++) {
                     const k = `${gx}:${gy}`;
                     const list = buckets.get(k);
-                    const seg = { a, b, pts, i, bendA: bends[i - 1], bendB: bends[i] };
+                    const seg = { a, b, pts, i, bendA: bends[i - 1], bendB: bends[i], chain };
                     visit(seg);
                     if (list) list.push(seg);
                     else buckets.set(k, [seg]);
@@ -1390,7 +1390,7 @@ export function makeRiverChainField(chains: RiverChain[]) {
         const list = nearby(x, y);
         let best = -Infinity;
         for (const seg of list) {
-            const chain = chains.find(item => item.pts === seg.pts);
+            const chain = seg.chain;
             if (chain && pastDeltaTip(chain, seg.i, x, y)) continue;
             const hit = distToSeg(x, y, seg.a, seg.b);
             const left = seg.a.left + (seg.b.left - seg.a.left) * hit.t;
@@ -1401,7 +1401,10 @@ export function makeRiverChainField(chains: RiverChain[]) {
         }
         for (const chain of chains) {
             for (const delta of chain.deltas ?? []) {
-                for (const finger of delta.fingers) best = Math.max(best, fingerInside(finger, x, y));
+                for (const finger of delta.fingers) {
+                    if (x < finger.minX - 1.5 || x > finger.maxX + 1.5 || y < finger.minY - 1.5 || y > finger.maxY + 1.5) continue;
+                    best = Math.max(best, fingerInside(finger, x, y));
+                }
             }
         }
         return best;

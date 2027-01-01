@@ -82,7 +82,7 @@ function radialStd(field, cx, cy, mode) {
 console.log('--- lake shore ---');
 for (const r of [1,5,10]) {
   const { lake, cx, cy } = lakeWith(r);
-  const field = makeLakeField(lake, { seed: 7 });
+  const field = await makeLakeField(lake, { seed: 7 });
   const s = radialStd(field, cx, cy, 'lake');
   console.log(
     `roughness ${r}: std=${s.std.toFixed(3)} mean=${s.mean.toFixed(2)} ` +
@@ -92,7 +92,7 @@ for (const r of [1,5,10]) {
 console.log('--- island carve ---');
 for (const r of [1,5,10]) {
   const { lake, cx, cy } = lakeWith(r, { island: true });
-  const field = makeLakeField(lake, { seed: 7 });
+  const field = await makeLakeField(lake, { seed: 7 });
   const s = radialStd(field, cx, cy, 'island');
   console.log(`roughness ${r}: radial std=${s.std.toFixed(3)} mean=${s.mean.toFixed(2)} n=${s.n}`);
 }

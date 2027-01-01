@@ -173,9 +173,9 @@ function ascii(land, w, h, step = 2) {
   return out;
 }
 
-function run(label, opts) {
+async function run(label, opts) {
   const { lake, seed } = makeSyntheticLake(opts);
-  const field = makeLakeField(lake, { seed });
+  const field = await makeLakeField(lake, { seed });
   const { comps, land, sizes } = countLandComponents(field, lake.w + 1, lake.h + 1);
   console.log(
     `\n=== ${label} → ${comps} land components (sizes=${sizes.sort((a, b) => b - a).join(",")}) ===`
@@ -186,11 +186,11 @@ function run(label, opts) {
 
 const openResults = [];
 for (const seed of [1, 2, 3, 7, 11, 42, 99, 13, 17, 23, 31, 55, 77, 88]) {
-  openResults.push(run(`open water seed=${seed}`, { seed, landLocked: false }));
+  openResults.push(await run(`open water seed=${seed}`, { seed, landLocked: false }));
 }
 // Land-locked also paints mainland shore rings — print for sanity, don't assert.
 for (const seed of [1, 7, 42]) {
-  run(`land-locked seed=${seed}`, { seed, landLocked: true });
+  await run(`land-locked seed=${seed}`, { seed, landLocked: true });
 }
 
 const min = Math.min(...openResults);
