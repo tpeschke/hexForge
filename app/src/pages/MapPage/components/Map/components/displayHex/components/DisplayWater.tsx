@@ -5,7 +5,7 @@ import {
     makeLandmarkLakeField,
 } from "./lakeUtils/landmarkLake";
 import { paintLake } from "./lakeUtils/lakeRender";
-import { paintInkedWater, warpWaterField, type WaterField } from "./lakeUtils/inkedWater";
+import { paintInkedWater, paintMarshRiver, warpWaterField, type WaterField } from "./lakeUtils/inkedWater";
 import { loadWaterBlurImages, type WaterBlurImage } from "./lakeUtils/waterBlur";
 import {
     groupWaterBodies,
@@ -215,9 +215,17 @@ function WaterBodyCanvas({
         };
         const seed = renderSeed * 7919 + hashId(body.id);
         const warpedLake = warpWaterField(lakeField, seed);
+        // Marshes are wet ground, not a lake shore. Rivers keep going through them.
+        // Keep the hidden marsh value on the same scale as a shore distance so
+        // mouth snapping cannot jump across the map.
+        const openWater: WaterField = (x, y) => (marshMask(x, y) > 0.22 ? -8 : warpedLake(x, y));
         const ends = localEnds(body.ends, body.x, body.y);
+        const mouthEnds: RiverEndContext = {
+            ...ends,
+            reachesLake: (x, y) => marshMask(x, y) <= 0.22 && ends.reachesLake(x, y),
+        };
         // Cut against the drawn lake shore, then flare each mouth.
-        const preparedMouths = prepareLakeMouths(body.rivers.chains, warpedLake, ends);
+        const preparedMouths = prepareLakeMouths(body.rivers.chains, openWater, mouthEnds);
         attachRiverDeltas(preparedMouths.chains, seed);
         const riverField: WaterField = makeMouthRiverField(
             preparedMouths.chains,
@@ -268,6 +276,17 @@ function WaterBodyCanvas({
                     lake.h * res
                 );
             }
+            paintMarshRiver(
+                ctx,
+                body.w,
+                body.h,
+                res,
+                preparedMouths.chains,
+                warpedLake,
+                preparedMouths.mouths,
+                marshMask,
+                seed
+            );
         }
 
         invalidateCanvasMask(canvas);
