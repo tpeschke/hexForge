@@ -35,7 +35,8 @@ export default function MapPage({ }: Props) {
     [renderedMap, renderMap, loadId, renderError],
     [userSeed, randomSeed, setUserSeed],
     [displayMap, toggleDisplayMap],
-    [showHexOnDisplay, setShowHexOnDisplay]
+    [showHexOnDisplay, setShowHexOnDisplay],
+    [showHexPosition, toggleHexPosition]
   ] = mapHooks(
     { rows, hexesPerRow },
     rawHexes,
@@ -54,7 +55,9 @@ export default function MapPage({ }: Props) {
   const handleKeyDown = (event: any) => {
     if (event.key === "1") {
       toggleDisplayMap();
-    } else if (event.key === "2" && displayMap) {
+    } else if (event.key === "2") {
+        toggleHexPosition();
+      } else if (event.key === "3" && displayMap) {
       renderMap();
     }
   };
@@ -120,6 +123,7 @@ export default function MapPage({ }: Props) {
           editLabel={editLabel}
           deleteLabel={deleteLabel}
           showHexOnDisplay={showHexOnDisplay}
+          showHexPosition={showHexPosition}
         />
       </MapBorder>
 
@@ -162,8 +166,8 @@ export default function MapPage({ }: Props) {
           </div>
           <div>
             <p>1 : Toggle Hex / Map View</p>
-            {!displayMap && <p>2 : Toggle Show / Hide Hex Positions</p>}
-            {displayMap && <p>2 : Redraw Map</p>}
+            <p>2 : Toggle Show / Hide Hex Positions</p>
+            <p>3 : Redraw Map</p>
           </div>
         </div>
       </div>

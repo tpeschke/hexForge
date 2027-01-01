@@ -28,7 +28,8 @@ interface Props {
   updateLandmarkLabel: (id: string, landmarkLabel: string) => void;
   editLabel: Function;
   deleteLabel: Function;
-  showHexOnDisplay: boolean
+  showHexOnDisplay: boolean;
+  showHexPosition: boolean
 }
 
 export default function Map({
@@ -45,10 +46,9 @@ export default function Map({
   setIsPainting,
   editLabel,
   deleteLabel,
-  showHexOnDisplay
+  showHexOnDisplay,
+  showHexPosition
 }: Props) {
-  const [showHexPosition, setShowHexPosition] = useState(false);
-
   const shellDiv = useRef<HTMLDivElement>(null);
 
   // The label being dragged, and where the cursor grabbed it
@@ -104,18 +104,6 @@ export default function Map({
     setIsPainting(false);
   };
 
-  const handleKeyDown = (event: any) => {
-    if (event.key === "2" && !displayMap) {
-      setShowHexPosition(!showHexPosition);
-    }
-  };
-
-  useEffect((): any => {
-    document.addEventListener("keydown", handleKeyDown, false);
-
-    return () => document.removeEventListener("keydown", handleKeyDown, false);
-  });
-
   const { container } = getMapSize(rows, hexesPerRow)
 
   if (displayMap) {
@@ -130,6 +118,7 @@ export default function Map({
             rows={rows}
             hexesPerRow={hexesPerRow}
             showHexOnDisplay={showHexOnDisplay}
+            showHexPosition={showHexPosition}
           />
         </div>
       </MapLoadProvider>
