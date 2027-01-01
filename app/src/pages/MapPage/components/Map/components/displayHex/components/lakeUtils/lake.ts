@@ -42,7 +42,7 @@ function segDist(px: number, py: number, a: Pt, b: Pt): [number, number] {
 export function buildLakes(
   water: [number, number][],
   coast: (q: number, r: number, edge: number) => CoastState,
-  { R = 45, seed = 1, rivers = [], cell = R/22 }: { R?: number; seed?: number; rivers?: Pt[][]; cell?: number } = {},
+  { R = 45, seed = 1, cell = R/22 }: { R?: number; seed?: number; rivers?: Pt[][]; cell?: number } = {},
 ) {
   const key = (q: number, r: number) => q + ',' + r;
   const wet = new Set(water.map(([q,r]) => key(q,r)));
@@ -159,9 +159,10 @@ export function buildLakes(
         val = Math.max(val, half - dd + R*a3*noise(u*9, v*9, seed+6));
       }
     }
-    for (const line of rivers) for (let k = 0; k+1 < line.length; k++)
-      val = Math.max(val, R*.09 - segDist(wx, wy, line[k], line[k+1])[0]);
+    // River mouths are opened when the river is drawn. Carving the whole
+    // river into the lake outline turns the channel into a second shoreline.
     // gameplay guarantees, checked at half-warped points so they never leave straight edges
+
     const hx = (x+wx)/2, hy = (y+wy)/2;
     for (const c of waterC)     val = Math.max(val, R*.42 - Math.hypot(hx-c[0], hy-c[1]));
     for (const [a,b] of waterL) val = Math.max(val, R*.22 - segDist(hx,hy,a,b)[0]);
