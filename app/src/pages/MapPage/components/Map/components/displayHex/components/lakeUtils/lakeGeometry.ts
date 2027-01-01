@@ -1581,7 +1581,6 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
  */
 export function makeMarshMask(lake: Lake, radius = 12) {
     if (lake.marshPolys.length === 0) return (_x: number, _y: number) => 0;
-    if (lake.marshPolys.length === lake.polys.length) return (_x: number, _y: number) => 1;
 
     const gw = Math.ceil(lake.w) + 1, gh = Math.ceil(lake.h) + 1;
     const ind = new Float32Array(gw * gh);
@@ -1597,7 +1596,11 @@ export function makeMarshMask(lake: Lake, radius = 12) {
     const num = boxBlur(boxBlur(ind, gw, gh, r), gw, gh, r);
     const den = boxBlur(boxBlur(wgt, gw, gh, r), gw, gh, r);
     const ratio = new Float32Array(gw * gh);
-    for (let k = 0; k < ratio.length; k++) ratio[k] = den[k] > 1e-4 ? num[k] / den[k] : 0;
+    // A marsh-only lake has no open water to pull the ratio down, so the
+    // blurred marsh weight would otherwise stay 1 far outside the wetland.
+    for (let k = 0; k < ratio.length; k++) {
+        ratio[k] = den[k] > 1e-4 ? (num[k] / den[k]) * Math.min(1, den[k]) : 0;
+    }
 
     return (x: number, y: number) => Math.max(0, Math.min(1, sampleGrid(ratio, gw, gh, x, y)));
 }

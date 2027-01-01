@@ -48,11 +48,15 @@ function snapToShore(lake: LakeField, p: RiverPt): RiverPt {
     for (let n = 0; n < 10; n++) {
         const v = lakeValue(lake, x, y);
         if (Math.abs(v) < 0.04) break;
+        // A marsh is drawn as wet ground, and its mouth field can jump.
+        // Never treat that jump as a distance and fling the shore point away.
+        if (Math.abs(v) > 64) break;
         const g = lakeGradient(lake, x, y);
         const m = Math.hypot(g.x, g.y);
         if (m < 1e-4) break;
-        x -= (g.x / m) * v;
-        y -= (g.y / m) * v;
+        const step = Math.max(-12, Math.min(12, v));
+        x -= (g.x / m) * step;
+        y -= (g.y / m) * step;
     }
     return { x, y };
 }
@@ -238,11 +242,32 @@ function extendToShore(pts: RiverSample[], atStart: boolean, lake: LakeField, en
     }
 }
 
+/** Put a shore contact inside the lake so the cutter can open a mouth. */
+function enterLake(pts: RiverSample[], atStart: boolean, lake: LakeField, ends: RiverEndContext) {
+    extendToShore(pts, atStart, lake, ends);
+    const end = atStart ? pts[0] : pts[pts.length - 1];
+    if (lakeValue(lake, end.x, end.y) > 0.08) return;
+    if (!meetsLake(end, lake, ends)) return;
+    const tan = atStart ? tangentAt(pts, 0) : tangentAt(pts, pts.length - 1);
+    const outward = atStart ? { x: -tan.x, y: -tan.y } : tan;
+    const dir = intoLake(lake, end.x, end.y, outward);
+    for (let d = 0.25; d <= RIVER_W * 1.5; d += 0.25) {
+        const x = end.x + dir.x * d;
+        const y = end.y + dir.y * d;
+        if (lakeValue(lake, x, y) > 0.2) {
+            const next = { ...cloneSample(end), x, y };
+            if (atStart) pts.unshift(next);
+            else pts.push(next);
+            return;
+        }
+    }
+}
+
 function cutChain(chain: RiverChain, lake: LakeField, ends: RiverEndContext): { pts: RiverSample[]; mouthStart: boolean; mouthEnd: boolean; deltaStart: boolean; deltaEnd: boolean }[] {
     const src = chain.pts.map(cloneSample);
     if (src.length < 2) return [];
-    extendToShore(src, true, lake, ends);
-    extendToShore(src, false, lake, ends);
+    enterLake(src, true, lake, ends);
+    enterLake(src, false, lake, ends);
 
     const pieces: { pts: RiverSample[]; mouthStart: boolean; mouthEnd: boolean; deltaStart: boolean; deltaEnd: boolean }[] = [];
     let current: RiverSample[] = [];

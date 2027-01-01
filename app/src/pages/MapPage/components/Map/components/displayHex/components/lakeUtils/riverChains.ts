@@ -884,11 +884,32 @@ export function attachRiverDeltas(chains: RiverChain[], seed: number) {
             if (!end.on) continue;
             const tipIndex = end.atStart ? 0 : pts.length - 1;
             let W = Math.max(0.55 * RIVER_W, pts[tipIndex].width);
-            const room = endCount > 1 ? total * 0.46 : Math.max(W * 2.5, total - W);
+            // A fan on the far end of a short lake river must not spread back over the mouth.
+            const mouthsOpposite = !!chain.mouths?.some(mouth => mouth.atStart !== end.atStart);
+            const mouthGap = mouthsOpposite ? 3.2 * W : W;
+            const available = endCount > 1 ? total * 0.46 : total - mouthGap;
+            // Too short to fan and still leave a channel into the lake.
+            if (mouthsOpposite && available < W * 4.6) {
+                if (end.atStart) chain.deltaStart = false;
+                else chain.deltaEnd = false;
+                continue;
+            }
+            const room = endCount > 1
+                ? total * 0.46
+                : mouthsOpposite
+                    ? Math.max(W * 1.8, available)
+                    : Math.max(W * 2.5, total - W);
             let L = Math.min(DELTA_SPAN * W, room);
             let startIndex = sectionIndex(pts, end.atStart, L);
             W = Math.max(0.55 * RIVER_W, pts[startIndex].width);
-            L = Math.min(DELTA_SPAN * W, endCount > 1 ? total * 0.46 : Math.max(W * 2.5, total - W));
+            const mouthGap2 = mouthsOpposite ? 3.2 * W : W;
+            const available2 = endCount > 1 ? total * 0.46 : total - mouthGap2;
+            const room2 = endCount > 1
+                ? total * 0.46
+                : mouthsOpposite
+                    ? Math.max(W * 1.8, available2)
+                    : Math.max(W * 2.5, total - W);
+            L = Math.min(DELTA_SPAN * W, room2);
             startIndex = sectionIndex(pts, end.atStart, L);
             for (let i = 0; i < pts.length; i++) {
                 const dist = end.atStart ? s[i] : total - s[i];
@@ -928,33 +949,53 @@ export function attachRiverDeltas(chains: RiverChain[], seed: number) {
     });
 }
 
+function arcFromTip(pts: RiverSample[], index: number, atStart: boolean) {
+    let dist = 0;
+    if (atStart) {
+        for (let i = 1; i <= index; i++) dist += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+        return dist;
+    }
+    for (let i = pts.length - 1; i > index; i--) dist += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    return dist;
+}
+
+function nearestChainSample(pts: RiverSample[], x: number, y: number) {
+    let index = 0;
+    let dist = Infinity;
+    for (let i = 1; i < pts.length; i++) {
+        const hit = distToSeg(x, y, pts[i - 1], pts[i]);
+        if (hit.d < dist) {
+            dist = hit.d;
+            index = hit.t < 0.5 ? i - 1 : i;
+        }
+    }
+    return { index, dist };
+}
+
 function nearDeltaWater(chain: RiverChain, delta: RiverDelta, x: number, y: number) {
     const vx = x - delta.x, vy = y - delta.y;
     const reach = delta.L + delta.W * (FINGER_MAX + 1.2);
     if (vx * vx + vy * vy > reach * reach) return false;
-    const alongTip = vx * delta.dx + vy * delta.dy;
-    const lateral = Math.abs(vx * -delta.dy + vy * delta.dx);
-    if (alongTip > -delta.L - delta.W && alongTip < delta.W * (FINGER_MAX + 0.4) && lateral < delta.W * 2.3) {
-        return true;
-    }
     for (const finger of delta.fingers) {
         if (fingerInside(finger, x, y) > -delta.W * 0.35) return true;
     }
-    // Stay with this chain's end section even where the banks wander off the tip axis.
-    const from = delta.atStart ? 0 : delta.sectionIndex;
-    const to = delta.atStart ? delta.sectionIndex : chain.pts.length - 1;
-    for (let i = from + 1; i <= to; i++) {
-        const hit = distToSeg(x, y, chain.pts[i - 1], chain.pts[i]);
-        const half = Math.max(chain.pts[i - 1].left, chain.pts[i - 1].right, chain.pts[i].left, chain.pts[i].right);
-        if (hit.d < half + delta.W * 0.45) return true;
-    }
-    return false;
+    // Measure along the chain. A later bend can pass beside the tip, and that
+    // stretch is still the river body, not part of this fan.
+    const hit = nearestChainSample(chain.pts, x, y);
+    const back = arcFromTip(chain.pts, hit.index, delta.atStart);
+    const half = Math.max(chain.pts[hit.index].left, chain.pts[hit.index].right);
+    if (hit.dist > half + delta.W * 0.55) return false;
+    if (back <= delta.L + delta.W * 0.15) return true;
+    const ahead = vx * delta.dx + vy * delta.dy;
+    return hit.index === delta.tipIndex && ahead > -0.2 && ahead < delta.W * (FINGER_MAX + 0.6);
 }
 
-function deltaAlphaAt(delta: RiverDelta, x: number, y: number, seed: number) {
-    const vx = x - delta.x, vy = y - delta.y;
-    const back = -(vx * delta.dx + vy * delta.dy);
-    const along = delta.L - back;
+function deltaAlphaAt(chain: RiverChain, delta: RiverDelta, x: number, y: number, seed: number) {
+    const hit = nearestChainSample(chain.pts, x, y);
+    const back = arcFromTip(chain.pts, hit.index, delta.atStart);
+    const ahead = (x - delta.x) * delta.dx + (y - delta.y) * delta.dy;
+    // Past the tip, fade by distance along the outward direction.
+    const along = ahead > 0.15 && hit.index === delta.tipIndex ? delta.L + ahead : delta.L - back;
     // Hold the stated stops, then fall to 0 before the finger tips.
     // Shortest fingers end about 1W past the tip; longer ones dissolve sooner
     // along this same mask because they have already narrowed.
@@ -970,6 +1011,11 @@ function deltaAlphaAt(delta: RiverDelta, x: number, y: number, seed: number) {
     return a;
 }
 
+/** True when the point sits on a fan-and-fade end, including its opaque root. */
+export function riverDeltaCovers(chain: RiverChain, x: number, y: number) {
+    return !!chain.deltas?.some(delta => nearDeltaWater(chain, delta, x, y));
+}
+
 /** Along-flow opacity for a fan-and-fade end. 1 outside the end section. */
 export function riverDeltaAlpha(chain: RiverChain, x: number, y: number, seed: number) {
     if (!chain.deltas?.length) return 1;
@@ -977,7 +1023,7 @@ export function riverDeltaAlpha(chain: RiverChain, x: number, y: number, seed: n
     for (let d = 0; d < chain.deltas.length; d++) {
         const delta = chain.deltas[d];
         if (!nearDeltaWater(chain, delta, x, y)) continue;
-        alpha = Math.min(alpha, deltaAlphaAt(delta, x, y, seed + d * 17));
+        alpha = Math.min(alpha, deltaAlphaAt(chain, delta, x, y, seed + d * 17));
     }
     return alpha;
 }
@@ -1020,8 +1066,10 @@ function forNearbySegments(chains: RiverChain[], visit: (seg: Seg) => void) {
         const bends = pts.map((_, i) => signedBend(pts, i));
         for (let i = 1; i < pts.length; i++) {
             const a = pts[i - 1], b = pts[i];
+            if (![a.x, a.y, b.x, b.y].every(Number.isFinite)) continue;
             const minX = Math.min(a.x, b.x) - FIELD_REACH, maxX = Math.max(a.x, b.x) + FIELD_REACH;
             const minY = Math.min(a.y, b.y) - FIELD_REACH, maxY = Math.max(a.y, b.y) + FIELD_REACH;
+            if (maxX - minX > 4000 || maxY - minY > 4000) continue;
             for (let gy = Math.floor(minY / cell); gy <= Math.floor(maxY / cell); gy++) {
                 for (let gx = Math.floor(minX / cell); gx <= Math.floor(maxX / cell); gx++) {
                     const k = `${gx}:${gy}`;
