@@ -37,7 +37,7 @@ export default function LandmarkLabelOverlay({
       onClick={stopMapEvents}
     >
       <input
-        className="h3"
+        className="h4"
         value={groundCover.landmarkLabel ?? ""}
         maxLength={MAX_LANDMARK_LABEL_LENGTH}
         onChange={(event) => updateLandmarkLabel(id, event.target.value)}

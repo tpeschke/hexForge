@@ -61,21 +61,21 @@ export default function EditableLabel({
           className="h1 edit-label-button-spacer"
           onClick={(_) => editLabel(id, { type: "h1" })}
         >
-          R
+          L
         </button>
         <button
           disabled={type === "h2"}
           className="h2"
           onClick={(_) => editLabel(id, { type: "h2" })}
         >
-          A
+          M
         </button>
         <button
           disabled={type === "h3"}
           className="h3"
           onClick={(_) => editLabel(id, { type: "h3" })}
         >
-          L
+          S
         </button>
 
         <button

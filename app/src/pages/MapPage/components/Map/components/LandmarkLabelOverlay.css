@@ -24,6 +24,12 @@
   outline: none;
 }
 
+.landmark-label-overlay input.h4 {
+  font-family: var(--secondary-font);
+  font-weight: unset;
+  font-size: 12px;
+}
+
 .landmark-label-overlay input:hover {
   border-bottom: 1px solid white
 }

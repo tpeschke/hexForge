@@ -149,19 +149,19 @@ export default function TerrainOptions({
           className="h1"
           onClick={(_) => addLabel("h1")}
         >
-          Region Label
+          Large Label
         </button>
         <button
           className="h2"
           onClick={(_) => addLabel("h2")}
         >
-          Area Label
+          Medium Label
         </button>
         <button
           className="h3"
           onClick={(_) => addLabel("h3")}
         >
-          Location Label
+          Small Label
         </button>
 
         <p>

@@ -116,7 +116,7 @@ export default ({
                         const squareTop = Math.floor(hex.index / hexesPerRow) * 31 - 35
 
                         return (
-                            <h3
+                            <h4
                                 key={`${hex.id}-landmark-label`}
                                 className="landmark-label white"
                                 style={{
@@ -125,7 +125,7 @@ export default ({
                                 }}
                             >
                                 {name}
-                            </h3>
+                            </h4>
                         )
                     })
                 }
