@@ -1,4 +1,4 @@
-import { fbm, hash, HEX_H, HEX_W, hexOrigin, type CenterOffset } from "./lakeGeometry";
+import { hash, HEX_H, HEX_W, hexOrigin, type CenterOffset } from "./lakeGeometry";
 import { RIVER_W } from "./riverChains";
 import type { RenderedHex } from "@hexforge/common/interfaces/hex";
 
@@ -9,7 +9,10 @@ const W = RIVER_W;
 const SHORE: RGB = [0x4a, 0x6a, 0x7c];
 const CENTER: RGB = [0x2f, 0x47, 0x59];
 const MAX_D = 10 * W;
-const NOISE_SCALE = 1.5 * W;
+/** Large enough that the shore-distance wobble only hides rings. */
+const NOISE_SCALE = 10 * W;
+const NOISE_WOBBLE = 0.5 * W;
+const SURFACE_REV = "quiet-2";
 
 type RGB = [number, number, number];
 
@@ -46,6 +49,17 @@ const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
 function finite(v: number) {
     return Number.isFinite(v) ? v : -1e6;
+}
+
+/** One smooth octave, returned in about -1..1. */
+function smoothNoise(x: number, y: number, seed: number) {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = x - xi, yf = y - yi;
+    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const a = hash(xi, yi, seed), b = hash(xi + 1, yi, seed);
+    const c = hash(xi, yi + 1, seed), d = hash(xi + 1, yi + 1, seed);
+    const top = a + (b - a) * u, bot = c + (d - c) * u;
+    return (top + (bot - top) * v) * 2 - 1;
 }
 
 function smoothstep(edge0: number, edge1: number, v: number) {
@@ -154,6 +168,7 @@ function fingerprint(req: LakeSurfaceRequest) {
         }
     }
     return [
+        SURFACE_REV,
         req.seed,
         req.w,
         req.h,
@@ -231,7 +246,7 @@ function buildLakeSurface(req: LakeSurfaceRequest): LakeSurface {
             const x = (i + 0.5) / RES, y = (j + 0.5) / RES;
             const mapX = originX + x, mapY = originY + y;
             const D = depth[k] || W;
-            const wobble = fbm(mapX / NOISE_SCALE, mapY / NOISE_SCALE, seed + 404) * Math.min(NOISE_SCALE, 0.45 * D);
+            const wobble = smoothNoise(mapX / NOISE_SCALE, mapY / NOISE_SCALE, seed + 404) * NOISE_WOBBLE;
             const t = smoothstep(0, D, Math.max(0, dist[k] + wobble));
             const col = mix(SHORE, CENTER, t);
             const p = k * 3;
@@ -368,7 +383,7 @@ function forEachStamp(
     }
 }
 
-/** Soft blotches from the land blur shapes, 3W to 6W across. */
+/** Soft blotches from the land blur shapes, 6W to 10W across, at 3% lightness. */
 function applyMottling(
     rgb: Uint8ClampedArray,
     lake: Uint8Array,
@@ -382,11 +397,11 @@ function applyMottling(
 ) {
     const light = stampLayer(width, height);
     const dark = stampLayer(width, height);
-    const cell = 3.4 * W;
+    const cell = 8 * W;
 
     forEachStamp(width, height, RES, originX, originY, cell, seed + 811, (mapX, mapY, rand) => {
         const image = blurs[Math.floor(rand(3) * blurs.length) % blurs.length];
-        const size = (3 + rand(4) * 3) * W * RES;
+        const size = (6 + rand(4) * 4) * W * RES;
         const aspect = image.naturalHeight / Math.max(1, image.naturalWidth);
         const dw = size;
         const dh = size * aspect;
@@ -397,8 +412,8 @@ function applyMottling(
         ctx.translate(cx, cy);
         ctx.rotate(rand(6) * Math.PI * 2);
         if (rand(7) < 0.5) ctx.scale(-1, 1);
-        ctx.filter = `blur(${(0.18 + rand(8) * 0.16) * W * RES}px)`;
-        ctx.globalAlpha = 0.85;
+        ctx.filter = `blur(${(0.55 + rand(8) * 0.35) * W * RES}px)`;
+        ctx.globalAlpha = 0.7;
         ctx.drawImage(image, -dw / 2, -dh / 2, dw, dh);
         ctx.restore();
     });
@@ -410,14 +425,14 @@ function applyMottling(
         const net = clamp01(lightA[k * 4 + 3] / 255) - clamp01(darkA[k * 4 + 3] / 255);
         if (Math.abs(net) < 0.01) continue;
         const p = k * 3;
-        const shifted = varyLightness([rgb[p], rgb[p + 1], rgb[p + 2]], net * 0.06);
+        const shifted = varyLightness([rgb[p], rgb[p + 1], rgb[p + 2]], net * 0.03);
         rgb[p] = shifted[0];
         rgb[p + 1] = shifted[1];
         rgb[p + 2] = shifted[2];
     }
 }
 
-/** Short texture strokes, kept roughly horizontal, at 10% to 15% opacity. */
+/** Short texture strokes, kept roughly horizontal, at 6% to 8% opacity. */
 function applyBrushStrokes(
     rgb: Uint8ClampedArray,
     lake: Uint8Array,
@@ -448,7 +463,7 @@ function applyBrushStrokes(
         ctx.rotate(tilt);
         if (rand(8) < 0.5) ctx.scale(-1, 1);
         ctx.filter = `blur(${0.04 * W * RES}px)`;
-        ctx.globalAlpha = 0.10 + rand(10) * 0.05;
+        ctx.globalAlpha = 0.06 + rand(10) * 0.02;
         ctx.drawImage(image, -dw / 2, -dh / 2, dw, dh);
         ctx.restore();
     });
@@ -461,15 +476,15 @@ function applyBrushStrokes(
         let col: RGB = [rgb[p], rgb[p + 1], rgb[p + 2]];
         const lightT = lightA[k * 4 + 3] / 255;
         const darkT = darkA[k * 4 + 3] / 255;
-        if (lightT > 0.01) col = mix(col, varyLightness(col, 0.22), lightT);
-        if (darkT > 0.01) col = mix(col, varyLightness(col, -0.22), darkT);
+        if (lightT > 0.01) col = mix(col, varyLightness(col, 0.12), lightT);
+        if (darkT > 0.01) col = mix(col, varyLightness(col, -0.12), darkT);
         rgb[p] = col[0];
         rgb[p + 1] = col[1];
         rgb[p + 2] = col[2];
     }
 }
 
-/** Fine paper grain, 1 to 2 map pixels, lightness varied by 4%. */
+/** Fine paper grain, 1 to 2 map pixels, lightness varied by 2%. */
 function applyGrain(
     rgb: Uint8ClampedArray,
     lake: Uint8Array,
@@ -490,7 +505,7 @@ function applyGrain(
             const coarse = hash(Math.floor(mapX / 2), Math.floor(mapY / 2), seed + 1901) * 2 - 1;
             const n = fine * 0.65 + coarse * 0.35;
             const p = k * 3;
-            const shifted = varyLightness([rgb[p], rgb[p + 1], rgb[p + 2]], n * 0.04);
+            const shifted = varyLightness([rgb[p], rgb[p + 1], rgb[p + 2]], n * 0.02);
             rgb[p] = shifted[0];
             rgb[p + 1] = shifted[1];
             rgb[p + 2] = shifted[2];

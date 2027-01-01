@@ -501,7 +501,7 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
 
     // Soft land-style stamps across the whole water body, before any ink lines.
     if (blurImages.length) {
-        stampWaterBlur(ctx, w, h, RES, fieldAt, lakeField, marshMask, riverChains, blurImages, seed);
+        stampWaterBlur(ctx, w, h, RES, fieldAt, lakeField, riverField, marshMask, riverChains, blurImages, seed);
     }
 
     ctx.save();
@@ -775,6 +775,7 @@ function stampWaterBlur(
     RES: number,
     fieldAt: WaterField,
     lakeField: WaterField,
+    riverField: WaterField,
     marshMask: WaterField,
     chains: RiverChain[],
     stamps: WaterBlurImage[],
@@ -817,9 +818,11 @@ function stampWaterBlur(
             if (img.data[k + 3] === 0) continue;
             const cover = fieldAt(x, y) > 0 ? clamp01(fieldAt(x, y) * RES + 0.5) : 0;
             const marsh = marshMask(x, y) > 0.92 ? 0 : 1;
-            // Lakes use their own surface. Leave the older river stamps on the rivers.
-            const lake = finite(lakeField(x, y)) > 0 ? 0 : 1;
-            img.data[k + 3] = Math.round(img.data[k + 3] * cover * marsh * lake);
+            // Deep, teal, slate, and pale stamps stay on rivers only. Lakes keep the shore gradient.
+            const onLake = finite(lakeField(x, y)) > -0.6;
+            const river = finite(riverField(x, y)) > 0;
+            const keep = river && !onLake ? 1 : 0;
+            img.data[k + 3] = Math.round(img.data[k + 3] * cover * marsh * keep);
         }
     }
     lctx.putImageData(img, 0, 0);
