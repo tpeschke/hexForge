@@ -70,6 +70,10 @@ export interface RiverChain {
     deltaStart?: boolean;
     deltaEnd?: boolean;
     deltas?: RiverDelta[];
+    /** Closed ring. The last sample repeats the first so existing strokes join. */
+    closed?: boolean;
+    /** Island channel rebuilt as a river. Open ends join a lake and have no end cap. */
+    channel?: boolean;
 }
 
 export interface RiverEndContext {
@@ -312,25 +316,31 @@ function extractChains(graph: Graph): RiverPt[][] {
     return chains;
 }
 
-function gaussianSmooth(pts: RiverPt[], sigma: number): RiverPt[] {
+function gaussianSmooth(pts: RiverPt[], sigma: number, closed = false): RiverPt[] {
     if (pts.length < 3) return pts.map(p => ({ x: p.x, y: p.y }));
     const sigmaPts = sigma / STEP;
     const maxRadius = Math.max(1, Math.ceil(sigmaPts * 3));
     const out: RiverPt[] = pts.map(p => ({ x: p.x, y: p.y }));
-    for (let i = 1; i < pts.length - 1; i++) {
-        const radius = Math.min(maxRadius, i, pts.length - 1 - i);
+    const n = pts.length;
+    const start = closed ? 0 : 1;
+    const end = closed ? n : n - 1;
+    for (let i = start; i < end; i++) {
+        const radius = closed ? maxRadius : Math.min(maxRadius, i, n - 1 - i);
         let sx = 0, sy = 0, sw = 0;
         for (let k = i - radius; k <= i + radius; k++) {
+            const idx = closed ? ((k % n) + n) % n : k;
             const d = (k - i) / sigmaPts;
             const w = Math.exp(-0.5 * d * d);
-            sx += pts[k].x * w;
-            sy += pts[k].y * w;
+            sx += pts[idx].x * w;
+            sy += pts[idx].y * w;
             sw += w;
         }
         out[i] = { x: sx / sw, y: sy / sw };
     }
-    out[0] = { x: pts[0].x, y: pts[0].y };
-    out[out.length - 1] = { x: pts[pts.length - 1].x, y: pts[pts.length - 1].y };
+    if (!closed) {
+        out[0] = { x: pts[0].x, y: pts[0].y };
+        out[out.length - 1] = { x: pts[pts.length - 1].x, y: pts[pts.length - 1].y };
+    }
     return out;
 }
 
@@ -387,16 +397,37 @@ function tangentAt(pts: RiverPt[], i: number): RiverPt {
     return { x: dx / m, y: dy / m };
 }
 
-function meanderChain(pts: RiverPt[], seed: number): RiverPt[] {
+function tangentAlong(pts: RiverPt[], i: number, closed: boolean): RiverPt {
+    if (!closed || pts.length < 3) return tangentAt(pts, i);
+    const last = pts.length - 1;
+    const wrapped = i <= 0 || i >= last ? 0 : i;
+    return tangentClosed(pts.slice(0, last), wrapped);
+}
+
+function meanderChain(pts: RiverPt[], seed: number, closed = false): RiverPt[] {
     const s = arcLengths(pts);
     const total = s[s.length - 1] || 1;
     return pts.map((p, i) => {
-        if (i === 0 || i === pts.length - 1) return { x: p.x, y: p.y };
-        const fade = smoothstep(0, MEANDER_FADE, Math.min(s[i], total - s[i]));
-        const shift = noise11(s[i] / MEANDER_WAVE, seed) * MEANDER * fade;
-        const t = tangentAt(pts, i);
+        if (!closed && (i === 0 || i === pts.length - 1)) return { x: p.x, y: p.y };
+        const fade = closed ? 1 : smoothstep(0, MEANDER_FADE, Math.min(s[i], total - s[i]));
+        // Closed rings sample noise on the circle so the seam matches.
+        const sample = closed
+            ? Math.cos((s[i] / total) * Math.PI * 2) * (total / MEANDER_WAVE)
+            : s[i] / MEANDER_WAVE;
+        const sampleY = closed ? Math.sin((s[i] / total) * Math.PI * 2) * (total / MEANDER_WAVE) : 0.37;
+        const shift = clamp(fbm(sample, sampleY, seed) * 1.7, -1, 1) * MEANDER * fade;
+        const t = closed ? tangentClosed(pts, i) : tangentAt(pts, i);
         return { x: p.x - t.y * shift, y: p.y + t.x * shift };
     });
+}
+
+function tangentClosed(pts: RiverPt[], i: number): RiverPt {
+    const n = pts.length;
+    const a = pts[(i - 1 + n) % n];
+    const b = pts[(i + 1) % n];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const m = Math.hypot(dx, dy) || 1;
+    return { x: dx / m, y: dy / m };
 }
 
 function norm(v: RiverPt): RiverPt {
@@ -804,6 +835,180 @@ export function buildRiverChains(lines: RiverPt[][], seed: number, ends?: RiverE
     return chains.filter(c => c.pts.length >= 2 && pathLength(c.pts) > 0.4);
 }
 
+function resampleClosed(pts: RiverPt[], step: number): RiverPt[] {
+    if (pts.length < 3) return pts.map(p => ({ x: p.x, y: p.y }));
+    const loop = pts.concat([{ x: pts[0].x, y: pts[0].y }]);
+    const sampled = resample(loop, step);
+    if (sampled.length > 1) {
+        const last = sampled[sampled.length - 1];
+        if (Math.hypot(last.x - sampled[0].x, last.y - sampled[0].y) < step * 0.45) sampled.pop();
+    }
+    return sampled.length >= 3 ? sampled : pts.map(p => ({ x: p.x, y: p.y }));
+}
+
+/**
+ * Smooth, meander, and vary a channel guide with the same river shaping.
+ * A closed guide is a ring: wraparound smooth, no pinned ends.
+ * `widthAt` is the local shore-to-shore width before river variation.
+ */
+export function shapeChannelChain(
+    guide: RiverPt[],
+    seed: number,
+    closed: boolean,
+    widthAt: (arc: number, total: number) => number
+): RiverChain {
+    const sampled = closed ? resampleClosed(guide, STEP) : resample(guide, STEP);
+    let smoothed = closed
+        ? resampleClosed(gaussianSmooth(sampled, SIGMA, true), STEP)
+        : resample(gaussianSmooth(sampled, SIGMA), STEP);
+    if (!closed && needsWiderSmooth(smoothed)) {
+        smoothed = resample(gaussianSmooth(sampled, SIGMA_WIDE), STEP);
+    } else if (closed && needsWiderSmooth(smoothed.concat([smoothed[0]]))) {
+        smoothed = resampleClosed(gaussianSmooth(sampled, SIGMA_WIDE, true), STEP);
+    }
+    const wandered = meanderChain(smoothed, seed + 101, closed);
+    const shaped = closed ? resampleClosed(wandered, STEP) : resample(wandered, STEP);
+    const pts = closed ? shaped.concat([{ x: shaped[0].x, y: shaped[0].y }]) : shaped;
+    const s = arcLengths(pts);
+    const total = s[s.length - 1] || 1;
+    const widthSeed = seed + 17;
+    const local = pts.map((_, i) => Math.max(0.7 * RIVER_W, widthAt(s[i], total)));
+    const even = smoothWidths(local, closed);
+    const samples: RiverSample[] = pts.map((p, i) => {
+        const bend = closed
+            ? bendSharpness(pts, Math.min(i, pts.length - 2))
+            : bendSharpness(pts, i);
+        const base = even[i];
+        const wave = closed ? (s[i] / total) * Math.PI * 2 : 0;
+        const slow = closed
+            ? clamp(fbm(Math.cos(wave) * (total / (8 * RIVER_W)), Math.sin(wave) * (total / (8 * RIVER_W)), widthSeed) * 1.7, -1, 1)
+            : noise11(s[i] / (8 * RIVER_W), widthSeed);
+        const fast = closed
+            ? clamp(fbm(Math.cos(wave) * (total / (2.5 * RIVER_W)), Math.sin(wave) * (total / (2.5 * RIVER_W)), widthSeed + 53) * 1.7, -1, 1)
+            : noise11(s[i] / (2.5 * RIVER_W), widthSeed + 53);
+        let width = base * (1 + 0.16 * slow + 0.08 * fast);
+        width *= 1 + 0.08 * bend;
+        // Stay inside the measured gap so one wide stretch cannot swallow the island.
+        width = clamp(width, Math.max(0.55 * RIVER_W, base * 0.78), Math.min(local[i] * 0.96, base * 1.16));
+        const half = width / 2;
+        const bankSlow = closed
+            ? clamp(fbm(Math.cos(wave) * (total / (3.2 * RIVER_W)), Math.sin(wave) * (total / (3.2 * RIVER_W)), widthSeed + 200) * 1.7, -1, 1)
+            : noise11(s[i] / (3.2 * RIVER_W), widthSeed + 200);
+        const bankFast = closed
+            ? clamp(fbm(Math.cos(wave) * (total / (3.2 * RIVER_W)), Math.sin(wave) * (total / (3.2 * RIVER_W)), widthSeed + 700) * 1.7, -1, 1)
+            : noise11(s[i] / (3.2 * RIVER_W), widthSeed + 700);
+        return {
+            x: p.x,
+            y: p.y,
+            width,
+            left: Math.max(0.4, half + bankSlow * BANK_NOISE),
+            right: Math.max(0.4, half + bankFast * BANK_NOISE),
+            outline: Math.max(HAIRLINE, OUTLINE * Math.max(HAIRLINE / OUTLINE, clamp(width / RIVER_W, 0, 1.7))),
+            fade: 1,
+        };
+    });
+    if (closed && samples.length > 1) {
+        const first = samples[0];
+        samples[samples.length - 1] = { ...first, x: first.x, y: first.y };
+    }
+    // A tight bend folds the inner bank when the turn radius is smaller than
+    // the half-width. Ease only those bends so the banks stay simple curves.
+    return relaxChannelChain({ pts: samples, closed, deltaStart: false, deltaEnd: false });
+}
+
+function circumRadius(a: RiverPt, b: RiverPt, c: RiverPt) {
+    const ab = Math.hypot(b.x - a.x, b.y - a.y);
+    const bc = Math.hypot(c.x - b.x, c.y - b.y);
+    const ca = Math.hypot(a.x - c.x, a.y - c.y);
+    const area2 = Math.abs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+    if (area2 < 1e-4) return 1e6;
+    return (ab * bc * ca) / (2 * area2);
+}
+
+function copyChannelAttrs(src: RiverSample[], p: RiverPt, closed: boolean): RiverSample {
+    const n = src.length;
+    const last = closed ? n : n - 1;
+    let best = 0;
+    let bestD = Infinity;
+    let bestT = 0;
+    for (let i = 0; i < last; i++) {
+        const a = src[i];
+        const b = src[closed ? (i + 1) % n : i + 1];
+        const hit = closestOnSegment(p, a, b);
+        if (hit.d < bestD) {
+            bestD = hit.d;
+            best = i;
+            bestT = hit.t;
+        }
+    }
+    const a = src[best];
+    const b = src[closed ? (best + 1) % n : Math.min(n - 1, best + 1)];
+    const mix = (u: number, v: number) => u + (v - u) * bestT;
+    return {
+        ...a,
+        x: p.x,
+        y: p.y,
+        width: mix(a.width, b.width),
+        left: mix(a.left, b.left),
+        right: mix(a.right, b.right),
+        outline: mix(a.outline, b.outline),
+        fade: 1,
+    };
+}
+
+/** Keep channel banks from folding on a bend tighter than the river width. */
+function relaxChannelChain(chain: RiverChain): RiverChain {
+    const closed = !!chain.closed;
+    const src = closed && chain.pts.length > 2 ? chain.pts.slice(0, -1) : chain.pts.map(p => ({ ...p }));
+    let pts = src.map(p => ({ ...p }));
+    const n = pts.length;
+    if (n < 8) return chain;
+    // Open bends that are tighter than the banks. A closed ring wraps.
+    const opened = gaussianSmooth(pts, RIVER_W, closed);
+    for (let i = 0; i < n; i++) {
+        pts[i].x = opened[i].x;
+        pts[i].y = opened[i].y;
+    }
+    const at = (i: number) => pts[closed ? (i + n * 4) % n : Math.max(0, Math.min(n - 1, i))];
+    for (let i = 0; i < n; i++) {
+        if (!closed && (i === 0 || i === n - 1)) continue;
+        const radius = circumRadius(at(i - 4), pts[i], at(i + 4));
+        const maxHalf = Math.max(0.5 * RIVER_W, radius - 1.4);
+        pts[i].left = Math.min(pts[i].left, maxHalf);
+        pts[i].right = Math.min(pts[i].right, maxHalf);
+        pts[i].width = pts[i].left + pts[i].right;
+    }
+    for (const key of ["left", "right"] as const) {
+        const src = pts.map(p => p[key]);
+        for (let i = 0; i < n; i++) {
+            if (!closed && (i === 0 || i === n - 1)) continue;
+            const prev = src[closed ? (i - 1 + n) % n : i - 1];
+            const next = src[closed ? (i + 1) % n : i + 1];
+            pts[i][key] = prev * 0.25 + src[i] * 0.5 + next * 0.25;
+            pts[i].width = pts[i].left + pts[i].right;
+        }
+    }
+    const shaped = closed ? resampleClosed(pts, STEP) : resample(pts, STEP);
+    const samples = shaped.map(p => copyChannelAttrs(pts, p, closed));
+    if (closed && samples.length > 1) samples.push({ ...samples[0] });
+    return { ...chain, pts: samples, closed };
+}
+
+function smoothWidths(widths: number[], closed: boolean) {
+    const n = widths.length;
+    const radius = Math.max(2, Math.round((4 * RIVER_W) / STEP));
+    return widths.map((_, i) => {
+        let sum = 0, wsum = 0;
+        for (let k = -radius; k <= radius; k++) {
+            const idx = closed ? (i + k + n * 4) % n : Math.max(0, Math.min(n - 1, i + k));
+            const w = 1 - Math.abs(k) / (radius + 1);
+            sum += widths[idx] * w;
+            wsum += w;
+        }
+        return sum / wsum;
+    });
+}
+
 function outwardAt(pts: RiverSample[], atStart: boolean): RiverPt {
     const t = atStart ? tangentAt(pts, 0) : tangentAt(pts, pts.length - 1);
     return atStart ? { x: -t.x, y: -t.y } : t;
@@ -872,7 +1077,7 @@ export function attachRiverDeltas(chains: RiverChain[], seed: number) {
         const pts = chain.pts;
         if (chain.deltas) return;
         chain.deltas = [];
-        if (pts.length < 2) return;
+        if (pts.length < 2 || chain.closed) return;
         const ends = [
             { atStart: true, on: !!chain.deltaStart && !chain.mouths?.some(m => m.atStart) },
             { atStart: false, on: !!chain.deltaEnd && !chain.mouths?.some(m => !m.atStart) },
@@ -1230,7 +1435,7 @@ export function chainBankPoints(chain: RiverChain, ink: boolean) {
     const pts = chain.pts;
     for (let i = 0; i < pts.length; i++) {
         const p = pts[i];
-        const t = tangentAt(pts, i);
+        const t = tangentAlong(pts, i, !!chain.closed);
         const nx = -t.y, ny = t.x;
         const extra = ink ? p.outline : 0;
         if (p.bankL && p.bankR) {

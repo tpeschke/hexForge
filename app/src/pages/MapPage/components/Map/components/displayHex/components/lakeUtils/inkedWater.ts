@@ -68,6 +68,8 @@ export interface InkedWaterPaint {
     riverField: WaterField;
     riverChains?: RiverChain[];
     mouths?: RiverMouth[];
+    /** 1 where a narrow island ring was rebuilt as a river channel. */
+    channelWeight?: WaterField;
     marshMask: WaterField;
     seed: number;
     RES: number;
@@ -324,12 +326,45 @@ function onMarshShore(marshMask: WaterField, x: number, y: number) {
     return marshMask(x, y) > 0.28;
 }
 
-function strokeLakeBank(ctx: CanvasRenderingContext2D, pts: Pt[], seed: number, mouths: RiverMouth[], marshMask: WaterField) {
+function strokeChannelBank(ctx: CanvasRenderingContext2D, pts: Pt[], channelWeight: WaterField) {
+    if (pts.length < 2) return;
+    ctx.strokeStyle = INKED_WATER.ink;
+    ctx.lineWidth = INKED_WATER.outlineWidth;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    let drawing = false;
+    for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i];
+        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        if (channelWeight(mx, my) < 0.12) {
+            if (drawing) ctx.stroke();
+            drawing = false;
+            continue;
+        }
+        if (!drawing) {
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            drawing = true;
+        }
+        ctx.lineTo(b.x, b.y);
+    }
+    if (drawing) ctx.stroke();
+}
+
+function strokeLakeBank(
+    ctx: CanvasRenderingContext2D,
+    pts: Pt[],
+    seed: number,
+    mouths: RiverMouth[],
+    marshMask: WaterField,
+    channelWeight: WaterField
+) {
     if (pts.length < 2) return;
     for (let i = 1; i < pts.length; i++) {
         const a = pts[i - 1], b = pts[i];
         const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
         if (inMouthOpening(mouths, mx, my, INKED_WATER.outlineWidth)) continue;
+        if (channelWeight(mx, my) > 0.62 || channelWeight(a.x, a.y) > 0.62 || channelWeight(b.x, b.y) > 0.62) continue;
         if (onMarshShore(marshMask, mx, my) || onMarshShore(marshMask, a.x, a.y) || onMarshShore(marshMask, b.x, b.y)) continue;
         const vary = 1 + 0.15 * fbm(mx / (2.4 * WATER_U), my / (2.4 * WATER_U), seed);
         ctx.lineWidth = INKED_WATER.outlineWidth * vary;
@@ -398,6 +433,7 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
     const { w, h, field, lakeField, riverField, marshMask, seed, RES } = paint;
     const riverChains = paint.riverChains ?? [];
     const mouths = paint.mouths ?? [];
+    const channelWeight = paint.channelWeight ?? (() => 0);
     const rng = mulberry32(seed * 997 + 13);
     const { grid, gw, gh } = buildFieldGrid(field, w, h, RES);
     const fieldAt = (x: number, y: number) => sampleGrid(grid, gw, gh, x * RES, y * RES);
@@ -433,12 +469,16 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
     ctx.strokeStyle = INKED_WATER.ink;
     ctx.fillStyle = INKED_WATER.ink;
     for (const loop of lakeLoops) {
-        strokeLakeBank(ctx, loop, seed + 5, mouths, marshMask);
+        strokeLakeBank(ctx, loop, seed + 5, mouths, marshMask, channelWeight);
+    }
+    // Channel banks follow the rebuilt shore, including where it opens into a lake.
+    for (const loop of loops) {
+        strokeChannelBank(ctx, loop, channelWeight);
     }
 
     // Rivers are drawn on their own layer so a dead-end fade can mask the
     // whole stroke, including outline, current lines, and stipple.
-    const riverLayer = paintRiverLayer(w, h, RES, riverChains, lakeField, mouths, seed, marshMask);
+    const riverLayer = paintRiverLayer(w, h, RES, riverChains, lakeField, mouths, seed, marshMask, channelWeight);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(riverLayer, 0, 0);
@@ -468,11 +508,14 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
             if (f > 0) {
                 const lf = finite(lakeField(x, y));
                 const rf = finite(riverField(x, y));
-                if (lf <= 0) continue;
+                const channel = channelWeight(x, y);
+                if (lf <= 0 && channel < 0.02) continue;
                 const lakeCol = sampleLakeSurface(lakeSurface, i, j) ?? LAKE_RGB;
                 const mouthCol = blendMouthIntoLake(lakeCol, mouths, x, y);
                 let col: RGB;
-                if (lf > 0 && rf > 0) {
+                if (channel >= 0.98 || (lf <= 0 && rf > 0)) {
+                    col = RIVER_RGB;
+                } else if (lf > 0 && rf > 0) {
                     col = mix(RIVER_RGB, mouthCol, smooth(0, INKED_WATER.blend, lf));
                 } else if (lf > 0) {
                     col = mouthCol;
@@ -481,6 +524,7 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
                 } else {
                     col = rf > 0 ? RIVER_RGB : mouthCol;
                 }
+                if (channel > 0.02 && channel < 0.98) col = mix(col, RIVER_RGB, channel);
                 over(col, clamp01(f * RES + 0.5) * (1 - marsh));
             }
 
@@ -502,7 +546,7 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
     if (lakeLoops.length) {
         ctx.save();
         clipToWater(ctx, lakeLoops);
-        drawLakeWaves(ctx, lakeField, fieldAt, bankAt, marshMask, w, h, seed);
+        drawLakeWaves(ctx, lakeField, fieldAt, bankAt, marshMask, w, h, seed, channelWeight);
         ctx.restore();
     }
 
@@ -516,24 +560,24 @@ export function paintInkedWater(ctx: CanvasRenderingContext2D, paint: InkedWater
     ctx.save();
     if (loops.length) clipToWater(ctx, loops);
     ctx.fillStyle = `rgba(${INK_RGB[0]},${INK_RGB[1]},${INK_RGB[2]},0.75)`;
-    drawCurrentLines(ctx, lakeLoops, fieldAt, lakeField, riverField, bankAt, rng, seed, mouths, marshMask);
+    drawCurrentLines(ctx, lakeLoops, fieldAt, lakeField, riverField, bankAt, rng, seed, mouths, marshMask, channelWeight);
     ctx.restore();
 
     // 5. Island ripple arcs.
     ctx.save();
     if (loops.length) clipToWater(ctx, loops);
     ctx.fillStyle = `rgba(${INK_RGB[0]},${INK_RGB[1]},${INK_RGB[2]},0.8)`;
-    drawIslandRipples(ctx, loops, fieldAt, bankAt, rng, seed);
+    drawIslandRipples(ctx, loops, fieldAt, bankAt, rng, seed, channelWeight);
     ctx.restore();
 
     // 6. Bank stipple on land.
     ctx.fillStyle = INKED_WATER.ink;
-    drawLakeBankDots(ctx, lakeLoops, fieldAt, rng, mouths, marshMask);
+    drawLakeBankDots(ctx, lakeLoops, fieldAt, rng, mouths, marshMask, channelWeight);
 
     // 7. Reeds on lake banks.
     ctx.strokeStyle = INKED_WATER.ink;
     ctx.fillStyle = INKED_WATER.ink;
-    drawReeds(ctx, lakeLoops, fieldAt, lakeField, riverField, rng, seed, mouths, marshMask);
+    drawReeds(ctx, lakeLoops, fieldAt, lakeField, riverField, rng, seed, mouths, marshMask, channelWeight);
 
     ctx.restore();
 }
@@ -565,7 +609,8 @@ function paintRiverLayer(
     lakeField: WaterField,
     mouths: RiverMouth[],
     seed: number,
-    marshMask: WaterField
+    marshMask: WaterField,
+    channelWeight?: WaterField
 ) {
     const canvas = document.createElement("canvas");
     canvas.width = Math.ceil(w * RES);
@@ -575,13 +620,13 @@ function paintRiverLayer(
     ctx.lineJoin = "round";
     ctx.lineCap = "butt";
     ctx.fillStyle = INKED_WATER.ink;
-    drawRiverPolygons(ctx, chains, true);
+    drawRiverPolygons(ctx, chains, true, channelWeight, lakeField);
     ctx.fillStyle = INKED_WATER.riverFill;
     drawRiverPolygons(ctx, chains, false);
     drawRiverDeltas(ctx, chains, seed);
     applyRiverFade(ctx, canvas, chains, RES);
     applyDeltaFade(ctx, canvas, chains, RES, seed);
-    clearRiverInsideLake(canvas, lakeField, mouths, RES, marshMask);
+    clearRiverInsideLake(canvas, lakeField, mouths, RES, marshMask, channelWeight);
     clearDeltaFromLakeShore(canvas, chains, lakeField, mouths, RES, marshMask);
     openMouthInk(canvas, chains, mouths, lakeField, RES, marshMask);
     if (mouths.length && chains.some(chain => chain.deltas?.length)) {
@@ -591,7 +636,7 @@ function paintRiverLayer(
         drawRiverDeltas(ctx, chains, seed);
         ctx.restore();
         applyDeltaFade(ctx, canvas, chains, RES, seed);
-        clearRiverInsideLake(canvas, lakeField, mouths, RES, marshMask);
+        clearRiverInsideLake(canvas, lakeField, mouths, RES, marshMask, channelWeight);
         clearDeltaFromLakeShore(canvas, chains, lakeField, mouths, RES, marshMask);
     }
     return canvas;
@@ -709,7 +754,8 @@ function clearRiverInsideLake(
     lakeField: WaterField,
     mouths: RiverMouth[],
     RES: number,
-    marshMask: WaterField
+    marshMask: WaterField,
+    channelWeight?: WaterField
 ) {
     if (!mouths.length) return;
     const ctx = canvas.getContext("2d")!;
@@ -719,6 +765,8 @@ function clearRiverInsideLake(
             const x = (i + 0.5) / RES, y = (j + 0.5) / RES;
             if (finite(lakeField(x, y)) <= 0) continue;
             if (marshMask(x, y) > 0.35) continue;
+            // Channel water is river, even where it sits inside the old lake mask.
+            if (channelWeight && channelWeight(x, y) > 0.35) continue;
             const k = (j * canvas.width + i) * 4;
             img.data[k + 3] = 0;
         }
@@ -970,7 +1018,13 @@ function applyRiverFade(
     ctx.globalCompositeOperation = "source-over";
 }
 
-function drawRiverPolygons(ctx: CanvasRenderingContext2D, chains: RiverChain[], ink: boolean) {
+function drawRiverPolygons(
+    ctx: CanvasRenderingContext2D,
+    chains: RiverChain[],
+    ink: boolean,
+    channelWeight?: WaterField,
+    lakeField?: WaterField
+) {
     for (const chain of chains) {
         if (chain.pts.length < 2) continue;
         const { left, right } = chainBankPoints(chain, ink);
@@ -979,6 +1033,8 @@ function drawRiverPolygons(ctx: CanvasRenderingContext2D, chains: RiverChain[], 
         const startMouth = chain.mouths?.find(mouth => mouth.atStart);
         const endMouth = chain.mouths?.find(mouth => !mouth.atStart);
         const sliced = i0 > 0 || i1 < chain.pts.length - 1;
+        // Channel banks are stroked from the rebuilt shore, not the chain offset.
+        if (ink && chain.channel) continue;
         if (ink && sliced) {
             ctx.strokeStyle = INKED_WATER.ink;
             const bodyOutline = Math.max(
@@ -989,15 +1045,29 @@ function drawRiverPolygons(ctx: CanvasRenderingContext2D, chains: RiverChain[], 
             );
             ctx.lineWidth = bodyOutline;
             ctx.lineCap = "butt";
-            ctx.beginPath();
-            ctx.moveTo(left[i0].x, left[i0].y);
-            for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(left[i].x, left[i].y);
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.moveTo(right[i0].x, right[i0].y);
-            for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(right[i].x, right[i].y);
-            ctx.stroke();
-            if (i0 === 0 || i1 === chain.pts.length - 1) {
+            const strokeBank = (bank: Pt[]) => {
+                let drawing = false;
+                for (let i = i0; i <= i1; i++) {
+                    // Only the open ends may enter the lake. A bank sample that
+                    // falls in the water on a bend must keep its outline.
+                    const nearEnd = i <= i0 + 16 || i >= i1 - 16;
+                    const fadeOut = !!(chain.channel && !chain.closed && nearEnd && lakeField && lakeField(bank[i].x, bank[i].y) > 0.05);
+                    if (fadeOut) {
+                        if (drawing) ctx.stroke();
+                        drawing = false;
+                        continue;
+                    }
+                    if (!drawing) {
+                        ctx.beginPath();
+                        ctx.moveTo(bank[i].x, bank[i].y);
+                        drawing = true;
+                    } else ctx.lineTo(bank[i].x, bank[i].y);
+                }
+                if (drawing) ctx.stroke();
+            };
+            strokeBank(left);
+            strokeBank(right);
+            if (!chain.channel && (i0 === 0 || i1 === chain.pts.length - 1)) {
                 // The open end that is not a delta still needs its bank join.
                 const join = i0 === 0 ? 0 : chain.pts.length - 1;
                 if ((join === 0 && !chain.deltaStart) || (join === chain.pts.length - 1 && !chain.deltaEnd)) {
@@ -1047,6 +1117,7 @@ function drawRiverChainCurrents(
                 const offset = bank - INKED_WATER.currentOffset;
                 if (offset < 0.08 * WATER_U || p.fade < 0.08) return null;
                 if (inDeltaLastHalf(chains[c], i)) return null;
+                if (chains[c].channel && !chains[c].closed && (i < 28 || i > pts.length - 29)) return null;
                 const q = { x: p.x - (dy / m) * side * offset, y: p.y + (dx / m) * side * offset };
                 if (mouthCurrentFade(chains[c], i) < 0.04) return null;
                 if (fieldAt(q.x, q.y) <= 0) return null;
@@ -1082,7 +1153,8 @@ function drawCurrentLines(
     rng: () => number,
     seed: number,
     mouths: RiverMouth[],
-    marshMask: WaterField
+    marshMask: WaterField,
+    channelWeight: WaterField
 ) {
     for (const loop of loops) {
         const pts = resample(loop, 0.18 * WATER_U);
@@ -1095,7 +1167,7 @@ function drawCurrentLines(
             frag = [];
         };
         for (const p of pts) {
-            if (!isLakeBank(lakeField, riverField, p.x, p.y) || inMouthOpening(mouths, p.x, p.y, 0.4) || onMarshShore(marshMask, p.x, p.y)) {
+            if (channelWeight(p.x, p.y) > 0.02 || !isLakeBank(lakeField, riverField, p.x, p.y) || inMouthOpening(mouths, p.x, p.y, 0.4) || onMarshShore(marshMask, p.x, p.y)) {
                 flush();
                 continue;
             }
@@ -1253,8 +1325,10 @@ function drawRiverBankDots(
     for (const chain of chains) {
         if (chain.pts.length < 2) continue;
         const banks = chainBankPoints(chain, true);
-        const left = bankOutsideDeltaTail(chain, banks.left);
-        const right = bankOutsideDeltaTail(chain, banks.right);
+        const endSkip = chain.channel && !chain.closed ? Math.max(2, Math.round((1.1 * RIVER_W) / (RIVER_W / 8))) : 0;
+        const trimEnds = (bank: Pt[]) => endSkip > 0 ? bank.slice(endSkip, Math.max(endSkip, bank.length - endSkip)) : bank;
+        const left = trimEnds(bankOutsideDeltaTail(chain, banks.left));
+        const right = trimEnds(bankOutsideDeltaTail(chain, banks.right));
         drawBankClusters(ctx, left, false, fieldAt, lakeField, rng, (x, y, nx, ny) => {
             return nearestBankOffset(left, x, y, nx, ny);
         });
@@ -1270,7 +1344,8 @@ function drawLakeBankDots(
     fieldAt: WaterField,
     rng: () => number,
     mouths: RiverMouth[],
-    marshMask: WaterField
+    marshMask: WaterField,
+    channelWeight: WaterField
 ) {
     const rim = INKED_WATER.outlineWidth * 0.55;
     for (const loop of loops) {
@@ -1283,7 +1358,7 @@ function drawLakeBankDots(
             frag = [];
         };
         for (const p of loop) {
-            if (inMouthOpening(mouths, p.x, p.y, 0.3) || onMarshShore(marshMask, p.x, p.y)) {
+            if (inMouthOpening(mouths, p.x, p.y, 0.3) || onMarshShore(marshMask, p.x, p.y) || channelWeight(p.x, p.y) > 0.22) {
                 flush();
                 continue;
             }
@@ -1471,13 +1546,15 @@ function waveFits(
     fieldAt: WaterField,
     bankAt: WaterField,
     marshMask: WaterField,
-    margin: number
+    margin: number,
+    channelWeight: WaterField
 ) {
     for (const p of pts) {
         if (finite(lakeField(p.x, p.y)) <= 0 || fieldAt(p.x, p.y) <= 0) return false;
         // bankAt is the distance to the shore or an island. lakeField is a soft water depth, not that distance.
         if (bankAt(p.x, p.y) < margin) return false;
         if (marshMask(p.x, p.y) > 0.3) return false;
+        if (channelWeight(p.x, p.y) > 0.02) return false;
     }
     return true;
 }
@@ -1519,7 +1596,8 @@ function drawLakeWaves(
     marshMask: WaterField,
     w: number,
     h: number,
-    seed: number
+    seed: number,
+    channelWeight: WaterField
 ) {
     const W = RIVER_W;
     const area = lakeWaveArea(lakeField, marshMask, w, h);
@@ -1553,7 +1631,7 @@ function drawLakeWaves(
             const x = rng() * w, y = rng() * h;
             if (placed.some(p => Math.hypot(p.x - x, p.y - y) < 6 * W)) continue;
             const drawn = waves.map(wave => wave.map(p => ({ x: p.x + x, y: p.y + y })));
-            if (!drawn.every(wave => waveFits(wave, lakeField, fieldAt, bankAt, marshMask, margin))) continue;
+            if (!drawn.every(wave => waveFits(wave, lakeField, fieldAt, bankAt, marshMask, margin, channelWeight))) continue;
             placed.push({ x, y });
             for (const wave of drawn) drawTaperedDash(ctx, wave, 0.06 * W);
         }
@@ -1572,10 +1650,12 @@ function drawIslandRipples(
     fieldAt: WaterField,
     bankAt: WaterField,
     rng: () => number,
-    seed: number
+    seed: number,
+    channelWeight: WaterField
 ) {
     for (const loop of loops) {
         if (!isIslandLoop(loop, fieldAt)) continue;
+        if (loop.some(p => channelWeight(p.x, p.y) > 0.22)) continue;
         const pts = resample(loop, 0.2 * WATER_U);
         if (pts.length < 8) continue;
         const arcs = 1 + (rng() < 0.55 ? 1 : 0);
@@ -1644,10 +1724,11 @@ function drawReeds(
     rng: () => number,
     seed: number,
     mouths: RiverMouth[],
-    marshMask: WaterField
+    marshMask: WaterField,
+    channelWeight: WaterField = () => 0
 ) {
     const lakeLoops = loops.filter(loop =>
-        loop.some(p => isLakeBank(lakeField, riverField, p.x, p.y) && !isIslandLoop(loop, fieldAt))
+        loop.some(p => isLakeBank(lakeField, riverField, p.x, p.y) && !isIslandLoop(loop, fieldAt) && channelWeight(p.x, p.y) <= 0.22)
     );
     if (lakeLoops.length === 0) return;
     const tufts = 2 + (rng() < 0.5 ? 1 : 0);
@@ -1659,6 +1740,7 @@ function drawReeds(
         if (inMouthOpening(mouths, p.x, p.y, 0.6)) continue;
         if (onMarshShore(marshMask, p.x, p.y)) continue;
         if (isIslandLoop(loop, fieldAt)) continue;
+        if (channelWeight(p.x, p.y) > 0.01) continue;
         placed++;
         const blades = 5 + Math.floor(rng() * 5);
         const prev = loop[Math.max(0, loop.indexOf(p) - 1)];

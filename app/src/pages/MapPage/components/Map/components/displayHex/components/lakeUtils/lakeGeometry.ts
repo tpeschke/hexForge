@@ -715,11 +715,6 @@ export interface LakeShapeOptions {
     islandMassBlur?: number;
     /** Hard water corridor width on edges facing another unlinked island stroke. */
     islandMassGap?: number;
-    /**
-     * Hard water margin on edges facing land / map void. Keeps Large Islands
-     * bordered by water when they aren't surrounded by water hexes.
-     */
-    islandMassLandMargin?: number;
 }
 
 /** One land blob used to carve an island (or a satellite) out of water. */
@@ -785,9 +780,6 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
     // Hard corridor on edges facing another unlinked island-chain stroke.
     // Must survive blur so adjacent masses don't fuse into an isthmus.
     const islandMassGap = opts.islandMassGap ?? 8;
-    // Water ring inside land-facing hex edges (must clear lake shore inset ~9
-    // and survive islandMassBlur so land doesn't fuse into neighbouring terrain).
-    const islandMassLandMargin = opts.islandMassLandMargin ?? 15;
     const seed = (opts.seed ?? 0) * 7919 + lake.id + 1;
     const outlineSeed = opts.seed ?? 0;
     const outline = lakeOutline(lake, outlineSeed);
@@ -1255,14 +1247,6 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         if (gapDist < islandMassGap) {
             return -islandMassGap + gapDist - 1.5;
         }
-        let landDist = Infinity;
-        for (const e of mass.landEdges ?? []) {
-            landDist = Math.min(landDist, distToSeg(x, y, e));
-        }
-        if (landDist < islandMassLandMargin) {
-            return -islandMassLandMargin + landDist - 1.5;
-        }
-
         // Prefer the nearest painted shore edge's roughness for local warp.
         let edgeRough: CoastlineRoughness = DEFAULT_COASTLINE;
         let edgeDist = Infinity;
@@ -1367,17 +1351,11 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             }
         }
 
-        // Near a neighbour mass or land edge, keep the corridor even after warp.
+        // Near a neighbour mass, keep the corridor even after warp.
         const gapBoost = gapDist < islandMassGap * 2.4
             ? (islandMassGap * 2.4 - gapDist) * 0.95
             : 0;
-        const landBoost = landDist < islandMassLandMargin * 2.2
-            ? (islandMassLandMargin * 2.2 - landDist) * 1.05
-            : 0;
-
-        // Land-locked masses need a steadier inset so the water ring doesn't vanish.
-        const insetFloor = lobes.landLocked ? islandMassLandMargin * 0.85 : 0;
-        const effectiveInset = Math.max(localInset, insetFloor);
+        const effectiveInset = localInset;
 
         const fade = Math.min(1, Math.max(0, d / (effectiveInset + 8)));
         const shoreNoise = localCoast.islandWobble;
@@ -1386,8 +1364,7 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             d -
             effectiveInset -
             biteCut -
-            gapBoost -
-            landBoost +
+            gapBoost +
             fbm(x * 0.04, y * 0.04, massSeed) * shoreNoise * 3.4 * fade +
             fbm(x / 10, y / 10, massSeed + 19) * 7.5 * detail +
             fbm(x / 5, y / 5, massSeed + 23) * 3.6 * detail +
@@ -1408,13 +1385,9 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             );
         }
         let gapDist = Infinity;
-        let landDist = Infinity;
         for (const mass of islandMasses) {
             for (const e of mass.gapEdges) {
                 gapDist = Math.min(gapDist, distToSeg(x, y, e));
-            }
-            for (const e of mass.landEdges ?? []) {
-                landDist = Math.min(landDist, distToSeg(x, y, e));
             }
         }
         // Archipelago gap edges also keep Large Island from fusing across.
@@ -1425,9 +1398,6 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
         }
         if (gapDist < islandMassGap) {
             land = Math.min(land, -islandMassGap + gapDist - 1.5);
-        }
-        if (landDist < islandMassLandMargin) {
-            land = Math.min(land, -islandMassLandMargin + landDist - 1.5);
         }
         return land;
     };
@@ -1511,22 +1481,20 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
             }
         }
 
-        // Re-carve neighbour / land corridors after blur so soft edges can't fuse.
+        // Re-carve neighbour corridors after blur so soft edges can't fuse.
+        // Land-facing shores stay on the warped island field; a straight
+        // hex-edge corridor would put tile edges back on the inner bank.
         const needsCorridor =
-            islandMasses.some(m => m.gapEdges.length > 0 || (m.landEdges?.length ?? 0) > 0) ||
+            islandMasses.some(m => m.gapEdges.length > 0) ||
             archipelagos.some(m => m.gapEdges.length > 0 || (m.landEdges?.length ?? 0) > 0);
         if (needsCorridor) {
             for (let j = 0; j < gh; j++) {
                 for (let i = 0; i < gw; i++) {
                     let gapDist = Infinity;
-                    let landDist = Infinity;
                     let archLandDist = Infinity;
                     for (const mass of islandMasses) {
                         for (const e of mass.gapEdges) {
                             gapDist = Math.min(gapDist, distToSeg(i, j, e));
-                        }
-                        for (const e of mass.landEdges ?? []) {
-                            landDist = Math.min(landDist, distToSeg(i, j, e));
                         }
                     }
                     for (const mass of archipelagos) {
@@ -1544,12 +1512,6 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                             -islandMassGap + gapDist - 1.5
                         );
                     }
-                    if (landDist < islandMassLandMargin) {
-                        islandLandGrid[k] = Math.min(
-                            islandLandGrid[k],
-                            -islandMassLandMargin + landDist - 1.5
-                        );
-                    }
                     if (archLandDist < archipelagoLandMargin) {
                         islandLandGrid[k] = Math.min(
                             islandLandGrid[k],
@@ -1557,6 +1519,19 @@ export function makeLakeField(lake: Lake, opts: LakeShapeOptions = {}) {
                         );
                     }
                 }
+            }
+        }
+
+        // Keep every island shore inside the irregular lake outline, including
+        // holes and secondary loops. The outline distance is already warped,
+        // so this clearance follows the outer shore.
+        if (hasMainIslands || hasArchipelago) {
+            // Wide enough for a river channel, still inside the 3W lake cutoff.
+            const shoreGap = 8;
+            for (let k = 0; k < islandLandGrid.length; k++) {
+                if (!Number.isFinite(islandLandGrid[k])) continue;
+                const room = outline.grid[k] - shoreGap;
+                if (room < islandLandGrid[k]) islandLandGrid[k] = room;
             }
         }
     }
