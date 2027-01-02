@@ -11,7 +11,7 @@ import {
 } from "@hexforge/common/interfaces/hexInnards/terrain";
 import { hexEdgeNeighborIndices } from "@hexforge/common/utilities/hexGrid";
 import {
-    STRAIGHT_LENGTH,
+    straightLength,
     type Layer,
     type Piece,
 } from "@hexforge/common/interfaces/render/pathTypes";
@@ -78,7 +78,7 @@ function routePoints(route: Piece[], extendStart: number): Pt[] {
                 y: piece.y - dir.y * extendStart,
             });
         }
-        const length = STRAIGHT_LENGTH[piece.size];
+        const length = straightLength(piece);
         points.push({
             x: piece.x + dir.x * length,
             y: piece.y + dir.y * length,
@@ -420,6 +420,8 @@ function riverEndContext(
         || background === HILLS
         || background === MOUNTAINS;
     const outer: { a: Pt; b: Pt }[] = [];
+    const outlines: Pt[][] = [];
+    const sideVertices: Pt[] = [];
     for (const hex of hexes) {
         const c = hexCenter(hex.index, hexesPerRow, offset);
         const corners: Pt[] = [
@@ -430,6 +432,7 @@ function riverEndContext(
             { x: c.x - HEX_W / 2, y: c.y - HEX_H },
             { x: c.x + HEX_W / 2, y: c.y - HEX_H },
         ];
+        outlines.push(corners);
         const neighbors = hexEdgeNeighborIndices(hex.index, hexesPerRow, hexes.length);
         for (let e = 0; e < 6; e++) {
             if (neighbors[e] != null) continue;
@@ -437,6 +440,10 @@ function riverEndContext(
             const edge = (e + 4) % 6;
             outer.push({ a: corners[edge], b: corners[(edge + 1) % 6] });
         }
+        const col = hex.index % hexesPerRow;
+        // Indented side hexes leave through the outer vertex, which is not an open edge.
+        if (col === 0 && neighbors[4] != null && neighbors[5] != null) sideVertices.push(corners[3]);
+        if (col === hexesPerRow - 1 && neighbors[1] != null && neighbors[2] != null) sideVertices.push(corners[0]);
     }
     const nearSeg = (x: number, y: number, a: Pt, b: Pt) => {
         const dx = b.x - a.x, dy = b.y - a.y;
@@ -444,6 +451,7 @@ function riverEndContext(
         const t = clamp01(((x - a.x) * dx + (y - a.y) * dy) / len2);
         return Math.hypot(x - (a.x + dx * t), y - (a.y + dy * t));
     };
+    const insideHex = (x: number, y: number) => outlines.some(poly => pointInOutline(x, y, poly));
     return {
         reachesLake: (x, y) => lakes.some(lake => {
             if (x < lake.x - RIVER_W || y < lake.y - RIVER_W || x > lake.x + lake.w + RIVER_W || y > lake.y + lake.h + RIVER_W) {
@@ -452,7 +460,13 @@ function riverEndContext(
             // Lake fields are sampled in the lake's own box, same as hitsLake.
             return sampleLake(lake, x - lake.x, y - lake.y) > -RIVER_W;
         }),
-        reachesMapEdge: (x, y) => outer.some(seg => nearSeg(x, y, seg.a, seg.b) < RIVER_W * 0.85),
+        reachesMapEdge: (x, y) => {
+            if (outer.some(seg => nearSeg(x, y, seg.a, seg.b) < RIVER_W * 0.85)) return true;
+            if (sideVertices.some(p => Math.hypot(x - p.x, y - p.y) < RIVER_W * 0.85)) return true;
+            // Extended exits finish outside the hexes, past the edge the map clip cuts.
+            const nearMap = centers.some(c => Math.hypot(x - c.x, y - c.y) < HEX_W + 120);
+            return nearMap && !insideHex(x, y);
+        },
         reachesMountains: (x, y) => mountains.some(c => Math.hypot(x - c.x, y - c.y) < HEX_W + 2)
             || centers.length === 0,
         tapersAt: (x, y) => {
@@ -465,6 +479,16 @@ function riverEndContext(
 
 function clamp01(v: number) {
     return Math.max(0, Math.min(1, v));
+}
+
+function pointInOutline(x: number, y: number, poly: Pt[]) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const xi = poly[i].x, yi = poly[i].y;
+        const xj = poly[j].x, yj = poly[j].y;
+        if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
 }
 
 function hashRoot(id: string) {
