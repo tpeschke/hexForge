@@ -2,10 +2,30 @@ import type { WaterField } from "./inkedWater";
 
 export type YieldFn = () => Promise<void>;
 
+export interface RasterGrid {
+    grid: Float32Array;
+    gw: number;
+    gh: number;
+    step: number;
+}
+
+export type RasterField = WaterField & { raster: RasterGrid };
+
+const YIELD_BUDGET_MS = 8;
+let lastYieldAt = 0;
+
 export function yieldToFrame(): Promise<void> {
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    // Measure work since the previous yield finished. The frame wait itself
+    // must not count, or every checkpoint would miss the budget and wait again.
+    if (lastYieldAt > 0 && now - lastYieldAt < YIELD_BUDGET_MS) return Promise.resolve();
     return new Promise(resolve => {
-        if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => resolve());
-        else setTimeout(resolve, 0);
+        const done = () => {
+            lastYieldAt = typeof performance !== "undefined" ? performance.now() : Date.now();
+            resolve();
+        };
+        if (typeof requestAnimationFrame === "function") requestAnimationFrame(done);
+        else setTimeout(done, 0);
     });
 }
 
@@ -23,6 +43,10 @@ function sampleGrid(grid: Float32Array, gw: number, gh: number, x: number, y: nu
     return a * (1 - u) * (1 - v) + b * u * (1 - v) + c * (1 - u) * v + d * u * v;
 }
 
+export function rasterOf(field: WaterField): RasterGrid | undefined {
+    return (field as RasterField).raster;
+}
+
 /** Sample a field onto a grid, yielding between row bands so the page can paint. */
 export async function rasterizeField(
     field: WaterField,
@@ -31,7 +55,7 @@ export async function rasterizeField(
     step = 1,
     yieldFn: YieldFn = yieldToFrame,
     band = 24,
-): Promise<WaterField> {
+): Promise<RasterField> {
     const gw = Math.ceil(w / step) + 1;
     const gh = Math.ceil(h / step) + 1;
     const grid = new Float32Array(gw * gh);
@@ -41,7 +65,9 @@ export async function rasterizeField(
         }
         if (j > 0 && j % band === 0) await yieldFn();
     }
-    return (x, y) => sampleGrid(grid, gw, gh, x / step, y / step);
+    const sampled = ((x: number, y: number) => sampleGrid(grid, gw, gh, x / step, y / step)) as RasterField;
+    sampled.raster = { grid, gw, gh, step };
+    return sampled;
 }
 
 const rasterCache = new Map<string, WaterField>();
