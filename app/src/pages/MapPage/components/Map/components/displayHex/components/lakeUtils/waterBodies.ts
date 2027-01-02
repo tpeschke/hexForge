@@ -120,6 +120,49 @@ function collectHexRivers(layers: Layer[] | undefined, cx: number, cy: number): 
     return { lines, chains: [], junctions };
 }
 
+function segmentDistance(a0: Pt, a1: Pt, b0: Pt, b1: Pt) {
+    const orient = (p: Pt, q: Pt, r: Pt) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+    const crosses = orient(a0, a1, b0) * orient(a0, a1, b1) < 0 && orient(b0, b1, a0) * orient(b0, b1, a1) < 0;
+    if (crosses) return 0;
+    const overlap = (p: Pt, q0: Pt, q1: Pt) => {
+        const dx = q1.x - q0.x, dy = q1.y - q0.y;
+        const len2 = dx * dx + dy * dy || 1;
+        const t = clamp01(((p.x - q0.x) * dx + (p.y - q0.y) * dy) / len2);
+        return Math.hypot(p.x - (q0.x + dx * t), p.y - (q0.y + dy * t));
+    };
+    return Math.min(
+        overlap(a0, b0, b1),
+        overlap(a1, b0, b1),
+        overlap(b0, a0, a1),
+        overlap(b1, a0, a1),
+    );
+}
+
+/** Rivers join a body only when their drawn lines actually meet. */
+function riversMeet(a: RiverGeom, b: RiverGeom) {
+    const reach = RIVER_WIDTH * 0.85;
+    for (const lineA of a.lines) {
+        for (let i = 1; i < lineA.length; i++) {
+            for (const lineB of b.lines) {
+                for (let j = 1; j < lineB.length; j++) {
+                    if (segmentDistance(lineA[i - 1], lineA[i], lineB[j - 1], lineB[j]) <= reach) return true;
+                }
+            }
+        }
+    }
+    for (const ja of a.junctions) {
+        for (const lineB of b.lines) {
+            for (const p of lineB) if (Math.hypot(p.x - ja.x, p.y - ja.y) <= ja.r + reach) return true;
+        }
+    }
+    for (const jb of b.junctions) {
+        for (const lineA of a.lines) {
+            for (const p of lineA) if (Math.hypot(p.x - jb.x, p.y - jb.y) <= jb.r + reach) return true;
+        }
+    }
+    return false;
+}
+
 function riverBounds(geom: RiverGeom) {
     if (geom.chains.length) return riverChainBounds(geom.chains);
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -316,6 +359,7 @@ export function groupWaterBodies(
             const b = riverBounds(riverParts[j].geom);
             if (!b) continue;
             if (a.maxX < b.minX || b.maxX < a.minX || a.maxY < b.minY || b.maxY < a.minY) continue;
+            if (!riversMeet(riverParts[i].geom, riverParts[j].geom)) continue;
             uf.union(riverParts[i].id, riverParts[j].id);
         }
     }

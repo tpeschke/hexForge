@@ -1,8 +1,9 @@
 import { UNIT } from "@hexforge/common/interfaces/render/pathTypes";
 import { fbm } from "./lakeGeometry";
-import { chainBankPoints, makeRiverFadeField, riverDeltaAlpha, riverDeltaCovers, RIVER_W, type RiverChain, type RiverDelta, type RiverMouth } from "./riverChains";
+import { chainBankPoints, makeRiverFadeField, riverDeltaAlpha, riverDeltaCovers, riverDeltaTipBounds, RIVER_W, type RiverChain, type RiverDelta, type RiverMouth } from "./riverChains";
 import { inMouthOpening, mouthCurrentFade } from "./riverMouths";
 import { getLakeSurface, sampleLakeSurface, type LakeTextureImages } from "./lakeSurface";
+import { rasterOf } from "./waterRaster";
 
 /** Map drawing unit: one river-lattice step. */
 export const WATER_U = UNIT;
@@ -116,6 +117,10 @@ async function buildFieldGridAsync(
 ) {
     const gw = Math.ceil(w * RES) + 1;
     const gh = Math.ceil(h * RES) + 1;
+    const ready = rasterOf(field);
+    if (ready && ready.gw === gw && ready.gh === gh && Math.abs(ready.step * RES - 1) < 1e-6) {
+        return { grid: ready.grid, gw, gh };
+    }
     const grid = new Float32Array(gw * gh);
     for (let j = 0; j < gh; j++) {
         for (let i = 0; i < gw; i++) {
@@ -746,18 +751,25 @@ function clearDeltaFromLakeShore(
     if (!chains.some(chain => chain.deltas?.length)) return;
     const ctx = canvas.getContext("2d")!;
     const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    for (let j = 0; j < canvas.height; j++) {
-        for (let i = 0; i < canvas.width; i++) {
-            const x = (i + 0.5) / RES, y = (j + 0.5) / RES;
-            if (marshMask(x, y) > 0.35) continue;
-            if (finite(lakeField(x, y)) < -1.6) continue;
-            if (inMouthOpening(mouths, x, y, 1.4)) continue;
-            // Only the fan itself. The river channel can pass near a far tip
-            // on a short reach and must still meet the shore.
-            const onFan = chains.some(chain => riverDeltaCovers(chain, x, y));
-            if (!onFan) continue;
-            const k = (j * canvas.width + i) * 4;
-            img.data[k + 3] = 0;
+    const boxes = chains.flatMap(chain => (chain.deltas ?? []).map(riverDeltaTipBounds));
+    for (const box of boxes) {
+        const i0 = Math.max(0, Math.floor(box.minX * RES) - 1);
+        const j0 = Math.max(0, Math.floor(box.minY * RES) - 1);
+        const i1 = Math.min(canvas.width - 1, Math.ceil(box.maxX * RES) + 1);
+        const j1 = Math.min(canvas.height - 1, Math.ceil(box.maxY * RES) + 1);
+        for (let j = j0; j <= j1; j++) {
+            for (let i = i0; i <= i1; i++) {
+                const x = (i + 0.5) / RES, y = (j + 0.5) / RES;
+                if (marshMask(x, y) > 0.35) continue;
+                if (finite(lakeField(x, y)) < -1.6) continue;
+                if (inMouthOpening(mouths, x, y, 1.4)) continue;
+                // Only the fan itself. The river channel can pass near a far tip
+                // on a short reach and must still meet the shore.
+                const onFan = chains.some(chain => riverDeltaCovers(chain, x, y));
+                if (!onFan) continue;
+                const k = (j * canvas.width + i) * 4;
+                img.data[k + 3] = 0;
+            }
         }
     }
     ctx.putImageData(img, 0, 0);
@@ -985,16 +997,26 @@ function applyDeltaFade(
     mask.height = canvas.height;
     const mctx = mask.getContext("2d")!;
     const img = mctx.createImageData(mask.width, mask.height);
-    for (let j = 0; j < mask.height; j++) {
-        for (let i = 0; i < mask.width; i++) {
-            const x = (i + 0.5) / RES, y = (j + 0.5) / RES;
-            let alpha = 1;
-            for (const chain of chains) alpha = Math.min(alpha, riverDeltaAlpha(chain, x, y, seed));
-            const k = (j * mask.width + i) * 4;
-            img.data[k] = 255;
-            img.data[k + 1] = 255;
-            img.data[k + 2] = 255;
-            img.data[k + 3] = Math.round(clamp01(alpha) * 255);
+    for (let k = 0; k < img.data.length; k += 4) {
+        img.data[k] = 255;
+        img.data[k + 1] = 255;
+        img.data[k + 2] = 255;
+        img.data[k + 3] = 255;
+    }
+    const boxes = chains.flatMap(chain => (chain.deltas ?? []).map(riverDeltaTipBounds));
+    for (const box of boxes) {
+        const i0 = Math.max(0, Math.floor(box.minX * RES) - 1);
+        const j0 = Math.max(0, Math.floor(box.minY * RES) - 1);
+        const i1 = Math.min(mask.width - 1, Math.ceil(box.maxX * RES) + 1);
+        const j1 = Math.min(mask.height - 1, Math.ceil(box.maxY * RES) + 1);
+        for (let j = j0; j <= j1; j++) {
+            for (let i = i0; i <= i1; i++) {
+                const x = (i + 0.5) / RES, y = (j + 0.5) / RES;
+                let alpha = 1;
+                for (const chain of chains) alpha = Math.min(alpha, riverDeltaAlpha(chain, x, y, seed));
+                const k = (j * mask.width + i) * 4;
+                img.data[k + 3] = Math.min(img.data[k + 3], Math.round(clamp01(alpha) * 255));
+            }
         }
     }
     mctx.putImageData(img, 0, 0);

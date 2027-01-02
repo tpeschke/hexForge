@@ -477,9 +477,11 @@ function distToPoly(poly: RiverPt[], x: number, y: number) {
         const dx = b.x - a.x, dy = b.y - a.y;
         const len2 = dx * dx + dy * dy;
         const t = len2 < 1e-8 ? 0 : clamp(((x - a.x) * dx + (y - a.y) * dy) / len2, 0, 1);
-        best = Math.min(best, Math.hypot(x - (a.x + dx * t), y - (a.y + dy * t)));
+        const px = x - (a.x + dx * t), py = y - (a.y + dy * t);
+        const d2 = px * px + py * py;
+        if (d2 < best) best = d2;
     }
-    return best;
+    return Math.sqrt(best);
 }
 
 /** River field that includes the flared mouth, with a short overlap into the lake. */
@@ -515,12 +517,51 @@ export function makeMouthRiverField(chains: RiverChain[], mouths: RiverMouth[], 
         }
     }
     if (!polys.length) return base;
+    // Outside its polygon a mouth contributes a negative distance, so it can
+    // still raise a more negative base value. Skip only when the box is already
+    // too far to beat the value found so far.
+    const boxed = polys.map(poly => {
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const p of poly) {
+            if (p.x < minX) minX = p.x;
+            if (p.y < minY) minY = p.y;
+            if (p.x > maxX) maxX = p.x;
+            if (p.y > maxY) maxY = p.y;
+        }
+        return { poly, minX, minY, maxX, maxY };
+    });
+    const boxDistance = (box: { minX: number; minY: number; maxX: number; maxY: number }, x: number, y: number) => {
+        const dx = x < box.minX ? box.minX - x : x > box.maxX ? x - box.maxX : 0;
+        const dy = y < box.minY ? box.minY - y : y > box.maxY ? y - box.maxY : 0;
+        return dx === 0 && dy === 0 ? 0 : Math.hypot(dx, dy);
+    };
+    const consider = (poly: RiverPt[], x: number, y: number, best: number) => {
+        const d = distToPoly(poly, x, y);
+        const inside = pointInPoly(poly, x, y) ? d : -d;
+        return inside > best ? inside : best;
+    };
     return (x, y) => {
         let best = base(x, y);
-        for (const poly of polys) {
-            const d = distToPoly(poly, x, y);
-            const inside = pointInPoly(poly, x, y) ? d : -d;
-            if (inside > best) best = inside;
+        // The river field is -Infinity away from every chain, and a mouth still
+        // sets that sample to its signed distance. Test the nearest box first so
+        // later boxes can be rejected without walking the polygon.
+        let nearest = -1;
+        let nearestDist = Infinity;
+        for (let n = 0; n < boxed.length; n++) {
+            const dist = boxDistance(boxed[n], x, y);
+            if (dist < nearestDist) {
+                nearestDist = dist;
+                nearest = n;
+            }
+        }
+        if (nearest >= 0 && (!Number.isFinite(best) || nearestDist === 0 || -nearestDist > best)) {
+            best = consider(boxed[nearest].poly, x, y, best);
+        }
+        for (let n = 0; n < boxed.length; n++) {
+            if (n === nearest) continue;
+            const dist = boxDistance(boxed[n], x, y);
+            if (dist > 0 && -dist <= best) continue;
+            best = consider(boxed[n].poly, x, y, best);
         }
         return best;
     };

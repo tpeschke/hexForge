@@ -5,6 +5,7 @@ import {
     type RiverChain,
     type RiverPt,
 } from "./riverChains";
+import { rasterOf } from "./waterRaster";
 
 type WaterField = (x: number, y: number) => number;
 
@@ -52,6 +53,10 @@ function sample(grid: Grid, x: number, y: number) {
 function buildGrid(field: WaterField, w: number, h: number): Grid {
     const gw = Math.ceil(w) + 1;
     const gh = Math.ceil(h) + 1;
+    const ready = rasterOf(field);
+    if (ready && ready.step === 1 && ready.gw === gw && ready.gh === gh) {
+        return { data: ready.grid, gw, gh };
+    }
     const data = new Float32Array(gw * gh);
     for (let j = 0; j < gh; j++) {
         for (let i = 0; i < gw; i++) {

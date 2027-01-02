@@ -156,7 +156,7 @@ export function makeInsideMap(
         if (list) list.push(poly);
         else cells.set(key, [poly]);
     }
-    return (mapX: number, mapY: number) => {
+    const exact = (mapX: number, mapY: number) => {
         const gx = Math.floor(mapX / bucket), gy = Math.floor(mapY / bucket);
         for (let y = gy - 1; y <= gy + 1; y++) {
             for (let x = gx - 1; x <= gx + 1; x++) {
@@ -166,6 +166,43 @@ export function makeInsideMap(
             }
         }
         return false;
+    };
+
+    // One node mask for the whole map. Interior queries reuse it; boundary
+    // queries fall back to the hex test so the map edge stays exact.
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const hex of hexes) {
+        const [ox, oy] = hexOrigin(hex.index, hexesPerRow);
+        const cx = ox + offset.dx, cy = oy + offset.dy;
+        minX = Math.min(minX, cx - HEX_W);
+        maxX = Math.max(maxX, cx + HEX_W);
+        minY = Math.min(minY, cy - HEX_H);
+        maxY = Math.max(maxY, cy + HEX_H);
+    }
+    const x0 = Math.floor(minX) - 2;
+    const y0 = Math.floor(minY) - 2;
+    const gw = Math.ceil(maxX) - x0 + 4;
+    const gh = Math.ceil(maxY) - y0 + 4;
+    const mask = new Uint8Array(Math.max(1, gw) * Math.max(1, gh));
+    if (hexes.length > 0 && Number.isFinite(minX)) {
+        for (let j = 0; j < gh; j++) {
+            for (let i = 0; i < gw; i++) {
+                mask[j * gw + i] = exact(x0 + i, y0 + j) ? 1 : 0;
+            }
+        }
+    }
+
+    return (mapX: number, mapY: number) => {
+        const fx = mapX - x0, fy = mapY - y0;
+        const i = Math.floor(fx), j = Math.floor(fy);
+        if (i < 1 || j < 1 || i >= gw - 2 || j >= gh - 2) return exact(mapX, mapY);
+        const v = mask[j * gw + i];
+        for (let dj = -1; dj <= 1; dj++) {
+            for (let di = -1; di <= 1; di++) {
+                if (mask[(j + dj) * gw + (i + di)] !== v) return exact(mapX, mapY);
+            }
+        }
+        return v === 1;
     };
 }
 

@@ -1155,24 +1155,79 @@ export function attachRiverDeltas(chains: RiverChain[], seed: number) {
 }
 
 function arcFromTip(pts: RiverSample[], index: number, atStart: boolean) {
-    let dist = 0;
-    if (atStart) {
-        for (let i = 1; i <= index; i++) dist += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-        return dist;
+    const arc = chainIndexOf(pts).arc;
+    const i = Math.max(0, Math.min(pts.length - 1, index));
+    return atStart ? arc[i] : arc[arc.length - 1] - arc[i];
+}
+
+type ChainIndex = {
+    cell: number;
+    buckets: Map<number, number[]>;
+    arc: Float64Array;
+};
+
+const chainIndexes = new WeakMap<RiverSample[], ChainIndex>();
+
+function bucketKey(gx: number, gy: number) {
+    return (gx + 0x4000) * 0x8000 + (gy + 0x4000);
+}
+
+/** Segment buckets so a delta test does not walk the whole river. */
+function chainIndexOf(pts: RiverSample[]): ChainIndex {
+    const cached = chainIndexes.get(pts);
+    if (cached) return cached;
+    const cell = 8;
+    const buckets = new Map<number, number[]>();
+    const arc = new Float64Array(pts.length);
+    for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i];
+        arc[i] = arc[i - 1] + Math.hypot(b.x - a.x, b.y - a.y);
+        const minX = Math.min(a.x, b.x), maxX = Math.max(a.x, b.x);
+        const minY = Math.min(a.y, b.y), maxY = Math.max(a.y, b.y);
+        for (let gy = Math.floor(minY / cell); gy <= Math.floor(maxY / cell); gy++) {
+            for (let gx = Math.floor(minX / cell); gx <= Math.floor(maxX / cell); gx++) {
+                const key = bucketKey(gx, gy);
+                const list = buckets.get(key);
+                if (list) list.push(i);
+                else buckets.set(key, [i]);
+            }
+        }
     }
-    for (let i = pts.length - 1; i > index; i--) dist += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-    return dist;
+    const built = { cell, buckets, arc };
+    chainIndexes.set(pts, built);
+    return built;
 }
 
 function nearestChainSample(pts: RiverSample[], x: number, y: number) {
+    if (pts.length < 2) return { index: 0, dist: Infinity };
+    const indexOf = chainIndexOf(pts);
+    const cx = Math.floor(x / indexOf.cell), cy = Math.floor(y / indexOf.cell);
     let index = 0;
     let dist = Infinity;
-    for (let i = 1; i < pts.length; i++) {
+    let bestSeg = Infinity;
+    const consider = (i: number) => {
         const hit = distToSeg(x, y, pts[i - 1], pts[i]);
-        if (hit.d < dist) {
+        // Earlier segments win ties, matching a straight scan of the chain.
+        if (hit.d < dist - 1e-9 || (Math.abs(hit.d - dist) <= 1e-9 && i < bestSeg)) {
             dist = hit.d;
+            bestSeg = i;
             index = hit.t < 0.5 ? i - 1 : i;
         }
+    };
+    for (let ring = 0; ring < 64; ring++) {
+        for (let gy = cy - ring; gy <= cy + ring; gy++) {
+            for (let gx = cx - ring; gx <= cx + ring; gx++) {
+                if (ring > 0 && Math.abs(gx - cx) !== ring && Math.abs(gy - cy) !== ring) continue;
+                const list = indexOf.buckets.get(bucketKey(gx, gy));
+                if (!list) continue;
+                for (const i of list) consider(i);
+            }
+        }
+        // After ring r, anything unsearched is at least r * cell away.
+        if (dist < ring * indexOf.cell) break;
+    }
+    if (!Number.isFinite(dist)) {
+        for (let i = 1; i < pts.length; i++) consider(i);
     }
     return { index, dist };
 }
@@ -1239,6 +1294,17 @@ export function riverDeltaReach(chain: RiverChain) {
         reach = Math.max(reach, delta.W * (DELTA_WIDE * 0.5 + FINGER_MAX + 0.6));
     }
     return reach;
+}
+
+/** Tip box used by the delta cover test. Pixels outside every box cannot be on a fan. */
+export function riverDeltaTipBounds(delta: RiverDelta) {
+    const reach = delta.L + delta.W * (FINGER_MAX + 1.2);
+    return {
+        minX: delta.x - reach,
+        minY: delta.y - reach,
+        maxX: delta.x + reach,
+        maxY: delta.y + reach,
+    };
 }
 
 function distToSeg(px: number, py: number, a: RiverPt, b: RiverPt) {
