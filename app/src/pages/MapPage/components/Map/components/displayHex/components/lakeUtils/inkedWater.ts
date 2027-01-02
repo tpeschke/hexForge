@@ -505,9 +505,10 @@ export async function paintInkedWater(
     // 1b/2. Fill lakes and the river-lake blend on top, leaving the outline outside.
     const W = Math.ceil(w * RES), H = Math.ceil(h * RES);
     const img = ctx.createImageData(W, H);
-    for (let j = 0; j < H; j++) {
-        if (j > 0 && j % 32 === 0) await yieldFn();
-        for (let i = 0; i < W; i++) {
+    const fill = waterPixelBounds(mask, gw, gh, W, H);
+    for (let j = fill.minJ; j <= fill.maxJ; j++) {
+        if (j > fill.minJ && j % 32 === 0) await yieldFn();
+        for (let i = fill.minI; i <= fill.maxI; i++) {
             const x = (i + 0.5) / RES, y = (j + 0.5) / RES;
             const f = fieldAt(x, y);
             if (f <= 0) continue;
@@ -621,6 +622,34 @@ function bitmapFrom(img: ImageData) {
     return c;
 }
 
+function emptyRiverCanvas() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    return canvas;
+}
+
+/** Pixel box covering water, plus the fringe the fill antialias can reach. */
+function waterPixelBounds(mask: Uint8Array, gw: number, gh: number, W: number, H: number) {
+    let minI = gw, minJ = gh, maxI = -1, maxJ = -1;
+    for (let j = 0; j < gh; j++) {
+        for (let i = 0; i < gw; i++) {
+            if (!mask[j * gw + i]) continue;
+            if (i < minI) minI = i;
+            if (j < minJ) minJ = j;
+            if (i > maxI) maxI = i;
+            if (j > maxJ) maxJ = j;
+        }
+    }
+    if (maxI < 0) return { minI: 0, minJ: 0, maxI: -1, maxJ: -1 };
+    return {
+        minI: Math.max(0, minI - 2),
+        minJ: Math.max(0, minJ - 2),
+        maxI: Math.min(W - 1, maxI + 2),
+        maxJ: Math.min(H - 1, maxJ + 2),
+    };
+}
+
 function paintRiverLayer(
     w: number,
     h: number,
@@ -632,6 +661,7 @@ function paintRiverLayer(
     marshMask: WaterField,
     channelWeight?: WaterField
 ) {
+    if (!chains.length) return emptyRiverCanvas();
     const canvas = document.createElement("canvas");
     canvas.width = Math.ceil(w * RES);
     canvas.height = Math.ceil(h * RES);
@@ -813,6 +843,7 @@ function paintRiverInk(
     rng: () => number,
     seed: number
 ) {
+    if (!chains.length) return emptyRiverCanvas();
     const canvas = document.createElement("canvas");
     canvas.width = Math.ceil(w * RES);
     canvas.height = Math.ceil(h * RES);
@@ -1032,6 +1063,7 @@ function applyRiverFade(
     chains: RiverChain[],
     RES: number
 ) {
+    if (!chains.length) return;
     const fadeAt = makeRiverFadeField(chains);
     const mask = document.createElement("canvas");
     mask.width = canvas.width;

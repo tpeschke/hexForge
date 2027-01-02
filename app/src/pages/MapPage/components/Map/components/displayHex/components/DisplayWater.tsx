@@ -288,33 +288,54 @@ function WaterBodyCanvas({
         const lakeShore = channels.field;
         const marshGrid = await rasterizeField(marshMask, body.w, body.h, 1, yieldToFrame);
         if (!live) return;
-        // Marshes are wet ground, not a lake shore. Rivers keep going through them.
-        // Keep the hidden marsh value on the same scale as a shore distance so
-        // mouth snapping cannot jump across the map.
-        const openWater: WaterField = (x, y) => (marshGrid(x, y) > 0.22 ? -8 : lakeShore(x, y));
-        const ends = localEnds(body.ends, body.x, body.y);
-        const mouthEnds: RiverEndContext = {
-            ...ends,
-            reachesLake: (x, y) => marshGrid(x, y) <= 0.22 && ends.reachesLake(x, y),
-        };
-        // Cut against the drawn lake shore, then flare each mouth.
-        const preparedMouths = prepareLakeMouths(body.rivers.chains, openWater, mouthEnds);
-        attachRiverDeltas(preparedMouths.chains, seed);
-        const mouthRiver: WaterField = makeMouthRiverField(
-            preparedMouths.chains,
-            preparedMouths.mouths,
-            makeRiverChainField(preparedMouths.chains)
-        );
-        const riverRaw: WaterField = (x, y) => Math.max(mouthRiver(x, y), channels.riverField(x, y));
-        const riverField = await rasterizeField(riverRaw, body.w, body.h, 1 / res, yieldToFrame);
-        const channelWeight = await rasterizeField(channels.weight, body.w, body.h, 1 / res, yieldToFrame);
-        const lakePaint = await rasterizeField(channels.lakeField, body.w, body.h, 1 / res, yieldToFrame);
-        if (!live) return;
-        const riverChains = preparedMouths.chains.concat(channels.chains);
-        // Rivers are already smoothed and meandered; warping them again would
-        // pull the banks off the drawn chain.
-        const combined: WaterField = (x, y) => Math.max(lakeShore(x, y), riverField(x, y));
-        const combinedGrid = await rasterizeField(combined, body.w, body.h, 1 / res, yieldToFrame);
+        // A lake with no river lines and no island channels has no river layer.
+        // Rasterize the lake once and paint from that grid.
+        const noRiverWork = body.rivers.lines.length === 0
+            && body.rivers.chains.length === 0
+            && channels.chains.length === 0;
+        let riverField: WaterField;
+        let channelWeight: WaterField;
+        let lakePaint: WaterField;
+        let combinedGrid: WaterField;
+        let riverChains: typeof body.rivers.chains;
+        let mouths: ReturnType<typeof prepareLakeMouths>["mouths"];
+        if (noRiverWork) {
+            riverField = () => -1e6;
+            channelWeight = () => 0;
+            riverChains = [];
+            mouths = [];
+            lakePaint = await rasterizeField(channels.lakeField, body.w, body.h, 1 / res, yieldToFrame);
+            combinedGrid = lakePaint;
+        } else {
+            // Marshes are wet ground, not a lake shore. Rivers keep going through them.
+            // Keep the hidden marsh value on the same scale as a shore distance so
+            // mouth snapping cannot jump across the map.
+            const openWater: WaterField = (x, y) => (marshGrid(x, y) > 0.22 ? -8 : lakeShore(x, y));
+            const ends = localEnds(body.ends, body.x, body.y);
+            const mouthEnds: RiverEndContext = {
+                ...ends,
+                reachesLake: (x, y) => marshGrid(x, y) <= 0.22 && ends.reachesLake(x, y),
+            };
+            // Cut against the drawn lake shore, then flare each mouth.
+            const preparedMouths = prepareLakeMouths(body.rivers.chains, openWater, mouthEnds);
+            attachRiverDeltas(preparedMouths.chains, seed);
+            const mouthRiver: WaterField = makeMouthRiverField(
+                preparedMouths.chains,
+                preparedMouths.mouths,
+                makeRiverChainField(preparedMouths.chains)
+            );
+            const riverRaw: WaterField = (x, y) => Math.max(mouthRiver(x, y), channels.riverField(x, y));
+            riverField = await rasterizeField(riverRaw, body.w, body.h, 1 / res, yieldToFrame);
+            channelWeight = await rasterizeField(channels.weight, body.w, body.h, 1 / res, yieldToFrame);
+            lakePaint = await rasterizeField(channels.lakeField, body.w, body.h, 1 / res, yieldToFrame);
+            if (!live) return;
+            riverChains = preparedMouths.chains.concat(channels.chains);
+            mouths = preparedMouths.mouths;
+            // Rivers are already smoothed and meandered; warping them again would
+            // pull the banks off the drawn chain.
+            const combined: WaterField = (x, y) => Math.max(lakeShore(x, y), riverField(x, y));
+            combinedGrid = await rasterizeField(combined, body.w, body.h, 1 / res, yieldToFrame);
+        }
         if (!live) return;
 
         await paintInkedWater(ctx, {
@@ -324,7 +345,7 @@ function WaterBodyCanvas({
             lakeField: lakePaint,
             riverField,
             riverChains,
-            mouths: preparedMouths.mouths,
+            mouths,
             channelWeight,
             marshMask: marshGrid,
             seed,
@@ -368,7 +389,7 @@ function WaterBodyCanvas({
                 res,
                 riverChains,
                 channels.lakeField,
-                preparedMouths.mouths,
+                mouths,
                 marshGrid,
                 seed
             );
