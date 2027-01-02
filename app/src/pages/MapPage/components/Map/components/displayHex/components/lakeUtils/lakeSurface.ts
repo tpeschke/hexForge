@@ -276,6 +276,7 @@ async function buildLakeSurface(
     const height = Math.ceil(h * RES);
     const cover = new Uint8Array(width * height);
     const lake = new Uint8Array(width * height);
+    let minI = width, minJ = height, maxI = -1, maxJ = -1;
 
     for (let j = 0; j < height; j++) {
         for (let i = 0; i < width; i++) {
@@ -284,11 +285,22 @@ async function buildLakeSurface(
             if (finite(lakeField(x, y)) > 0) {
                 lake[k] = 1;
                 cover[k] = 1;
+                if (i < minI) minI = i;
+                if (j < minJ) minJ = j;
+                if (i > maxI) maxI = i;
+                if (j > maxJ) maxJ = j;
             }
         }
         if (j > 0 && j % 32 === 0) await yieldFn();
     }
-    const dist = await shoreDistance(lake, width, height, RES, (i, j) => {
+    const rgb = new Uint8ClampedArray(width * height * 3);
+    if (maxI < 0) return { width, height, rgb, cover };
+
+    // Land seeds sit just outside the shore. Two canvas pixels covers the
+    // 8-neighbour step the distance pass reads.
+    const shore = expandBounds(minI, minJ, maxI, maxJ, 2, width, height);
+    const water = { minI, minJ, maxI, maxJ };
+    const dist = await shoreDistance(lake, width, height, RES, shore, (i, j) => {
         const x = (i + 0.5) / RES, y = (j + 0.5) / RES;
         if (lake[j * width + i]) return false;
         // River water is not land, and the map edge is not a shore.
@@ -297,10 +309,9 @@ async function buildLakeSurface(
     }, yieldFn);
 
     const depth = depthScale(lake, dist, width, height);
-    const rgb = new Uint8ClampedArray(width * height * 3);
 
-    for (let j = 0; j < height; j++) {
-        for (let i = 0; i < width; i++) {
+    for (let j = water.minJ; j <= water.maxJ; j++) {
+        for (let i = water.minI; i <= water.maxI; i++) {
             const k = j * width + i;
             if (!lake[k]) continue;
             const x = (i + 0.5) / RES, y = (j + 0.5) / RES;
@@ -314,14 +325,33 @@ async function buildLakeSurface(
             rgb[p + 1] = col[1];
             rgb[p + 2] = col[2];
         }
-        if (j > 0 && j % 32 === 0) await yieldFn();
+        if (j > water.minJ && j % 32 === 0) await yieldFn();
     }
 
-    if (req.images.blurs.length) await applyMottling(rgb, lake, width, height, RES, originX, originY, seed, req.images.blurs, yieldFn);
-    if (req.images.textures.length) await applyBrushStrokes(rgb, lake, width, height, RES, originX, originY, seed, req.images.textures, yieldFn);
-    await applyGrain(rgb, lake, width, height, RES, originX, originY, seed, yieldFn);
+    if (req.images.blurs.length) await applyMottling(rgb, lake, width, height, RES, originX, originY, seed, req.images.blurs, water, yieldFn);
+    if (req.images.textures.length) await applyBrushStrokes(rgb, lake, width, height, RES, originX, originY, seed, req.images.textures, water, yieldFn);
+    await applyGrain(rgb, lake, width, height, RES, originX, originY, seed, water, yieldFn);
 
     return { width, height, rgb, cover };
+}
+
+type PixelBounds = { minI: number; minJ: number; maxI: number; maxJ: number };
+
+function expandBounds(
+    minI: number,
+    minJ: number,
+    maxI: number,
+    maxJ: number,
+    pad: number,
+    width: number,
+    height: number,
+): PixelBounds {
+    return {
+        minI: Math.max(0, minI - pad),
+        minJ: Math.max(0, minJ - pad),
+        maxI: Math.min(width - 1, maxI + pad),
+        maxJ: Math.min(height - 1, maxJ + pad),
+    };
 }
 
 /** Distance in map px to the nearest land seed. Off-map cells and river water are not seeds. */
@@ -330,17 +360,19 @@ async function shoreDistance(
     width: number,
     height: number,
     RES: number,
+    bounds: PixelBounds,
     isLand: (i: number, j: number) => boolean,
     yieldFn: () => Promise<void>,
 ) {
     const inf = 1e6;
     const dist = new Float32Array(width * height);
-    for (let j = 0; j < height; j++) {
-        for (let i = 0; i < width; i++) {
+    dist.fill(inf);
+    for (let j = bounds.minJ; j <= bounds.maxJ; j++) {
+        for (let i = bounds.minI; i <= bounds.maxI; i++) {
             const k = j * width + i;
-            dist[k] = lake[k] ? inf : isLand(i, j) ? 0 : inf;
+            if (!lake[k] && isLand(i, j)) dist[k] = 0;
         }
-        if (j > 0 && j % 32 === 0) await yieldFn();
+        if (j > bounds.minJ && j % 32 === 0) await yieldFn();
     }
 
     const at = (i: number, j: number) => dist[j * width + i];
@@ -350,18 +382,18 @@ async function shoreDistance(
     };
 
     for (let pass = 0; pass < 2; pass++) {
-        for (let j = 0; j < height; j++) {
-            for (let i = 0; i < width; i++) {
+        for (let j = bounds.minJ; j <= bounds.maxJ; j++) {
+            for (let i = bounds.minI; i <= bounds.maxI; i++) {
                 if (!lake[j * width + i]) continue;
                 if (i > 0) set(i, j, at(i - 1, j) + 1);
                 if (j > 0) set(i, j, at(i, j - 1) + 1);
                 if (i > 0 && j > 0) set(i, j, at(i - 1, j - 1) + 1.414);
                 if (i + 1 < width && j > 0) set(i, j, at(i + 1, j - 1) + 1.414);
             }
-            if (j > 0 && j % 48 === 0) await yieldFn();
+            if (j > bounds.minJ && j % 48 === 0) await yieldFn();
         }
-        for (let j = height - 1; j >= 0; j--) {
-            for (let i = width - 1; i >= 0; i--) {
+        for (let j = bounds.maxJ; j >= bounds.minJ; j--) {
+            for (let i = bounds.maxI; i >= bounds.minI; i--) {
                 if (!lake[j * width + i]) continue;
                 if (i + 1 < width) set(i, j, at(i + 1, j) + 1);
                 if (j + 1 < height) set(i, j, at(i, j + 1) + 1);
@@ -467,6 +499,8 @@ async function forEachStamp(
     seed: number,
     visit: (mapX: number, mapY: number, rand: (n: number) => number) => void,
     yieldFn: () => Promise<void>,
+    reachPx = 0,
+    bounds?: PixelBounds,
 ) {
     const mapW = wPx / RES, mapH = hPx / RES;
     const x0 = Math.floor((originX - cell) / cell);
@@ -479,11 +513,40 @@ async function forEachStamp(
             const rand = (n: number) => hash(gx, gy, seed + n * 19);
             const mapX = (gx + rand(1)) * cell;
             const mapY = (gy + rand(2)) * cell;
+            if (bounds) {
+                const cx = (mapX - originX) * RES;
+                const cy = (mapY - originY) * RES;
+                if (cx < bounds.minI - reachPx || cx > bounds.maxI + reachPx) continue;
+                if (cy < bounds.minJ - reachPx || cy > bounds.maxJ + reachPx) continue;
+            }
             visit(mapX, mapY, rand);
             stamps++;
             if (stamps % 6 === 0) await yieldFn();
         }
     }
+}
+
+/** Stamp centers this far outside the water can still paint into it. */
+function stampReach(sizePx: number, blurPx: number) {
+    const pad = Math.ceil(blurPx * 3) + 2;
+    return Math.ceil(Math.hypot(sizePx, sizePx) / 2) + pad;
+}
+
+function readStampBox(ctx: CanvasRenderingContext2D, bounds: PixelBounds) {
+    const boxW = bounds.maxI - bounds.minI + 1;
+    const boxH = bounds.maxJ - bounds.minJ + 1;
+    return {
+        boxW,
+        data: ctx.getImageData(bounds.minI, bounds.minJ, boxW, boxH).data,
+    };
+}
+
+function maxImageAspect(images: HTMLImageElement[]) {
+    return images.reduce((max, image) => Math.max(
+        max,
+        image.naturalHeight / Math.max(1, image.naturalWidth),
+        image.naturalWidth / Math.max(1, image.naturalHeight),
+    ), 1);
 }
 
 /** Soft blotches from the land blur shapes, 6W to 10W across, at 3% lightness. */
@@ -497,11 +560,13 @@ async function applyMottling(
     originY: number,
     seed: number,
     blurs: HTMLImageElement[],
+    bounds: PixelBounds,
     yieldFn: () => Promise<void>,
 ) {
     const light = stampLayer(width, height);
     const dark = stampLayer(width, height);
     const cell = 8 * W;
+    const reach = stampReach(10 * W * RES * maxImageAspect(blurs), 0.9 * W * RES);
 
     await forEachStamp(width, height, RES, originX, originY, cell, seed + 811, (mapX, mapY, rand) => {
         const image = blurs[Math.floor(rand(3) * blurs.length) % blurs.length];
@@ -524,19 +589,23 @@ async function applyMottling(
             (0.55 + rand(8) * 0.35) * W * RES,
             0.7,
         );
-    }, yieldFn);
+    }, yieldFn, reach, bounds);
 
-    const lightA = light.ctx.getImageData(0, 0, width, height).data;
-    const darkA = dark.ctx.getImageData(0, 0, width, height).data;
-    for (let k = 0; k < lake.length; k++) {
-        if (!lake[k]) continue;
-        const net = clamp01(lightA[k * 4 + 3] / 255) - clamp01(darkA[k * 4 + 3] / 255);
-        if (Math.abs(net) < 0.01) continue;
-        const p = k * 3;
-        const shifted = varyLightness([rgb[p], rgb[p + 1], rgb[p + 2]], net * 0.03);
-        rgb[p] = shifted[0];
-        rgb[p + 1] = shifted[1];
-        rgb[p + 2] = shifted[2];
+    const lightBox = readStampBox(light.ctx, bounds);
+    const darkBox = readStampBox(dark.ctx, bounds);
+    for (let j = bounds.minJ; j <= bounds.maxJ; j++) {
+        for (let i = bounds.minI; i <= bounds.maxI; i++) {
+            const k = j * width + i;
+            if (!lake[k]) continue;
+            const a = ((j - bounds.minJ) * lightBox.boxW + (i - bounds.minI)) * 4;
+            const net = clamp01(lightBox.data[a + 3] / 255) - clamp01(darkBox.data[a + 3] / 255);
+            if (Math.abs(net) < 0.01) continue;
+            const p = k * 3;
+            const shifted = varyLightness([rgb[p], rgb[p + 1], rgb[p + 2]], net * 0.03);
+            rgb[p] = shifted[0];
+            rgb[p + 1] = shifted[1];
+            rgb[p + 2] = shifted[2];
+        }
     }
 }
 
@@ -551,11 +620,13 @@ async function applyBrushStrokes(
     originY: number,
     seed: number,
     textures: HTMLImageElement[],
+    bounds: PixelBounds,
     yieldFn: () => Promise<void>,
 ) {
     const light = stampLayer(width, height);
     const dark = stampLayer(width, height);
     const cell = 2.4 * W;
+    const reach = stampReach(4.2 * W * RES * Math.max(1, maxImageAspect(textures) * 0.6), 0.04 * W * RES);
 
     await forEachStamp(width, height, RES, originX, originY, cell, seed + 1201, (mapX, mapY, rand) => {
         if (rand(3) < 0.28) return;
@@ -579,21 +650,25 @@ async function applyBrushStrokes(
             0.04 * W * RES,
             0.06 + rand(10) * 0.02,
         );
-    }, yieldFn);
+    }, yieldFn, reach, bounds);
 
-    const lightA = light.ctx.getImageData(0, 0, width, height).data;
-    const darkA = dark.ctx.getImageData(0, 0, width, height).data;
-    for (let k = 0; k < lake.length; k++) {
-        if (!lake[k]) continue;
-        const p = k * 3;
-        let col: RGB = [rgb[p], rgb[p + 1], rgb[p + 2]];
-        const lightT = lightA[k * 4 + 3] / 255;
-        const darkT = darkA[k * 4 + 3] / 255;
-        if (lightT > 0.01) col = mix(col, varyLightness(col, 0.12), lightT);
-        if (darkT > 0.01) col = mix(col, varyLightness(col, -0.12), darkT);
-        rgb[p] = col[0];
-        rgb[p + 1] = col[1];
-        rgb[p + 2] = col[2];
+    const lightBox = readStampBox(light.ctx, bounds);
+    const darkBox = readStampBox(dark.ctx, bounds);
+    for (let j = bounds.minJ; j <= bounds.maxJ; j++) {
+        for (let i = bounds.minI; i <= bounds.maxI; i++) {
+            const k = j * width + i;
+            if (!lake[k]) continue;
+            const a = ((j - bounds.minJ) * lightBox.boxW + (i - bounds.minI)) * 4;
+            const p = k * 3;
+            let col: RGB = [rgb[p], rgb[p + 1], rgb[p + 2]];
+            const lightT = lightBox.data[a + 3] / 255;
+            const darkT = darkBox.data[a + 3] / 255;
+            if (lightT > 0.01) col = mix(col, varyLightness(col, 0.12), lightT);
+            if (darkT > 0.01) col = mix(col, varyLightness(col, -0.12), darkT);
+            rgb[p] = col[0];
+            rgb[p + 1] = col[1];
+            rgb[p + 2] = col[2];
+        }
     }
 }
 
@@ -607,10 +682,11 @@ async function applyGrain(
     originX: number,
     originY: number,
     seed: number,
+    bounds: PixelBounds,
     yieldFn: () => Promise<void>,
 ) {
-    for (let j = 0; j < height; j++) {
-        for (let i = 0; i < width; i++) {
+    for (let j = bounds.minJ; j <= bounds.maxJ; j++) {
+        for (let i = bounds.minI; i <= bounds.maxI; i++) {
             const k = j * width + i;
             if (!lake[k]) continue;
             const mapX = originX + (i + 0.5) / RES;
@@ -624,6 +700,6 @@ async function applyGrain(
             rgb[p + 1] = shifted[1];
             rgb[p + 2] = shifted[2];
         }
-        if (j > 0 && j % 32 === 0) await yieldFn();
+        if (j > bounds.minJ && j % 32 === 0) await yieldFn();
     }
 }
