@@ -4,7 +4,7 @@ import {
     resolveFacingRoughness,
     type CoastlineRoughness,
 } from "@hexforge/common/interfaces/hexInnards/coastline";
-import { STRAIGHT_LENGTH, type Layer } from "@hexforge/common/interfaces/render/pathTypes";
+import { straightLength, type Layer } from "@hexforge/common/interfaces/render/pathTypes";
 import { hexEdgeNeighborIndices } from "@hexforge/common/utilities/hexGrid";
 import {
     islandCoastParams,
@@ -197,7 +197,7 @@ function riverLinesInOutlineSpace(
                             piece.y - dir.y * 0 + cy - lakeY - shiftY,
                         ]);
                     }
-                    const length = STRAIGHT_LENGTH[piece.size];
+                    const length = straightLength(piece);
                     pts.push([
                         piece.x + dir.x * length + cx - lakeX - shiftX,
                         piece.y + dir.y * length + cy - lakeY - shiftY,

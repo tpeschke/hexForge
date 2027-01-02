@@ -3,7 +3,7 @@
  * Spur segments get smaller, removable sprites; the main spine gets larger ones.
  */
 import { Mountain } from "@hexforge/common/interfaces/render/decor";
-import { Layer, Piece, STRAIGHT_LENGTH, UNIT } from "@hexforge/common/interfaces/render/pathTypes";
+import { Layer, Piece, straightLength, UNIT } from "@hexforge/common/interfaces/render/pathTypes";
 import shadeColor from "../../colors/shadeColor";
 import getRandom, { Rng } from "../../utils/getRandom";
 
@@ -23,7 +23,7 @@ interface Sample {
 }
 
 function midOfStraight(piece: Extract<Piece, { kind: "straight" }>, t: number): { x: number; y: number } {
-  const len = STRAIGHT_LENGTH[piece.size];
+  const len = straightLength(piece);
   const rad = (piece.angle * Math.PI) / 180;
   return {
     x: piece.x + Math.sin(rad) * len * t,
@@ -36,7 +36,7 @@ function samplePieces(pieces: Piece[], isSpur: boolean): Sample[] {
   const out: Sample[] = [];
   for (const piece of pieces) {
     if (piece.kind !== "straight") continue;
-    const len = STRAIGHT_LENGTH[piece.size];
+    const len = straightLength(piece);
     const steps = Math.max(1, Math.round(len / SPACING));
     for (let i = 0; i < steps; i++) {
       const t = (i + 0.5) / steps;

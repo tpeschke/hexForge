@@ -5,6 +5,7 @@
 import HexInfo from "@hexforge/common/interfaces/hex";
 import { MOUNTAINS } from "@hexforge/common/interfaces/hexInnards/terrain";
 import { PathGroup, PathLayers } from "@hexforge/common/interfaces/render/pathTypes";
+import { applyBorderExits, facingsWithBorderExits } from "./paths/borderExit";
 import { hexEdgeKeys } from "./paths/hexEdgeKeys";
 import { planMountainRidges } from "./paths/mountainRidge";
 import { buildHexPaths } from "./paths/pathGeometry";
@@ -23,10 +24,19 @@ export async function getPaths(
 
     if (!groundCover.paths && !isMountain) {
       resolve(undefined);
+      return;
     }
 
-    const edgeKeys = hexEdgeKeys(index, hexesPerRow).map((key) => `${seed}:${key}`);
+    const hexCount = allHexes?.length ?? 0;
+    const edgeKeys = hexEdgeKeys(index, hexesPerRow, hexCount || Number.POSITIVE_INFINITY)
+      .map((key) => `${seed}:${key}`);
     const groups: PathGroup<"rivers" | "roads" | "mountains">[] = [];
+    const riverPlan = groundCover.paths && hexCount > 0
+      ? facingsWithBorderExits(groundCover.paths.rivers, index, hexesPerRow, hexCount)
+      : null;
+    const roadPlan = groundCover.paths && hexCount > 0
+      ? facingsWithBorderExits(groundCover.paths.roads, index, hexesPerRow, hexCount)
+      : null;
 
     // Mountains sit under rivers/roads so crossings stay unchanged.
     if (isMountain) {
@@ -43,17 +53,23 @@ export async function getPaths(
 
     if (groundCover.paths) {
       groups.push(
-        { type: "rivers", facings: groundCover.paths.rivers },
+        { type: "rivers", facings: riverPlan?.facings ?? groundCover.paths.rivers },
         // Calmer routes wander less, so a rendered road bends in wider curves.
-        { type: "roads", facings: groundCover.paths.roads, calm: true }
+        { type: "roads", facings: roadPlan?.facings ?? groundCover.paths.roads, calm: true }
       );
     }
 
     if (groups.length === 0) {
       resolve(undefined);
+      return;
     }
 
-    resolve(buildHexPaths(groups, `${seed}:${index}`, edgeKeys));
+    const built = buildHexPaths(groups, `${seed}:${index}`, edgeKeys);
+    resolve({
+      ...built,
+      rivers: applyBorderExits(built.rivers, riverPlan?.exits ?? []),
+      roads: applyBorderExits(built.roads, roadPlan?.exits ?? []),
+    });
   })
 }
 

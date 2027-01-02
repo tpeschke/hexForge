@@ -62,7 +62,7 @@ export interface Point {
 }
 
 export type Piece =
-  | { kind: "straight"; size: StraightSize; x: number; y: number; angle: number }
+  | { kind: "straight"; size: StraightSize; x: number; y: number; angle: number; length?: number }
   | { kind: "hinge"; x: number; y: number };
 
 export interface Layer {

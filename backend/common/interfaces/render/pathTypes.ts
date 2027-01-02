@@ -23,13 +23,18 @@ export const STRAIGHT_LENGTH: Record<StraightSize, number> = {
   3: UNIT * 3,
 };
 
+/** Drawn length of a straight. Map exits use `length` when the span is not a lattice step. */
+export function straightLength(piece: { size: StraightSize; length?: number }): number {
+  return piece.length ?? STRAIGHT_LENGTH[piece.size];
+}
+
 export interface Point {
   x: number;
   y: number;
 }
 
 export type Piece =
-  | { kind: "straight"; size: StraightSize; x: number; y: number; angle: number }
+  | { kind: "straight"; size: StraightSize; x: number; y: number; angle: number; length?: number }
   | { kind: "hinge"; x: number; y: number };
 
 export interface Layer {
@@ -72,7 +77,7 @@ interface BaseItem {
 export type SceneItem =
   | (BaseItem & { shape: "hinge" })
   | (BaseItem & { shape: "junction" })
-  | (BaseItem & { shape: "straight"; size: 1 | 2 | 3; angle: number; extendStart: number });
+  | (BaseItem & { shape: "straight"; size: 1 | 2 | 3; angle: number; extendStart: number; length?: number });
 
 /** A continuous stroke along one route or spur, used when the path is dashed. */
 export interface ScenePolyline {

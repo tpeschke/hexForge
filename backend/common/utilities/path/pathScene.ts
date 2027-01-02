@@ -1,5 +1,5 @@
 import { PathTypes } from "../../interfaces/hex";
-import { Piece, Point, SceneItem, ScenePolyline, Layer, SceneKind, PathLayers, PlanOptions, PathScene, SceneType, HEX_APOTHEM, STRAIGHT_LENGTH } from "../../interfaces/render/pathTypes";
+import { Piece, Point, SceneItem, ScenePolyline, Layer, SceneKind, PathLayers, PlanOptions, PathScene, SceneType, HEX_APOTHEM, straightLength } from "../../interfaces/render/pathTypes";
 
 export const PATH_COLORS: Record<PathTypes, string> = {
   // Mountains are drawn as decorations, not strokes — color kept for completeness.
@@ -42,6 +42,7 @@ function planPiece(piece: Piece, key: string, color: string, width: number, atBo
     size: piece.size,
     angle: piece.angle,
     extendStart: atBorder ? BORDER_OVERLAP : 0,
+    length: piece.length,
   };
 }
 
@@ -67,7 +68,7 @@ function routePolyline(route: Piece[], extendStart: number): Point[] {
       });
     }
 
-    const length = STRAIGHT_LENGTH[piece.size];
+    const length = straightLength(piece);
     points.push({
       x: piece.x + dir.x * length,
       y: piece.y + dir.y * length,

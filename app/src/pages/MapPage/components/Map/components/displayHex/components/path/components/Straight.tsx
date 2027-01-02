@@ -13,6 +13,8 @@ export interface StraightProps extends PieceProps {
   angle: number;
   /** Extra length (px) drawn backwards past the start, e.g. to overlap the neighbouring hex. */
   extendStart?: number;
+  /** Exact span in px. Used when a map exit is not a whole lattice step. */
+  length?: number;
 }
 
 function Straight({
@@ -24,6 +26,7 @@ function Straight({
   width,
   className,
   extendStart = 0,
+  length,
 }: StraightProps & { size: StraightSize }) {
   return (
     <line
@@ -31,7 +34,7 @@ function Straight({
       x1={0}
       y1={extendStart}
       x2={0}
-      y2={-STRAIGHT_LENGTH[size]}
+      y2={-(length ?? STRAIGHT_LENGTH[size])}
       transform={`translate(${x} ${y}) rotate(${angle})`}
       stroke={color}
       strokeWidth={width}

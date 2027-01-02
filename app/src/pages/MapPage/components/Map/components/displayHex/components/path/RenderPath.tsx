@@ -26,7 +26,7 @@ function PathItem({ item, className }: { item: SceneItem; className?: string }) 
       return <Junction {...common} />;
     case "straight": {
       const Straight = STRAIGHTS[item.size];
-      return <Straight angle={item.angle} extendStart={item.extendStart} {...common} />;
+      return <Straight angle={item.angle} extendStart={item.extendStart} length={item.length} {...common} />;
     }
   }
 }
