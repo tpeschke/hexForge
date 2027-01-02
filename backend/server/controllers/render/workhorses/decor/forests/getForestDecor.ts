@@ -47,7 +47,7 @@ export default (
 }
 
 export function getTreeObject(rng: Rng, hexIndex: number, treeType: Forest | Evergreen, placement?: CenteredPlacementOptions): Tree {
-    const [sizeMin, sizeMax] = placement?.sizeRange ?? [20, 35];
+    const [sizeMin, sizeMax] = placement?.sizeRange ?? [15, 30];
     const size = getRandom(rng, sizeMin, sizeMax);
     const { top, left } = placeDecor(rng, size, placement, {
         topMin: 37 - size,
